@@ -103,6 +103,13 @@ class OpenAiProviderConfig {
         host.endsWith('.ts.net');
   }
 
+  /// Ensures MCP endpoints use `https://` when pointing outside local/private networks.
+  bool get isSafeMcpTransport {
+    final scheme = mcpEndpointUri.scheme.toLowerCase();
+    if (scheme == 'https') return true;
+    return scheme == 'http' && isLocalEndpoint;
+  }
+
   OpenAiProviderConfig copyWith({
     String? name,
     String? baseUrl,

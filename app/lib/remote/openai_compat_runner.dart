@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../runtime/runtime_bridge.dart';
+import '../ui/chat/secret_mask.dart';
 import 'ssh_agy_runner.dart';
 import 'ssh_host.dart';
 
@@ -339,6 +340,11 @@ class OpenAiCompatRunner {
     String? apiKey,
   }) async {
     if (profile.isDextopGeminiWeb) {
+      if (!profile.isSafeMcpTransport) {
+        throw Exception(
+          'Unsafe MCP endpoint URL: use https:// for remote hosts or http:// for localhost/LAN',
+        );
+      }
       final mcpClient = McpHttpClient();
       try {
         final hdrs = <String, String>{
@@ -619,6 +625,13 @@ class OpenAiCompatRunner {
         })>[];
 
         if (profile.isDextopGeminiWeb) {
+          if (!profile.isSafeMcpTransport) {
+            yield const AgyErrorEvent(
+              message:
+                  'Blocked insecure remote HTTP MCP URL. Use https:// for remote hosts or http://127.0.0.1 for local Dextop.',
+            );
+            return;
+          }
           final authHdr = <String, String>{
             if (apiKey != null && apiKey.trim().isNotEmpty)
               'Authorization': 'Bearer ${apiKey.trim()}',
@@ -634,7 +647,7 @@ class OpenAiCompatRunner {
                   'capabilities': <String, dynamic>{},
                   'clientInfo': {
                     'name': 'antigravity-go',
-                    'version': '1.0.64',
+                    'version': '1.0.65',
                   },
                 },
                 headers: authHdr,
@@ -645,7 +658,9 @@ class OpenAiCompatRunner {
           } catch (e) {
             if (ctrl.cancelled) return;
             yield AgyErrorEvent(
-              message: 'Failed connecting to Dextop MCP (${profile.mcpEndpointUri}): $e',
+              message: SecretMask.mask(
+                'Failed connecting to Dextop MCP (${profile.mcpEndpointUri}): $e',
+              ),
             );
             return;
           }
@@ -683,7 +698,9 @@ class OpenAiCompatRunner {
           } catch (e) {
             if (ctrl.cancelled) return;
             yield AgyErrorEvent(
-              message: 'Error calling Dextop MCP (${profile.name}): $e',
+              message: SecretMask.mask(
+                'Error calling Dextop MCP (${profile.name}): $e',
+              ),
             );
             return;
           }
@@ -691,7 +708,9 @@ class OpenAiCompatRunner {
           final parsedReply = DextopGeminiProtocol.parseDextopGeminiResponse(rpcResp);
           if (!parsedReply.ok) {
             yield AgyErrorEvent(
-              message: parsedReply.error ?? 'Gemini Web returned an error',
+              message: SecretMask.mask(
+                parsedReply.error ?? 'Gemini Web returned an error',
+              ),
             );
             return;
           }

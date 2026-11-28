@@ -12,25 +12,75 @@ class DextopTextToolCall {
   final String rawJson;
 }
 
-/// Pure-Dart prompt & `<tool_call>` codec for driving Dextop's `gemini_web_prompt`
-/// MCP tool as an agentic coding backend inside Antigravity Go.
+/// Pure-Dart prompt & balanced-brace `<tool_call>` codec for driving Dextop's
+/// `gemini_web_prompt` MCP tool as an agentic coding backend inside Antigravity Go.
 class DextopGeminiProtocol {
   const DextopGeminiProtocol._();
 
-  static final RegExp _tagRegex = RegExp(
-    r'<(?:tool_call|mcp_call)>\s*(\{[\s\S]*?\})\s*</(?:tool_call|mcp_call)>',
+  static final RegExp _tagOpenRegex = RegExp(
+    r'(?:<|&lt;)(?:tool_call|mcp_call)(?:>|&gt;)\s*',
+    caseSensitive: false,
+  );
+  static final RegExp _tagCloseRegex = RegExp(
+    r'\s*(?:</|&lt;/)(?:tool_call|mcp_call)(?:>|&gt;)',
+    caseSensitive: false,
+  );
+  static final RegExp _fenceOpenRegex = RegExp(
+    r'```(?:tool_call|mcp_call)\s*\r?\n',
+    caseSensitive: false,
+  );
+  static final RegExp _jsonFenceOpenRegex = RegExp(
+    r'```json\s*\r?\n',
     caseSensitive: false,
   );
 
-  static final RegExp _fenceRegex = RegExp(
-    r'```(?:tool_call|mcp_call)\s*\r?\n(\{[\s\S]*?\})\s*```',
-    caseSensitive: false,
-  );
+  static const Set<String> _knownAgentTools = {
+    'run_command',
+    'read_file',
+    'edit_file',
+    'write_file',
+    'list_dir',
+    'search_files',
+    'inspect_var',
+    'delegate_subagent',
+  };
 
-  static final RegExp _genericToolJsonFenceRegex = RegExp(
-    r'```json\s*\r?\n(\{[\s\S]*?"(?:name|tool)"\s*:\s*"(?:run_command|read_file|edit_file|write_file|list_dir|search_files|inspect_var|delegate_subagent)"[\s\S]*?\})\s*```',
-    caseSensitive: false,
-  );
+  /// Linear-time balanced-brace JSON extractor so nested `{}` inside code payloads
+  /// never cause regex backtracking or premature closing brace truncation.
+  static String? extractBalancedJsonObject(String text, int startIndex) {
+    if (startIndex < 0 || startIndex >= text.length || text[startIndex] != '{') {
+      return null;
+    }
+    var depth = 0;
+    var inString = false;
+    var escaped = false;
+    for (var i = startIndex; i < text.length; i++) {
+      final code = text.codeUnitAt(i);
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (inString) {
+        if (code == 0x5C /* \ */) {
+          escaped = true;
+        } else if (code == 0x22 /* " */) {
+          inString = false;
+        }
+        continue;
+      }
+      if (code == 0x22 /* " */) {
+        inString = true;
+      } else if (code == 0x7B /* { */) {
+        depth++;
+      } else if (code == 0x7D /* } */) {
+        depth--;
+        if (depth == 0) {
+          return text.substring(startIndex, i + 1);
+        }
+      }
+    }
+    return null;
+  }
 
   static ({List<DextopTextToolCall> calls, String visibleText}) parseToolCalls(
     String replyText,
@@ -42,16 +92,33 @@ class DextopGeminiProtocol {
     final calls = <DextopTextToolCall>[];
     final spansToStrip = <({int start, int end})>[];
 
-    void scan(RegExp re) {
-      for (final match in re.allMatches(replyText)) {
-        final rawJson = match.group(1)?.trim() ?? '';
-        if (rawJson.isEmpty) continue;
-        // Skip overlapping matches already captured cleanly.
+    void scan(
+      RegExp openRe, {
+      required bool isTag,
+      required bool requireKnownTool,
+    }) {
+      for (final openMatch in openRe.allMatches(replyText)) {
+        final jsonStart = openMatch.end;
+        if (jsonStart >= replyText.length || replyText[jsonStart] != '{') continue;
         if (spansToStrip.any(
-          (s) => match.start < s.end && match.end > s.start,
+          (s) => openMatch.start < s.end && jsonStart >= s.start,
         )) {
           continue;
         }
+        final rawJson = extractBalancedJsonObject(replyText, jsonStart);
+        if (rawJson == null) continue;
+        final jsonEnd = jsonStart + rawJson.length;
+        var spanEnd = jsonEnd;
+
+        if (isTag) {
+          final closeMatch = _tagCloseRegex.matchAsPrefix(replyText, jsonEnd);
+          if (closeMatch != null) spanEnd = closeMatch.end;
+        } else {
+          final fenceClose =
+              RegExp(r'\s*```').matchAsPrefix(replyText, jsonEnd);
+          if (fenceClose != null) spanEnd = fenceClose.end;
+        }
+
         try {
           final decoded = jsonDecode(rawJson);
           if (decoded is! Map) continue;
@@ -59,6 +126,9 @@ class DextopGeminiProtocol {
           final toolName =
               (map['name'] ?? map['tool'] ?? '').toString().trim();
           if (toolName.isEmpty) continue;
+          if (requireKnownTool && !_knownAgentTools.contains(toolName)) {
+            continue;
+          }
           final rawArgs = map['arguments'] ?? map['args'];
           final args = rawArgs is Map
               ? rawArgs.cast<String, dynamic>()
@@ -66,14 +136,14 @@ class DextopGeminiProtocol {
           calls.add(
             DextopTextToolCall(name: toolName, arguments: args, rawJson: rawJson),
           );
-          spansToStrip.add((start: match.start, end: match.end));
+          spansToStrip.add((start: openMatch.start, end: spanEnd));
         } catch (_) {}
       }
     }
 
-    scan(_tagRegex);
-    scan(_fenceRegex);
-    scan(_genericToolJsonFenceRegex);
+    scan(_tagOpenRegex, isTag: true, requireKnownTool: false);
+    scan(_fenceOpenRegex, isTag: false, requireKnownTool: false);
+    scan(_jsonFenceOpenRegex, isTag: false, requireKnownTool: true);
 
     if (spansToStrip.isEmpty) {
       return (calls: calls, visibleText: replyText.trim());
@@ -161,8 +231,12 @@ class DextopGeminiProtocol {
   ) {
     final buf = StringBuffer('<tool_results>\n');
     for (final r in results) {
+      var safeContent = r.content.replaceAll('</tool_result>', '<\\/tool_result>');
+      if (safeContent.length > 16000) {
+        safeContent = '${safeContent.substring(0, 16000)}\n...[truncated]';
+      }
       buf.writeln('<tool_result id="${r.callId}" name="${r.name}">');
-      buf.writeln(r.content);
+      buf.writeln(safeContent);
       buf.writeln('</tool_result>');
     }
     buf.writeln('</tool_results>');

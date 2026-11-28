@@ -143,4 +143,20 @@ class PhoneMcpServerTest {
         assertTrue(inspectText.contains("FOOTER"))
         SessionVariableStore.shared.clear()
     }
+
+    @Test
+    fun httpSecurityGuardsRejectDnsRebindingCrossOriginAndTimingMismatch() {
+        assertTrue(PhoneMcpServer.isLoopbackHostHeader("127.0.0.1:45123"))
+        assertTrue(PhoneMcpServer.isLoopbackHostHeader("localhost:45123"))
+        assertTrue(PhoneMcpServer.isLoopbackHostHeader("[::1]:45123"))
+        assertFalse(PhoneMcpServer.isLoopbackHostHeader("evil.com:45123"))
+
+        assertTrue(PhoneMcpServer.isAllowedOriginHeader(null))
+        assertTrue(PhoneMcpServer.isAllowedOriginHeader("http://127.0.0.1:45123"))
+        assertFalse(PhoneMcpServer.isAllowedOriginHeader("https://evil.com"))
+        assertFalse(PhoneMcpServer.isAllowedOriginHeader("null"))
+
+        assertTrue(PhoneMcpServer.constantTimeBearerMatches("Bearer tok_abc", "tok_abc"))
+        assertFalse(PhoneMcpServer.constantTimeBearerMatches("Bearer tok_xyz", "tok_abc"))
+    }
 }

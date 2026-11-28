@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.65] - 2026-11-29
+
+### Improved (Stability, Compatibility, Security, Privacy & Performance)
+- **`PhoneMcpServer` Hardening:** Added strict loopback `Host` header + web `Origin` CSRF/DNS-rebinding rejection (`403 Forbidden`), constant-time Bearer token comparison (`MessageDigest.isEqual`), negative chunked-encoding DoS guard (`NegativeArraySizeException` prevention), `X-Content-Type-Options: nosniff` / `Cache-Control: no-store` headers, and a bounded `ThreadPoolExecutor` (`503 Service Unavailable` backpressure).
+- **Dextop Gemini Web Protocol & Runner Hardening:** Replaced regex tool extraction in `DextopGeminiProtocol` with an $O(n)$ balanced-brace JSON scanner (supporting nested `{}` code edits and HTML-escaped `&lt;tool_call&gt;` tags), escaped nested `</tool_result>` markers, enforced `isSafeMcpTransport` (HTTPS for remote endpoints), masked errors with `SecretMask.mask` before Chat UI display, and capped/guarded `McpHttpClient` response reads (4 MiB max + empty `202`/`204` handling).
+
 ## [1.0.64] - 2026-11-28
 
 ### Added

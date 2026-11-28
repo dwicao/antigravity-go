@@ -18,10 +18,46 @@ void main() {
       final roundtrip = OpenAiProviderConfig.fromJson(bare.toJson());
       expect(roundtrip.transportKind, ProviderTransportKind.dextopMcpGeminiWeb);
       expect(roundtrip.mcpEndpointUri.toString(), 'http://127.0.0.1:38901/mcp');
+      expect(roundtrip.isSafeMcpTransport, isTrue);
+
+      const unsafe = OpenAiProviderConfig(
+        id: 'd2',
+        name: 'Unsafe Public HTTP',
+        baseUrl: 'http://public.example.com/mcp',
+        modelId: 'gemini-web',
+        transportKind: ProviderTransportKind.dextopMcpGeminiWeb,
+      );
+      expect(unsafe.isSafeMcpTransport, isFalse);
+
+      const safeTls = OpenAiProviderConfig(
+        id: 'd3',
+        name: 'Safe HTTPS',
+        baseUrl: 'https://public.example.com/mcp',
+        modelId: 'gemini-web',
+        transportKind: ProviderTransportKind.dextopMcpGeminiWeb,
+      );
+      expect(safeTls.isSafeMcpTransport, isTrue);
     });
   });
 
   group('DextopGeminiProtocol', () {
+    test('parses nested-brace JSON & HTML-escaped tool_call tags without truncation', () {
+      const nestedReply = '''
+Applying edit:
+&lt;tool_call&gt;{"name":"edit_file","arguments":{"path":"a.dart","old_string":"void f() { print('1'); }","new_string":"void f() { print(\\"2\\"); }"}}&lt;/tool_call&gt;
+Done!
+''';
+      final parsed = DextopGeminiProtocol.parseToolCalls(nestedReply);
+      expect(parsed.calls.length, 1);
+      expect(parsed.calls[0].name, 'edit_file');
+      expect(parsed.calls[0].arguments['old_string'], "void f() { print('1'); }");
+      expect(parsed.visibleText, 'Applying edit:\n\nDone!');
+
+      final delta = DextopGeminiProtocol.buildToolResultsDeltaPrompt([
+        (callId: 'c1', name: 'read_file', content: 'tag </tool_result> inside file'),
+      ]);
+      expect(delta, contains(r'<\/tool_result>'));
+    });
     test('parses <tool_call> and ```mcp_call``` blocks while keeping prose', () {
       const reply = '''
 I will check the target file first.

@@ -107,48 +107,81 @@ class McpHttpClient {
     });
 
     final id = _nextId++;
-    req.write(
-      jsonEncode({
-        'jsonrpc': '2.0',
-        'id': id,
-        'method': method,
-        'params': params,
-      }),
-    );
-
-    final resp = await req.close().timeout(timeout);
-    final respBody = await resp.transform(utf8.decoder).join().timeout(timeout);
-    final respSessionId = resp.headers.value('mcp-session-id') ?? sessionId;
-
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      throw HttpException(
-        'MCP HTTP ${resp.statusCode}: ${respBody.trim()}',
-        uri: url,
+    HttpClientRequest? req;
+    try {
+      req = await _httpClient.postUrl(url).timeout(timeout);
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.headers.set(
+        HttpHeaders.acceptHeader,
+        'application/json, text/event-stream',
       );
-    }
+      if (sessionId != null && sessionId.isNotEmpty()) {
+        req.headers.set('Mcp-Session-Id', sessionId);
+      }
+      headers.forEach((k, v) {
+        if (k.trim().isNotEmpty) req!.headers.set(k.trim(), v);
+      });
 
-    final ctype = resp.headers.contentType?.mimeType.toLowerCase() ?? '';
-    if (ctype.contains('text/event-stream') || respBody.trimLeft().startsWith('event:') || respBody.trimLeft().startsWith('data:')) {
-      final events = parseSseBody(respBody);
-      for (final evt in events) {
-        if (evt['id'] == id || evt.containsKey('result') || evt.containsKey('error')) {
-          return (json: evt, sessionId: respSessionId);
+      req.write(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          'id': id,
+          'method': method,
+          'params': params,
+        }),
+      );
+
+      final resp = await req.close().timeout(timeout);
+      const maxRespBytes = 4 * 1024 * 1024;
+      final byteBuilder = BytesBuilder(copy: false);
+      await for (final chunk in resp.timeout(timeout)) {
+        if (byteBuilder.length + chunk.length > maxRespBytes) {
+          throw FormatException('MCP response exceeds 4 MiB safety limit');
         }
+        byteBuilder.add(chunk);
       }
-      if (events.isNotEmpty) {
-        return (json: events.last, sessionId: respSessionId);
-      }
-      throw FormatException('Empty SSE response from MCP server');
-    }
+      final respBody = utf8.decode(byteBuilder.takeBytes(), allowMalformed: true);
+      final respSessionId = resp.headers.value('mcp-session-id') ?? sessionId;
 
-    final decoded = jsonDecode(respBody);
-    if (decoded is Map<String, dynamic>) {
-      return (json: decoded, sessionId: respSessionId);
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
+        throw HttpException(
+          'MCP HTTP ${resp.statusCode}: ${respBody.trim()}',
+          uri: url,
+        );
+      }
+
+      if (respBody.trim().isEmpty) {
+        return (json: <String, dynamic>{}, sessionId: respSessionId);
+      }
+
+      final ctype = resp.headers.contentType?.mimeType.toLowerCase() ?? '';
+      if (ctype.contains('text/event-stream') || respBody.trimLeft().startsWith('event:') || respBody.trimLeft().startsWith('data:')) {
+        final events = parseSseBody(respBody);
+        for (final evt in events) {
+          if (evt['id'] == id || evt.containsKey('result') || evt.containsKey('error')) {
+            return (json: evt, sessionId: respSessionId);
+          }
+        }
+        if (events.isNotEmpty) {
+          return (json: events.last, sessionId: respSessionId);
+        }
+        throw FormatException('Empty SSE response from MCP server');
+      }
+
+      final decoded = jsonDecode(respBody);
+      if (decoded is Map<String, dynamic>) {
+        return (json: decoded, sessionId: respSessionId);
+      }
+      if (decoded is Map) {
+        return (json: decoded.cast<String, dynamic>(), sessionId: respSessionId);
+      }
+      throw FormatException('Unexpected non-object JSON from MCP server');
+    } catch (_) {
+      try {
+        req?.abort();
+      } catch (_) {}
+      rethrow;
     }
-    if (decoded is Map) {
-      return (json: decoded.cast<String, dynamic>(), sessionId: respSessionId);
-    }
-    throw FormatException('Unexpected non-object JSON from MCP server');
   }
 
   /// Performs `initialize` + `tools/list` against an HTTP/SSE MCP endpoint.

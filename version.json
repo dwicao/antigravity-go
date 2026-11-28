@@ -1,7 +1,7 @@
 {
-  "version": "1.0.64",
+  "version": "1.0.65",
   "buildNumber": 1,
-  "tag": "v1.0.64",
+  "tag": "v1.0.65",
   "changelogUrl": "https://github.com/dwicao/antigravity-go/blob/main/CHANGELOG.md",
-  "releaseNotes": "### Added\n- **Dextop Browser Gemini Web Backend (`http://127.0.0.1:38901/mcp`):**\n  - Added `ProviderTransportKind.dextopMcpGeminiWeb` on `OpenAiProviderConfig` and a one-tap **Dextop Gemini Web** preset + Bearer token config on `CustomProvidersPage`.\n  - Added `DextopGeminiProtocol` (`<tool_call>` / `<tool_results>` codec) and integrated multi-round Dextop MCP (`gemini_web_prompt` & `gemini_web_status`) inference into `OpenAiCompatRunner` so Antigravity Go's full Chat UI, `ToolApprovalCard` approvals, `$v_*` variables, RTK output compression, Read-Once dedup, and ChangeCard diffs work seamlessly on top of signed-in Gemini Web in Dextop Browser."
+  "releaseNotes": "### Improved (Stability, Compatibility, Security, Privacy & Performance)\n- **`PhoneMcpServer` Hardening:** Added strict loopback `Host` header + web `Origin` CSRF/DNS-rebinding rejection (`403 Forbidden`), constant-time Bearer token comparison (`MessageDigest.isEqual`), negative chunked-encoding DoS guard (`NegativeArraySizeException` prevention), `X-Content-Type-Options: nosniff` / `Cache-Control: no-store` headers, and a bounded `ThreadPoolExecutor` (`503 Service Unavailable` backpressure).\n- **Dextop Gemini Web Protocol & Runner Hardening:** Replaced regex tool extraction in `DextopGeminiProtocol` with an $O(n)$ balanced-brace JSON scanner (supporting nested `{}` code edits and HTML-escaped `&lt;tool_call&gt;` tags), escaped nested `</tool_result>` markers, enforced `isSafeMcpTransport` (HTTPS for remote endpoints), masked errors with `SecretMask.mask` before Chat UI display, and capped/guarded `McpHttpClient` response reads (4 MiB max + empty `202`/`204` handling)."
 }
