@@ -658,7 +658,7 @@ class OpenAiCompatRunner {
           } catch (e) {
             if (ctrl.cancelled) return;
             yield AgyErrorEvent(
-              message: SecretMask.mask(
+              message: AgySecretMask.mask(
                 'Failed connecting to Dextop MCP (${profile.mcpEndpointUri}): $e',
               ),
             );
@@ -698,7 +698,7 @@ class OpenAiCompatRunner {
           } catch (e) {
             if (ctrl.cancelled) return;
             yield AgyErrorEvent(
-              message: SecretMask.mask(
+              message: AgySecretMask.mask(
                 'Error calling Dextop MCP (${profile.name}): $e',
               ),
             );
@@ -708,7 +708,7 @@ class OpenAiCompatRunner {
           final parsedReply = DextopGeminiProtocol.parseDextopGeminiResponse(rpcResp);
           if (!parsedReply.ok) {
             yield AgyErrorEvent(
-              message: SecretMask.mask(
+              message: AgySecretMask.mask(
                 parsedReply.error ?? 'Gemini Web returned an error',
               ),
             );

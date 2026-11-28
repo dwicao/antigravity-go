@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 /// Tool descriptor returned by an MCP server's `tools/list`.
 class McpToolDescriptor {
@@ -93,36 +94,24 @@ class McpHttpClient {
     String? sessionId,
     Duration timeout = const Duration(seconds: 12),
   }) async {
-    final req = await _httpClient.postUrl(url).timeout(timeout);
-    req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-    req.headers.set(
-      HttpHeaders.acceptHeader,
-      'application/json, text/event-stream',
-    );
-    if (sessionId != null && sessionId.isNotEmpty) {
-      req.headers.set('Mcp-Session-Id', sessionId);
-    }
-    headers.forEach((k, v) {
-      if (k.trim().isNotEmpty) req.headers.set(k.trim(), v);
-    });
-
     final id = _nextId++;
-    HttpClientRequest? req;
+    HttpClientRequest? pendingReq;
     try {
-      req = await _httpClient.postUrl(url).timeout(timeout);
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      req.headers.set(
+      final activeReq = await _httpClient.postUrl(url).timeout(timeout);
+      pendingReq = activeReq;
+      activeReq.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      activeReq.headers.set(
         HttpHeaders.acceptHeader,
         'application/json, text/event-stream',
       );
-      if (sessionId != null && sessionId.isNotEmpty()) {
-        req.headers.set('Mcp-Session-Id', sessionId);
+      if (sessionId != null && sessionId.isNotEmpty) {
+        activeReq.headers.set('Mcp-Session-Id', sessionId);
       }
       headers.forEach((k, v) {
-        if (k.trim().isNotEmpty) req!.headers.set(k.trim(), v);
+        if (k.trim().isNotEmpty) activeReq.headers.set(k.trim(), v);
       });
 
-      req.write(
+      activeReq.write(
         jsonEncode({
           'jsonrpc': '2.0',
           'id': id,
@@ -131,7 +120,7 @@ class McpHttpClient {
         }),
       );
 
-      final resp = await req.close().timeout(timeout);
+      final resp = await activeReq.close().timeout(timeout);
       const maxRespBytes = 4 * 1024 * 1024;
       final byteBuilder = BytesBuilder(copy: false);
       await for (final chunk in resp.timeout(timeout)) {
@@ -178,7 +167,7 @@ class McpHttpClient {
       throw FormatException('Unexpected non-object JSON from MCP server');
     } catch (_) {
       try {
-        req?.abort();
+        pendingReq?.abort();
       } catch (_) {}
       rethrow;
     }
