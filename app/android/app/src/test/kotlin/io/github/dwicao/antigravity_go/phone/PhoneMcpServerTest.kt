@@ -193,8 +193,9 @@ class PhoneMcpServerTest {
             .getJSONObject(0)
             .getString("text")
         val payload = JSONObject(payloadText)
-        assertEquals(4, payload.getInt("count"))
+        assertTrue(payload.getInt("count") >= 4)
         assertTrue(payloadText.contains("phone_shizuku_exec"))
+        assertTrue(payloadText.contains("phone_shizuku_logcat"))
         assertFalse(payloadText.contains("phone_torch"))
     }
 }

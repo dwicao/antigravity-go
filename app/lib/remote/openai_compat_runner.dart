@@ -770,7 +770,7 @@ class OpenAiCompatRunner {
               if (ctrl.cancelled) break;
               Map<String, dynamic> pollRpc;
               try {
-                pollRpc = await dextopMcpClient!.callTool(
+                pollRpc = await dextopMcpClient.callTool(
                   profile.mcpEndpointUri,
                   name: 'gemini_web_poll',
                   arguments: {
