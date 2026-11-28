@@ -2,6 +2,17 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.66] - 2026-11-29
+
+### Added & Improved
+- **Dextop Gemini Web Streaming, Stop & Thread Reuse (`DextopGeminiProtocol`, `OpenAiCompatRunner`, `ChatNotifier`):**
+  - Added async `gemini_web_poll` delta streaming with partial `<tool_call>` tag buffering (`computeSafeStreamEndIndex`) for smooth live typing in Chat UI, automatic fallback to blocking `gemini_web_prompt`, and best-effort `gemini_web_stop` cancellation when the user stops generation.
+  - Added `dextop:<tabId>` thread pinning via `SessionInfo.remoteConversationId` and `gemini_web_status` verification so follow-up user messages continue the live Gemini Web tab (`buildPinnedTurnPrompt`) without re-sending system prompts or trimmed history.
+- **Dynamic MCP `tool_search` (`PhoneMcpServer`):**
+  - Added opt-in `deferredToolSearch` mode exposing a compact 4-tool core schema (`tool_search`, `phone_device_info`, `phone_notify`, `var_inspect`) plus on-demand `tool_search` schema lookup by keyword (`shizuku`, `browser`, `screen`, `all`).
+- **Cross-Session Project Memory (`.agy/memory/MEMORY.md` & `/learn`):**
+  - Added `ProjectMemoryStore` (deduplicated bullet notes, strict prompt character budget) with `/learn` (`/remember`, `/memory`) slash command support and automatic `<project_memory>` context injection across native `agy`, `/v1`, and Dextop Gemini Web sessions.
+
 ## [1.0.65] - 2026-11-29
 
 ### Improved (Stability, Compatibility, Security, Privacy & Performance)
