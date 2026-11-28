@@ -601,6 +601,53 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return;
     }
 
+    if (firstWord == '/learn' ||
+        firstWord == '/remember' ||
+        firstWord == '/memory') {
+      final arg = text.length > firstWord.length
+          ? text.substring(firstWord.length).trim()
+          : '';
+      _clearInputMenus();
+      final activeSess = ref.read(sessionsProvider).activeSession;
+      final project = ref.read(projectsProvider).activeProject;
+      final ws = (activeSess != null && activeSess.workspacePath.isNotEmpty)
+          ? activeSess.workspacePath
+          : (project.primaryFolder.isNotEmpty
+              ? project.primaryFolder
+              : (ref.read(runtimeProvider).status.workspaceRoot ?? ''));
+      if (ws.isEmpty) {
+        await ref.read(chatProvider.notifier).appendSystemFeedback(
+              'No active workspace directory to store `${ProjectMemoryStore.relativePath}`.',
+            );
+        return;
+      }
+      final argLower = arg.toLowerCase();
+      if (argLower == 'clear' || argLower == 'reset') {
+        final removed = await ProjectMemoryStore.clear(ws);
+        await ref.read(chatProvider.notifier).appendSystemFeedback(
+              removed
+                  ? 'Cleared `${ProjectMemoryStore.relativePath}` for this workspace.'
+                  : 'No `${ProjectMemoryStore.relativePath}` file existed in this workspace.',
+            );
+        return;
+      }
+      if (arg.isEmpty) {
+        final raw = await ProjectMemoryStore.loadRaw(ws);
+        final msg = raw.isEmpty
+            ? 'No project memory saved yet at `${ProjectMemoryStore.relativePath}`.\n\nUse `/learn <convention or build note>` to remember facts across sessions, or `/learn clear` to reset.'
+            : '### Project Memory (`${ProjectMemoryStore.relativePath}`)\n\n$raw\n\nUse `/learn <note>` to add or `/learn clear` to reset.';
+        await ref.read(chatProvider.notifier).appendSystemFeedback(msg);
+        return;
+      }
+      final res = await ProjectMemoryStore.appendNote(ws, arg);
+      await ref.read(chatProvider.notifier).appendSystemFeedback(
+            res.added
+                ? 'Saved to `${ProjectMemoryStore.relativePath}` (${res.totalEntries} entries).'
+                : 'Already in `${ProjectMemoryStore.relativePath}` (${res.totalEntries} entries).',
+          );
+      return;
+    }
+
     if (firstWord == '/rsi' ||
         firstWord == '/self-improve' ||
         firstWord == '/evolve') {

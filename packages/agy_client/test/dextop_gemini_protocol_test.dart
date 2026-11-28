@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:agy_client/agy_client.dart';
 import 'package:test/test.dart';
 
@@ -98,6 +100,38 @@ Done scanning plan.
       expect(parsed.ok, isTrue);
       expect(parsed.replyText, 'Hello from Gemini Web');
       expect(parsed.streamingComplete, isTrue);
+    });
+
+    test('computes safe stream end before incomplete or starting tool_call tags', () {
+      const partial = 'Reading file now...\n<tool_call>{"name":"read_file"';
+      final endIdx = DextopGeminiProtocol.computeSafeStreamEndIndex(partial);
+      expect(partial.substring(0, endIdx), 'Reading file now...\n');
+
+      const trailingLt = 'Checking <tool_';
+      final endLt = DextopGeminiProtocol.computeSafeStreamEndIndex(trailingLt);
+      expect(trailingLt.substring(0, endLt), 'Checking ');
+    });
+  });
+
+  group('ProjectMemoryStore', () {
+    test('appends deduplicated entries, loads prompt block, and clears cleanly', () async {
+      final tmp = await Directory.systemTemp.createTemp('proj_mem_test_');
+      addTearDown(() => tmp.delete(recursive: true));
+
+      final r1 = await ProjectMemoryStore.appendNote(tmp.path, 'Run flutter test before push');
+      expect(r1.added, isTrue);
+      expect(r1.totalEntries, 1);
+
+      final rDup = await ProjectMemoryStore.appendNote(tmp.path, '  run flutter   test before push ');
+      expect(rDup.added, isFalse);
+      expect(rDup.totalEntries, 1);
+
+      final promptBlock = await ProjectMemoryStore.loadForPrompt(tmp.path);
+      expect(promptBlock, contains('<project_memory path=".agy/memory/MEMORY.md">'));
+      expect(promptBlock, contains('Run flutter test before push'));
+
+      expect(await ProjectMemoryStore.clear(tmp.path), isTrue);
+      expect(await ProjectMemoryStore.loadForPrompt(tmp.path), isEmpty);
     });
   });
 }

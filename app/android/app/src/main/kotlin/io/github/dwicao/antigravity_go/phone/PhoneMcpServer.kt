@@ -505,7 +505,10 @@ class PhoneMcpServer(
             return MessageDigest.isEqual(expectedBytes, actualBytes)
         }
 
-        fun toolDefinitions(minimalCodingOnly: Boolean = false): JSONArray {
+        fun toolDefinitions(
+            minimalCodingOnly: Boolean = false,
+            deferredToolSearch: Boolean = false,
+        ): JSONArray {
             val screenTool = JSONObject()
                 .put("name", "phone_screen_tree")
                 .put(
@@ -786,10 +789,37 @@ class PhoneMcpServer(
                         .put("required", JSONArray().put("name")),
                 )
 
+            val toolSearchTool = JSONObject()
+                .put("name", "tool_search")
+                .put("description", "Search and load full JSON schemas for deferred phone/Shizuku/browser MCP tools by keyword (e.g. 'shizuku', 'browser', 'screen', 'clipboard', or 'all').")
+                .put(
+                    "inputSchema",
+                    JSONObject()
+                        .put("type", "object")
+                        .put(
+                            "properties",
+                            JSONObject().put(
+                                "query",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("description", "Keyword filter or 'all' to inspect deferred tool schemas"),
+                            ),
+                        )
+                        .put("required", JSONArray().put("query")),
+                )
+
             if (minimalCodingOnly) {
                 return JSONArray()
                     .put(notifyTool)
                     .put(subagentNotifyTool)
+            }
+
+            if (deferredToolSearch) {
+                return JSONArray()
+                    .put(toolSearchTool)
+                    .put(deviceInfoTool)
+                    .put(notifyTool)
+                    .put(varInspectTool)
             }
 
             return JSONArray()
@@ -818,6 +848,7 @@ class PhoneMcpServer(
         fun dispatchJsonRpc(
             req: JSONObject,
             minimalCodingOnly: Boolean = false,
+            deferredToolSearch: Boolean = false,
             executeAction: (action: String, args: JSONObject) -> JSONObject,
         ): JSONObject? {
             val id = req.opt("id")
@@ -864,12 +895,48 @@ class PhoneMcpServer(
                 "tools/list" -> JSONObject()
                     .put("jsonrpc", "2.0")
                     .put("id", id)
-                    .put("result", JSONObject().put("tools", toolDefinitions(minimalCodingOnly)))
+                    .put("result", JSONObject().put("tools", toolDefinitions(minimalCodingOnly, deferredToolSearch)))
 
                 "tools/call" -> {
                     val toolName = params.optString("name", "")
                     val rawArgs = params.optJSONObject("arguments") ?: JSONObject()
-                    if (toolName == "var_inspect") {
+                    if (toolName == "tool_search") {
+                        val query = rawArgs.optString("query", "").trim().lowercase(Locale.ROOT)
+                        val fullTools = toolDefinitions(minimalCodingOnly = false, deferredToolSearch = false)
+                        val matched = JSONArray()
+                        for (i in 0 until fullTools.length()) {
+                            val t = fullTools.optJSONObject(i) ?: continue
+                            val tName = t.optString("name", "").lowercase(Locale.ROOT)
+                            val tDesc = t.optString("description", "").lowercase(Locale.ROOT)
+                            if (query.isEmpty() || query == "all" || query == "*" ||
+                                tName.contains(query) || tDesc.contains(query)
+                            ) {
+                                matched.put(t)
+                            }
+                        }
+                        JSONObject()
+                            .put("jsonrpc", "2.0")
+                            .put("id", id)
+                            .put(
+                                "result",
+                                JSONObject()
+                                    .put(
+                                        "content",
+                                        JSONArray().put(
+                                            JSONObject()
+                                                .put("type", "text")
+                                                .put(
+                                                    "text",
+                                                    JSONObject()
+                                                        .put("count", matched.length())
+                                                        .put("tools", matched)
+                                                        .toString(2),
+                                                ),
+                                        ),
+                                    )
+                                    .put("isError", false),
+                            )
+                    } else if (toolName == "var_inspect") {
                         val name = rawArgs.optString("name", "").trim()
                         val outText = if (name == "list" || name.isEmpty()) {
                             val entries = SessionVariableStore.shared.listEntries()

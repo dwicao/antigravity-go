@@ -226,6 +226,51 @@ class DextopGeminiProtocol {
     return buf.toString().trim();
   }
 
+  /// Lean follow-up prompt for continuing an already-pinned Gemini Web tab (`newChat: false`)
+  /// without re-sending `<antigravity_agent_system>` or `<conversation_context>`.
+  static String buildPinnedTurnPrompt({
+    required String userPrompt,
+    required bool supportsTools,
+  }) {
+    final clean = userPrompt.trim();
+    if (!supportsTools) return clean;
+    return '$clean\n\n'
+        '[Reminder: emit `<tool_call>{"name":"TOOL_NAME","arguments":{...}}</tool_call>` when inspecting or editing files, or answer directly if done.]';
+  }
+
+  /// Returns the safe prefix end index before any incomplete/starting `<tool_call`
+  /// or fenced tool block so live UI streaming never flashes partial JSON tags.
+  static int computeSafeStreamEndIndex(String text) {
+    if (text.isEmpty) return 0;
+    final lower = text.toLowerCase();
+    const markers = <String>[
+      '<tool_call',
+      '&lt;tool_call',
+      '<mcp_call',
+      '&lt;mcp_call',
+      '```tool_call',
+      '```mcp_call',
+    ];
+    var earliest = text.length;
+    for (final m in markers) {
+      final idx = lower.indexOf(m);
+      if (idx >= 0 && idx < earliest) {
+        earliest = idx;
+      }
+    }
+    // Also guard a trailing partial `<` or `` ` `` prefix at the very end of stream.
+    final tailStart = (earliest - 14).clamp(0, earliest);
+    final tail = lower.substring(tailStart, earliest);
+    final ltIdx = tail.lastIndexOf('<');
+    if (ltIdx >= 0) {
+      final frag = tail.substring(ltIdx);
+      if ('<tool_call>'.startsWith(frag) || '<mcp_call>'.startsWith(frag)) {
+        return tailStart + ltIdx;
+      }
+    }
+    return earliest;
+  }
+
   static String buildToolResultsDeltaPrompt(
     List<({String callId, String name, String content})> results,
   ) {
@@ -246,29 +291,9 @@ class DextopGeminiProtocol {
     return buf.toString();
   }
 
-  /// Extracts decoded JSON payload or text returned by Dextop's `tools/call`.
-  static ({bool ok, String replyText, String? error, bool streamingComplete})
-      parseDextopGeminiResponse(Map<String, dynamic> rpcJson) {
-    final rpcErr = rpcJson['error'];
-    if (rpcErr != null) {
-      return (
-        ok: false,
-        replyText: '',
-        error: rpcErr is Map ? (rpcErr['message']?.toString() ?? rpcErr.toString()) : rpcErr.toString(),
-        streamingComplete: false,
-      );
-    }
-
+  static Map<String, dynamic>? _decodeRpcTextMap(Map<String, dynamic> rpcJson) {
     final result = (rpcJson['result'] as Map?)?.cast<String, dynamic>();
-    if (result == null) {
-      return (
-        ok: false,
-        replyText: '',
-        error: 'Empty MCP result from Dextop',
-        streamingComplete: false,
-      );
-    }
-
+    if (result == null) return null;
     final isError = result['isError'] == true;
     final contentList = result['content'] as List? ?? const [];
     final rawText = contentList
@@ -277,31 +302,193 @@ class DextopGeminiProtocol {
         .where((s) => s.isNotEmpty)
         .join('\n')
         .trim();
-
-    if (rawText.startsWith('{')) {
-      try {
-        final decoded = jsonDecode(rawText);
-        if (decoded is Map) {
-          final map = decoded.cast<String, dynamic>();
-          final payloadOk = map['ok'] != false && !isError;
-          final reply = map['replyText']?.toString() ?? '';
-          final err = map['error']?.toString();
-          final complete = map['streamingComplete'] == true;
-          return (
-            ok: payloadOk,
-            replyText: reply,
-            error: payloadOk ? null : (err ?? rawText),
-            streamingComplete: complete,
-          );
-        }
-      } catch (_) {}
+    if (!rawText.startsWith('{')) {
+      return {
+        '_rawText': rawText,
+        '_isError': isError,
+      };
     }
+    try {
+      final decoded = jsonDecode(rawText);
+      if (decoded is Map) {
+        final map = decoded.cast<String, dynamic>();
+        map['_rawText'] = rawText;
+        map['_isError'] = isError;
+        return map;
+      }
+    } catch (_) {}
+    return {
+      '_rawText': rawText,
+      '_isError': isError,
+    };
+  }
 
+  static ({
+    bool ok,
+    bool tabFound,
+    String tabId,
+    bool composerReady,
+    bool isFreshChat,
+  }) parseDextopStatusResponse(Map<String, dynamic> rpcJson) {
+    if (rpcJson['error'] != null) {
+      return (
+        ok: false,
+        tabFound: false,
+        tabId: '',
+        composerReady: false,
+        isFreshChat: true,
+      );
+    }
+    final map = _decodeRpcTextMap(rpcJson);
+    if (map == null) {
+      return (
+        ok: false,
+        tabFound: false,
+        tabId: '',
+        composerReady: false,
+        isFreshChat: true,
+      );
+    }
+    return (
+      ok: map['ok'] != false && map['_isError'] != true,
+      tabFound: map['tabFound'] == true,
+      tabId: map['tabId']?.toString() ?? '',
+      composerReady: map['composerReady'] == true,
+      isFreshChat: map['isFreshChat'] == true,
+    );
+  }
+
+  static ({
+    bool ok,
+    bool submitted,
+    String tabId,
+    String url,
+    int prevResponseCount,
+    String prevLastText,
+    String replyText,
+    String? error,
+    bool streamingComplete,
+  }) parseDextopSubmitResponse(Map<String, dynamic> rpcJson) {
+    final rpcErr = rpcJson['error'];
+    if (rpcErr != null) {
+      return (
+        ok: false,
+        submitted: false,
+        tabId: '',
+        url: '',
+        prevResponseCount: 0,
+        prevLastText: '',
+        replyText: '',
+        error: rpcErr is Map
+            ? (rpcErr['message']?.toString() ?? rpcErr.toString())
+            : rpcErr.toString(),
+        streamingComplete: false,
+      );
+    }
+    final map = _decodeRpcTextMap(rpcJson);
+    if (map == null) {
+      return (
+        ok: false,
+        submitted: false,
+        tabId: '',
+        url: '',
+        prevResponseCount: 0,
+        prevLastText: '',
+        replyText: '',
+        error: 'Empty MCP result from Dextop',
+        streamingComplete: false,
+      );
+    }
+    final isError = map['_isError'] == true;
+    final rawText = map['_rawText']?.toString() ?? '';
+    if (map.containsKey('ok') || map.containsKey('submitted') || map.containsKey('replyText')) {
+      final payloadOk = map['ok'] != false && !isError;
+      return (
+        ok: payloadOk,
+        submitted: map['submitted'] == true,
+        tabId: map['tabId']?.toString() ?? '',
+        url: map['url']?.toString() ?? '',
+        prevResponseCount: (map['prevResponseCount'] as num?)?.toInt() ?? 0,
+        prevLastText: map['prevLastText']?.toString() ?? '',
+        replyText: map['replyText']?.toString() ?? '',
+        error: payloadOk ? null : (map['error']?.toString() ?? rawText),
+        streamingComplete: map['streamingComplete'] == true,
+      );
+    }
     return (
       ok: !isError && rawText.isNotEmpty,
+      submitted: false,
+      tabId: '',
+      url: '',
+      prevResponseCount: 0,
+      prevLastText: '',
       replyText: isError ? '' : rawText,
       error: isError ? (rawText.isNotEmpty ? rawText : 'Gemini Web tool error') : null,
       streamingComplete: true,
+    );
+  }
+
+  static ({
+    bool ok,
+    String tabId,
+    String url,
+    bool streaming,
+    bool streamingComplete,
+    bool sawNewResponse,
+    String replyText,
+    String? error,
+  }) parseDextopPollResponse(Map<String, dynamic> rpcJson) {
+    final rpcErr = rpcJson['error'];
+    if (rpcErr != null) {
+      return (
+        ok: false,
+        tabId: '',
+        url: '',
+        streaming: false,
+        streamingComplete: false,
+        sawNewResponse: false,
+        replyText: '',
+        error: rpcErr is Map
+            ? (rpcErr['message']?.toString() ?? rpcErr.toString())
+            : rpcErr.toString(),
+      );
+    }
+    final map = _decodeRpcTextMap(rpcJson);
+    if (map == null) {
+      return (
+        ok: false,
+        tabId: '',
+        url: '',
+        streaming: false,
+        streamingComplete: false,
+        sawNewResponse: false,
+        replyText: '',
+        error: 'Empty poll result from Dextop',
+      );
+    }
+    final isError = map['_isError'] == true;
+    final payloadOk = map['ok'] != false && !isError;
+    return (
+      ok: payloadOk,
+      tabId: map['tabId']?.toString() ?? '',
+      url: map['url']?.toString() ?? '',
+      streaming: map['streaming'] == true,
+      streamingComplete: map['streamingComplete'] == true,
+      sawNewResponse: map['sawNewResponse'] == true,
+      replyText: map['replyText']?.toString() ?? '',
+      error: payloadOk ? null : (map['error']?.toString() ?? map['_rawText']?.toString()),
+    );
+  }
+
+  /// Extracts decoded JSON payload or text returned by Dextop's `tools/call`.
+  static ({bool ok, String replyText, String? error, bool streamingComplete})
+      parseDextopGeminiResponse(Map<String, dynamic> rpcJson) {
+    final sub = parseDextopSubmitResponse(rpcJson);
+    return (
+      ok: sub.ok,
+      replyText: sub.replyText,
+      error: sub.error,
+      streamingComplete: sub.streamingComplete,
     );
   }
 }

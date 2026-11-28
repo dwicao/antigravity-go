@@ -527,6 +527,7 @@ class OpenAiCompatRunner {
     required String workspacePath,
     required bool dangerouslySkipPermissions,
     String systemInstructions = '',
+    String? remoteConversationId,
     List<({String role, String text})> history = const [],
     List<String> attachments = const [],
     SshHostConfig? sshHost,
@@ -609,10 +610,16 @@ class OpenAiCompatRunner {
 
       McpHttpClient? dextopMcpClient;
       String? dextopMcpSessionId;
+      var activeDextopTabId = '';
+      var dextopPinnedReady = false;
       final roundToolResults = <({String callId, String name, String content})>[];
       if (profile.isDextopGeminiWeb) {
         dextopMcpClient = McpHttpClient();
         ctrl.mcpClient = dextopMcpClient;
+        final rawRemote = remoteConversationId?.trim() ?? '';
+        if (rawRemote.startsWith('dextop:')) {
+          activeDextopTabId = rawRemote.substring('dextop:'.length).trim();
+        }
       }
 
       for (var round = 0; round < _maxToolRounds; round++) {
@@ -665,19 +672,48 @@ class OpenAiCompatRunner {
             return;
           }
 
+          if (round == 0 && activeDextopTabId.isNotEmpty) {
+            try {
+              final statusRpc = await dextopMcpClient!.callTool(
+                profile.mcpEndpointUri,
+                name: 'gemini_web_status',
+                arguments: {
+                  'openIfMissing': false,
+                  'tabId': activeDextopTabId,
+                },
+                headers: authHdr,
+                sessionId: dextopMcpSessionId,
+                timeout: const Duration(seconds: 6),
+              );
+              final st = DextopGeminiProtocol.parseDextopStatusResponse(statusRpc);
+              if (st.ok && st.tabFound && st.composerReady && !st.isFreshChat) {
+                dextopPinnedReady = true;
+              } else {
+                activeDextopTabId = '';
+              }
+            } catch (_) {
+              activeDextopTabId = '';
+            }
+          }
+
           final sentPrompt = round == 0
-              ? DextopGeminiProtocol.buildInitialPrompt(
-                  systemInstructions: sysParts.join('\n'),
-                  trimmedHistory: trimHistoryForBudget(
-                    history,
-                    quotaSaverEnabled: quotaSaverEnabled,
-                    contextWindowTokens: profile.contextWindowTokens,
-                  ),
-                  userPrompt: promptWithVarsTail,
-                  supportsTools: profile.supportsTools,
-                  includeVariables: toolVariablesEnabled,
-                  includeSubagent: allowSubagentDelegation,
-                )
+              ? (dextopPinnedReady
+                  ? DextopGeminiProtocol.buildPinnedTurnPrompt(
+                      userPrompt: promptWithVarsTail,
+                      supportsTools: profile.supportsTools,
+                    )
+                  : DextopGeminiProtocol.buildInitialPrompt(
+                      systemInstructions: sysParts.join('\n'),
+                      trimmedHistory: trimHistoryForBudget(
+                        history,
+                        quotaSaverEnabled: quotaSaverEnabled,
+                        contextWindowTokens: profile.contextWindowTokens,
+                      ),
+                      userPrompt: promptWithVarsTail,
+                      supportsTools: profile.supportsTools,
+                      includeVariables: toolVariablesEnabled,
+                      includeSubagent: allowSubagentDelegation,
+                    ))
               : DextopGeminiProtocol.buildToolResultsDeltaPrompt(roundToolResults);
           roundToolResults.clear();
 
@@ -687,9 +723,11 @@ class OpenAiCompatRunner {
               name: 'gemini_web_prompt',
               arguments: {
                 'prompt': sentPrompt,
-                'newChat': round == 0,
+                'newChat': round == 0 && !dextopPinnedReady,
                 'openIfMissing': true,
+                'async': true,
                 'timeoutMs': 120000,
+                if (activeDextopTabId.isNotEmpty) 'tabId': activeDextopTabId,
               },
               headers: authHdr,
               sessionId: dextopMcpSessionId,
@@ -705,31 +743,147 @@ class OpenAiCompatRunner {
             return;
           }
 
-          final parsedReply = DextopGeminiProtocol.parseDextopGeminiResponse(rpcResp);
-          if (!parsedReply.ok) {
+          final submitRes = DextopGeminiProtocol.parseDextopSubmitResponse(rpcResp);
+          if (!submitRes.ok) {
             yield AgyErrorEvent(
               message: AgySecretMask.mask(
-                parsedReply.error ?? 'Gemini Web returned an error',
+                submitRes.error ?? 'Gemini Web returned an error',
               ),
             );
             return;
           }
+          if (submitRes.tabId.isNotEmpty) {
+            activeDextopTabId = submitRes.tabId;
+          }
 
-          final extracted = DextopGeminiProtocol.parseToolCalls(parsedReply.replyText);
           final textExpander = StreamingVariableExpander(varStore);
-          final visibleExpanded = textExpander.addDelta(extracted.visibleText) +
-              textExpander.flush();
-          if (visibleExpanded.isNotEmpty) {
-            fullResponse.write(visibleExpanded);
-            if (round > 0) {
-              yield AgyTextDeltaEvent(delta: '\n\n$visibleExpanded');
-            } else {
-              yield AgyTextDeltaEvent(delta: visibleExpanded);
+          var streamedVisibleChars = 0;
+          var finalReplyText = submitRes.replyText;
+
+          if (submitRes.submitted) {
+            final pollStart = DateTime.now();
+            var stablePolls = 0;
+            var lastPolledText = '';
+            while (!ctrl.cancelled &&
+                DateTime.now().difference(pollStart).inMilliseconds < 120000) {
+              await Future<void>.delayed(const Duration(milliseconds: 450));
+              if (ctrl.cancelled) break;
+              Map<String, dynamic> pollRpc;
+              try {
+                pollRpc = await dextopMcpClient!.callTool(
+                  profile.mcpEndpointUri,
+                  name: 'gemini_web_poll',
+                  arguments: {
+                    if (activeDextopTabId.isNotEmpty) 'tabId': activeDextopTabId,
+                    'prevResponseCount': submitRes.prevResponseCount,
+                    'prevLastText': submitRes.prevLastText,
+                  },
+                  headers: authHdr,
+                  sessionId: dextopMcpSessionId,
+                  timeout: const Duration(seconds: 15),
+                );
+              } catch (e) {
+                if (ctrl.cancelled) break;
+                yield AgyErrorEvent(
+                  message: AgySecretMask.mask(
+                    'Error polling Dextop MCP (${profile.name}): $e',
+                  ),
+                );
+                return;
+              }
+
+              final poll = DextopGeminiProtocol.parseDextopPollResponse(pollRpc);
+              if (!poll.ok) {
+                yield AgyErrorEvent(
+                  message: AgySecretMask.mask(
+                    poll.error ?? 'Gemini Web polling error',
+                  ),
+                );
+                return;
+              }
+              if (poll.tabId.isNotEmpty) {
+                activeDextopTabId = poll.tabId;
+              }
+              if (poll.sawNewResponse && poll.replyText.isNotEmpty) {
+                finalReplyText = poll.replyText;
+                final safeEnd =
+                    DextopGeminiProtocol.computeSafeStreamEndIndex(poll.replyText);
+                if (safeEnd > streamedVisibleChars) {
+                  final rawDelta =
+                      poll.replyText.substring(streamedVisibleChars, safeEnd);
+                  final withRoundGap = (round > 0 && streamedVisibleChars == 0)
+                      ? '\n\n$rawDelta'
+                      : rawDelta;
+                  streamedVisibleChars = safeEnd;
+                  final expandedDelta = textExpander.addDelta(withRoundGap);
+                  if (expandedDelta.isNotEmpty) {
+                    fullResponse.write(expandedDelta);
+                    yield AgyTextDeltaEvent(delta: expandedDelta);
+                  }
+                }
+                if (!poll.streaming && poll.replyText == lastPolledText) {
+                  stablePolls++;
+                  if (stablePolls >= 2 ||
+                      (poll.streamingComplete && stablePolls >= 1)) {
+                    break;
+                  }
+                } else {
+                  stablePolls = 0;
+                }
+                lastPolledText = poll.replyText;
+              }
+            }
+
+            if (ctrl.cancelled) {
+              final stopClient = McpHttpClient();
+              try {
+                await stopClient.callTool(
+                  profile.mcpEndpointUri,
+                  name: 'gemini_web_stop',
+                  arguments: {
+                    if (activeDextopTabId.isNotEmpty) 'tabId': activeDextopTabId,
+                  },
+                  headers: authHdr,
+                  sessionId: dextopMcpSessionId,
+                  timeout: const Duration(seconds: 3),
+                );
+              } catch (_) {
+              } finally {
+                stopClient.close();
+              }
+              return;
+            }
+          }
+
+          final extracted = DextopGeminiProtocol.parseToolCalls(finalReplyText);
+          if (streamedVisibleChars == 0) {
+            final visibleExpanded = textExpander.addDelta(extracted.visibleText) +
+                textExpander.flush();
+            if (visibleExpanded.isNotEmpty) {
+              fullResponse.write(visibleExpanded);
+              if (round > 0) {
+                yield AgyTextDeltaEvent(delta: '\n\n$visibleExpanded');
+              } else {
+                yield AgyTextDeltaEvent(delta: visibleExpanded);
+              }
+            }
+          } else {
+            final remainingTail =
+                extracted.visibleText.length > streamedVisibleChars
+                    ? extracted.visibleText.substring(streamedVisibleChars)
+                    : '';
+            final tailOut = (remainingTail.isNotEmpty
+                    ? textExpander.addDelta(remainingTail)
+                    : '') +
+                textExpander.flush();
+            if (tailOut.isNotEmpty) {
+              fullResponse.write(tailOut);
+              yield AgyTextDeltaEvent(delta: tailOut);
             }
           }
 
           final estIn = (sentPrompt.length / 4).ceil();
-          final estOut = (parsedReply.replyText.length / 4).ceil();
+          final estOut = (finalReplyText.length / 4).ceil();
           totalIn += estIn;
           totalOut += estOut;
           lastCtxTokens = estIn + estOut;
@@ -1232,7 +1386,9 @@ class OpenAiCompatRunner {
       final uncachedIn =
           totalCache > 0 && totalIn >= totalCache ? totalIn - totalCache : totalIn;
       yield AgyTurnResultEvent(
-        conversationId: '',
+        conversationId: (profile.isDextopGeminiWeb && activeDextopTabId.isNotEmpty)
+            ? 'dextop:$activeDextopTabId'
+            : '',
         status: 'SUCCESS',
         response: fullResponse.toString(),
         durationSeconds: durationSec,

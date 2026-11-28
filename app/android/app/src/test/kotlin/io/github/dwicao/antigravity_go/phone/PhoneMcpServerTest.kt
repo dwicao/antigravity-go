@@ -159,4 +159,42 @@ class PhoneMcpServerTest {
         assertTrue(PhoneMcpServer.constantTimeBearerMatches("Bearer tok_abc", "tok_abc"))
         assertFalse(PhoneMcpServer.constantTimeBearerMatches("Bearer tok_xyz", "tok_abc"))
     }
+
+    @Test
+    fun deferredToolSearchMinimizesInitialSchemaAndResolvesMatchingTools() {
+        val listReq = JSONObject()
+            .put("jsonrpc", "2.0")
+            .put("id", 21)
+            .put("method", "tools/list")
+        val deferredResp = PhoneMcpServer.dispatchJsonRpc(
+            listReq,
+            deferredToolSearch = true,
+        ) { _, _ -> JSONObject() }!!
+        val tools = deferredResp.getJSONObject("result").getJSONArray("tools")
+        assertEquals(4, tools.length())
+        assertEquals("tool_search", tools.getJSONObject(0).getString("name"))
+
+        val searchReq = JSONObject()
+            .put("jsonrpc", "2.0")
+            .put("id", 22)
+            .put("method", "tools/call")
+            .put(
+                "params",
+                JSONObject()
+                    .put("name", "tool_search")
+                    .put("arguments", JSONObject().put("query", "shizuku")),
+            )
+        val searchResp = PhoneMcpServer.dispatchJsonRpc(
+            searchReq,
+            deferredToolSearch = true,
+        ) { _, _ -> JSONObject() }!!
+        val payloadText = searchResp.getJSONObject("result")
+            .getJSONArray("content")
+            .getJSONObject(0)
+            .getString("text")
+        val payload = JSONObject(payloadText)
+        assertEquals(4, payload.getInt("count"))
+        assertTrue(payloadText.contains("phone_shizuku_exec"))
+        assertFalse(payloadText.contains("phone_torch"))
+    }
 }

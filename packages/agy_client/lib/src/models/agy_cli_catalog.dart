@@ -93,6 +93,13 @@ class AgyCliCatalog {
       handledLocally: true,
     ),
     AgySlashCommand(
+      command: '/learn',
+      aliases: ['/remember', '/memory'],
+      argHint: '[note | clear]',
+      description: 'Save or view cross-session project memory (.agy/memory/MEMORY.md)',
+      handledLocally: true,
+    ),
+    AgySlashCommand(
       command: '/rsi',
       aliases: ['/self-improve', '/evolve'],
       argHint: '[objective | status | stop]',

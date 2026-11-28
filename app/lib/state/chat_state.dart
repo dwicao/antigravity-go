@@ -1300,9 +1300,21 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       } catch (_) {}
       if (!ref.mounted || _sessionTurnTokens[session.id] != streamToken) return;
     }
-    final contextPrefix = [
+      final memoryContext = (!runtime.status.safeMode &&
+              !isBuiltInSlash &&
+              !turnRoute.skipRepoMap &&
+              effectiveWorkspace.isNotEmpty)
+          ? await ProjectMemoryStore.loadForPrompt(
+              effectiveWorkspace,
+              maxChars: harness.quotaSaverEnabled ? 2000 : 3500,
+            )
+          : '';
+      if (!ref.mounted || _sessionTurnTokens[session.id] != streamToken) return;
+      final contextPrefix = [
       agentsContext,
       repoMapContext,
+      if (effectiveOpenAiProfile == null && isNewRemoteSession && memoryContext.isNotEmpty)
+        memoryContext,
       if (!runtime.status.safeMode &&
           !isBuiltInSlash &&
           effectiveOpenAiProfile == null &&
@@ -1336,10 +1348,13 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         final systemCustomizations =
             (runtime.status.safeMode || turnRoute.skipRepoMap)
                 ? ''
-                : AgentCustomizationHelper.buildOpenAiSystemCustomizations(
-                    customizations,
-                    maxChars: harness.quotaSaverEnabled ? 8000 : 14000,
-                  );
+                : [
+                    AgentCustomizationHelper.buildOpenAiSystemCustomizations(
+                      customizations,
+                      maxChars: harness.quotaSaverEnabled ? 8000 : 14000,
+                    ),
+                    if (memoryContext.isNotEmpty) memoryContext,
+                  ].where((s) => s.trim().isNotEmpty).join('\n\n');
         final customKey = await ref
             .read(customProvidersProvider.notifier)
             .readApiKey(effectiveOpenAiProfile.id);
@@ -1400,6 +1415,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
           workspacePath: effectiveWorkspace,
           dangerouslySkipPermissions: skipPerms,
           systemInstructions: systemCustomizations,
+          remoteConversationId: session.remoteConversationId,
           history: historyTurns,
           attachments: attachments,
           sshHost: sshHost,
