@@ -304,6 +304,21 @@ class RuntimeBridge {
     }
   }
 
+  Future<List<Map<String, dynamic>>> probeAllAccountsUsage() async {
+    try {
+      final raw = await _method.invokeMethod<List<Object?>>(
+        'probeAllAccountsUsage',
+      );
+      if (raw == null) return const [];
+      return raw
+          .whereType<Map<Object?, Object?>>()
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
+          .toList();
+    } on MissingPluginException {
+      return const [];
+    }
+  }
+
   Future<void> startGoogleLogin({bool enterprise = false}) async {
     await _method.invokeMethod<void>('startLogin', {
       'enterprise': enterprise,

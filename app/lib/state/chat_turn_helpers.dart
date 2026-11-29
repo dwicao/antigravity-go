@@ -6,6 +6,21 @@ import 'chat_models.dart';
 class ChatTurnHelpers {
   ChatTurnHelpers._();
 
+  /// Returns true when a completed turn represents agentic coding work
+  /// (tools executed, files changed, or a coding/engineering prompt) rather than
+  /// plain casual conversation, compaction, or external non-Antigravity `/v1`.
+  static bool isAgenticCodingTurn({
+    required String prompt,
+    required bool hasTools,
+    required bool hasChangedFiles,
+    required bool isCustomOpenAi,
+    required bool isCompactionSummary,
+  }) {
+    if (isCustomOpenAi || isCompactionSummary) return false;
+    if (hasTools || hasChangedFiles) return true;
+    return !HarnessTurnRouter.shouldSkipRepoMap(prompt);
+  }
+
   static bool isImagePath(String path) {
     final lower = path.toLowerCase();
     return lower.endsWith('.png') ||

@@ -240,6 +240,18 @@ class DshAdoptFeaturesTest {
         val decryptedCarol = CredentialTransferHelper.decryptPayload(carolExport, "pass-c")
         assertTrue(decryptedCarol.files.containsKey(".gemini/antigravity-cli/antigravity-oauth-token"))
 
+        // Preparing isolated HOME for Carol restores Carol's tokens without touching active Alice.
+        val isolatedHome = tempFolder.newFolder("carol-isolated-home")
+        val prepRes = MultiAccountVault.prepareIsolatedHomeForAccount(
+            homeDir = deviceHome,
+            accountsDir = accountsDir,
+            accountId = carolMeta["id"] as String,
+            tempHomeDir = isolatedHome,
+        )
+        assertNotNull(prepRes)
+        assertTrue(File(isolatedHome, ".gemini/antigravity-cli/antigravity-oauth-token").readText().contains("carol-secret"))
+        assertTrue(File(deviceHome, ".gemini/antigravity-cli/antigravity-oauth-token").readText().contains("alice-secret"))
+
         // Removing active Alice clears home auth files while keeping Bob & Carol.
         val removeRes = MultiAccountVault.removeAccount(deviceHome, accountsDir, aliceMeta["id"] as String)
         assertEquals(true, removeRes["wasActive"])

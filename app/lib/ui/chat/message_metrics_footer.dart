@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/chat_state.dart';
 import '../../theme/app_theme.dart';
+import '../usage/usage_page.dart';
 
 const _monthAbbr = <String>[
   'Jan',
@@ -157,22 +158,114 @@ class MessageMetricsFooter extends StatelessWidget {
           ),
         ),
       ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: items
-            .map(
-              (item) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(item.icon, size: 12, color: semantic.textTertiary),
-                  const SizedBox(width: 4),
-                  Text(item.label, style: textStyle),
-                ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: items
+                .map(
+                  (item) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(item.icon, size: 12, color: semantic.textTertiary),
+                      const SizedBox(width: 4),
+                      Text(item.label, style: textStyle),
+                    ],
+                  ),
+                )
+                .toList(),
+          ),
+          if (message.quotaSummary != null) ...[
+            const SizedBox(height: 6),
+            _TurnQuotaLimitLine(summary: message.quotaSummary!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TurnQuotaLimitLine extends StatelessWidget {
+  const _TurnQuotaLimitLine({required this.summary});
+
+  final TurnQuotaSummary summary;
+
+  Color _pctColor(BuildContext context, double? pct) {
+    final theme = Theme.of(context);
+    final semantic = AgySemanticColors.of(context);
+    if (pct == null) return semantic.textSecondary;
+    if (pct < 15) return theme.colorScheme.error;
+    if (pct < 40) return semantic.warning;
+    return semantic.success;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = AgySemanticColors.of(context);
+    final parts = <String>[];
+    if (summary.fiveHourRemainingPct != null) {
+      parts.add('5h ${formatQuotaPct(summary.fiveHourRemainingPct!)}');
+    }
+    if (summary.weeklyRemainingPct != null) {
+      parts.add('7d ${formatQuotaPct(summary.weeklyRemainingPct!)}');
+    }
+    if (summary.aiCreditsRemaining != null &&
+        summary.aiCreditsRemaining! > 0) {
+      parts.add('${summary.aiCreditsRemaining!.toStringAsFixed(0)} cr');
+    }
+    final reset = summary.fiveHourResetAt != null
+        ? formatResetCountdown(summary.fiveHourResetAt!)
+        : (summary.fiveHourResetText?.trim().isNotEmpty == true
+            ? summary.fiveHourResetText!.trim()
+            : (summary.weeklyResetAt != null
+                ? formatResetCountdown(summary.weeklyResetAt!)
+                : summary.weeklyResetText?.trim()));
+    final pctForColor =
+        summary.fiveHourRemainingPct ?? summary.weeklyRemainingPct;
+    final accent = _pctColor(context, pctForColor);
+
+    final acctSuffix = summary.accountLabel != null &&
+            summary.accountLabel!.isNotEmpty
+        ? ' (${summary.accountLabel})'
+        : '';
+    final resetSuffix =
+        reset != null && reset.isNotEmpty ? ' · Reset $reset' : '';
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const UsagePage()),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: accent.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: accent.withOpacity(0.28)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.speed_rounded, size: 13, color: accent),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                'Limits (${summary.groupLabel}$acctSuffix): ${parts.join(' · ')} left$resetSuffix',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: semantic.textPrimary,
+                ),
               ),
-            )
-            .toList(),
+            ),
+          ],
+        ),
       ),
     );
   }

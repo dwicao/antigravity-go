@@ -115,6 +115,7 @@ class UsageLedger {
     DateTime? now,
     String? rawProbeOutput,
     String? lastProbeError,
+    List<AccountQuotaReport> accountReports = const [],
   }) {
     final current = now ?? DateTime.now().toUtc();
     final baseEntries = liveProbe?.entries ?? UsageQuotaSnapshot.initial().entries;
@@ -174,6 +175,7 @@ class UsageLedger {
       source: liveProbe != null ? 'agy-live+ledger' : 'local-ledger',
       rawProbeOutput: rawProbeOutput,
       lastProbeError: lastProbeError,
+      accountReports: accountReports,
     );
   }
 }

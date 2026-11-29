@@ -319,6 +319,50 @@ object MultiAccountVault {
         )
     }
 
+    /**
+     * Restores [accountId]'s saved credentials into an isolated [tempHomeDir]
+     * (refreshing expired OAuth tokens in-vault if needed) without modifying [homeDir].
+     */
+    fun prepareIsolatedHomeForAccount(
+        homeDir: File,
+        accountsDir: File,
+        accountId: String,
+        tempHomeDir: File,
+    ): Map<String, Any?>? = synchronized(lock) {
+        val index = loadIndexLocked(accountsDir)
+        val target = index.accounts.firstOrNull { it.id == accountId } ?: return@synchronized null
+        val rawSnapshot = readSnapshotLocked(accountsDir, accountId) ?: return@synchronized null
+        val refreshed = OAuthTokenManager.ensureFreshTokenInFileMap(
+            files = rawSnapshot.files,
+            homeDirForClientCache = homeDir,
+            minRemainingMs = OAuthTokenManager.DEFAULT_LEEWAY_MS,
+        )
+        val snapshot = if (refreshed.outcome is OAuthTokenManager.RefreshOutcome.Refreshed) {
+            writeSnapshotLocked(
+                accountsDir = accountsDir,
+                accountId = accountId,
+                files = refreshed.files,
+                geminiApiKey = rawSnapshot.geminiApiKey,
+                authProfileJson = rawSnapshot.authProfileJson,
+            )
+            rawSnapshot.copy(files = refreshed.files)
+        } else {
+            rawSnapshot
+        }
+        tempHomeDir.mkdirs()
+        val restored = CredentialTransferHelper.restoreCredentialFiles(
+            homeDir = tempHomeDir,
+            files = snapshot.files,
+            fallbackEmail = target.email,
+        )
+        mapOf(
+            "account" to target.toMap(index.activeAccountId),
+            "restoredFiles" to restored,
+            "geminiApiKey" to snapshot.geminiApiKey,
+            "authProfileJson" to snapshot.authProfileJson,
+        )
+    }
+
     fun removeAccount(
         homeDir: File,
         accountsDir: File,

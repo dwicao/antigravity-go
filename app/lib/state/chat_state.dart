@@ -109,6 +109,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
   final Map<String, DateTime> _firstOutputAt = {};
   final Map<String, String> _turnModelId = {};
   final Map<String, String> _turnEffort = {};
+  final Map<String, String> _turnPromptText = {};
   final Map<String, AgyPermissionRequestEvent> _pendingPermissionsBySession =
       {};
   final Map<String, LoopDetectionResult> _sessionLoopWarnings = {};
@@ -1158,6 +1159,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     _turnStartedAt[assistantId] = now;
     _turnModelId[assistantId] = activeModelId;
     _turnEffort[assistantId] = activeEffort;
+    _turnPromptText[assistantId] = prompt;
     _inFlightMessages[session.id] = nextMessages;
     _sessionLoopWarnings.remove(session.id);
     _sessionStallWarnings.remove(session.id);
@@ -1989,6 +1991,23 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         final resolvedChangedFiles = current.changedFiles.isNotEmpty
             ? current.changedFiles
             : extractChangedFilesFromTools(finalizedTools);
+        final resolvedModelId = _turnModelId[assistantId] ?? current.modelId;
+        final isAgenticTurn = !hasErrorResult &&
+            ChatTurnHelpers.isAgenticCodingTurn(
+              prompt: _turnPromptText[assistantId] ?? '',
+              hasTools: finalizedTools.isNotEmpty,
+              hasChangedFiles: resolvedChangedFiles.isNotEmpty,
+              isCustomOpenAi: rt?.isCustomOpenAi == true,
+              isCompactionSummary: current.isCompactionSummary,
+            );
+        final authSnap = ref.read(authProvider);
+        final turnQuotaSummary = isAgenticTurn
+            ? TurnQuotaSummary.fromSnapshot(
+                ref.read(usageProvider),
+                modelId: resolvedModelId,
+                accountLabel: authSnap.email ?? authSnap.displayName,
+              )
+            : null;
         _replaceMessageInSession(
           session.id,
           idx,
@@ -2003,10 +2022,11 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             changedFiles: resolvedChangedFiles,
             durationSeconds: stats.durationSec,
             tokensPerSecond: stats.tokPerSec,
-            modelId: _turnModelId[assistantId] ?? current.modelId,
+            modelId: resolvedModelId,
             reasoningEffort: _turnEffort[assistantId] ?? current.reasoningEffort,
             completedAt: DateTime.now(),
             isStreaming: false,
+            quotaSummary: turnQuotaSummary,
           ),
         );
         if (current.isCompactionSummary) {
@@ -2273,6 +2293,8 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       );
     }
     final persisted = _messagesForSession(session.id);
+    final turnPrompt = _turnPromptText.remove(assistantId) ?? '';
+    final wasCustomOpenAi = rt?.isCustomOpenAi == true;
     _inFlightMessages.remove(session.id);
     _turnStartedAt.remove(assistantId);
     _firstOutputAt.remove(assistantId);
@@ -2291,9 +2313,27 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     );
     await _persistMessages(session.id, persisted);
 
+    final completedMsg =
+        persisted.where((m) => m.id == assistantId).firstOrNull;
+    if (completedMsg != null &&
+        !_erroredAssistantIds.contains(assistantId) &&
+        ChatTurnHelpers.isAgenticCodingTurn(
+          prompt: turnPrompt,
+          hasTools: completedMsg.tools.isNotEmpty,
+          hasChangedFiles: completedMsg.changedFiles.isNotEmpty,
+          isCustomOpenAi: wasCustomOpenAi,
+          isCompactionSummary: completedMsg.isCompactionSummary,
+        )) {
+      unawaited(
+        _refreshTurnQuotaAfterCoding(
+          sessionId: session.id,
+          assistantId: assistantId,
+          modelId: completedMsg.modelId,
+        ),
+      );
+    }
+
     if (hadLocalRequest || persisted.any((m) => m.id == assistantId)) {
-      final completedMsg =
-          persisted.where((m) => m.id == assistantId).firstOrNull;
       final fallbackCwd = session.workspacePath.isNotEmpty
           ? session.workspacePath
           : ref.read(projectsProvider).activeProject.primaryFolder;
@@ -2400,11 +2440,41 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             instructions:
                 'Auto-compact triggered at high context usage. Summarize decisions, touched files, and pending checks concisely.',
           );
-        } finally {
+    } finally {
           _autoCompactingSessions.remove(session.id);
         }
       });
     }
+  }
+
+  Future<void> _refreshTurnQuotaAfterCoding({
+    required String sessionId,
+    required String assistantId,
+    String? modelId,
+  }) async {
+    try {
+      final usageNotifier = ref.read(usageProvider.notifier);
+      if (usageNotifier.isProbeOlderThan(const Duration(seconds: 8))) {
+        await usageNotifier.refreshFromRuntime(force: true);
+      }
+      if (!ref.mounted) return;
+      final snap = ref.read(usageProvider);
+      final authSnap = ref.read(authProvider);
+      final summary = TurnQuotaSummary.fromSnapshot(
+        snap,
+        modelId: modelId,
+        accountLabel: authSnap.email ?? authSnap.displayName,
+      );
+      if (summary == null) return;
+
+      final msgs = [..._messagesForSession(sessionId)];
+      final idx = msgs.indexWhere((m) => m.id == assistantId);
+      if (idx < 0) return;
+      final target = msgs[idx];
+      msgs[idx] = target.copyWith(quotaSummary: summary);
+      _updateSessionMessages(sessionId, msgs);
+      await _persistMessages(sessionId, msgs);
+    } catch (_) {}
   }
 
   Future<void> stopStreaming({String? sessionId}) async {
@@ -2944,6 +3014,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     _turnStartedAt[assistantId] = now;
     _turnModelId[assistantId] = activeModelId;
     _turnEffort[assistantId] = activeEffort;
+    _turnPromptText[assistantId] = prompt;
     _inFlightMessages[resetSession.id] = nextMessages;
     _pendingCompactions[assistantId] = (
       turns: turns,

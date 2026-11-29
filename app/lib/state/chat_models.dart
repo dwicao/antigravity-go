@@ -131,6 +131,7 @@ class ChatMessage {
     this.checkpointRef,
     this.isCompactionSummary = false,
     this.contextTokens,
+    this.quotaSummary,
   });
 
   final String id;
@@ -153,6 +154,7 @@ class ChatMessage {
   final String? checkpointRef;
   final bool isCompactionSummary;
   final int? contextTokens;
+  final TurnQuotaSummary? quotaSummary;
 
   ChatMessage copyWith({
     String? text,
@@ -171,6 +173,7 @@ class ChatMessage {
     String? checkpointRef,
     bool? isCompactionSummary,
     int? contextTokens,
+    TurnQuotaSummary? quotaSummary,
   }) {
     return ChatMessage(
       id: id,
@@ -193,6 +196,7 @@ class ChatMessage {
       checkpointRef: checkpointRef ?? this.checkpointRef,
       isCompactionSummary: isCompactionSummary ?? this.isCompactionSummary,
       contextTokens: contextTokens ?? this.contextTokens,
+      quotaSummary: quotaSummary ?? this.quotaSummary,
     );
   }
 
@@ -219,6 +223,7 @@ class ChatMessage {
         'checkpointRef': ?checkpointRef,
         if (isCompactionSummary) 'isCompactionSummary': true,
         'contextTokens': ?contextTokens,
+        if (quotaSummary != null) 'quotaSummary': quotaSummary!.toJson(),
       };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
@@ -259,6 +264,11 @@ class ChatMessage {
       checkpointRef: json['checkpointRef'] as String?,
       isCompactionSummary: json['isCompactionSummary'] == true,
       contextTokens: (json['contextTokens'] as num?)?.toInt(),
+      quotaSummary: json['quotaSummary'] is Map<String, dynamic>
+          ? TurnQuotaSummary.fromJson(
+              json['quotaSummary'] as Map<String, dynamic>,
+            )
+          : null,
     );
   }
 }

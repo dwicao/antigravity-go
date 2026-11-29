@@ -988,11 +988,15 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             .joinToString("\n")
             .trim()
 
-    private fun runStdoutPreferringCapture(args: List<String>, timeoutSeconds: Int): String {
+    private fun runStdoutPreferringCapture(
+        args: List<String>,
+        timeoutSeconds: Int,
+        extraEnv: Map<String, String> = emptyMap(),
+    ): String {
         if (!binaryFile.exists()) return ""
         val pb = ProcessBuilder(listOf(binaryFile.absolutePath) + args)
         pb.directory(workspaceDir)
-        pb.environment().putAll(buildEnv())
+        pb.environment().putAll(buildEnv(extraEnv))
         pb.redirectErrorStream(false)
         val proc = pb.start()
         val outFuture = executor.submit<String> { proc.inputStream.bufferedReader().use { it.readText() } }
@@ -1013,38 +1017,50 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                     lower.contains("gemini")))
     }
 
-    fun probeUsage(): String {
+    fun probeUsage(): String = probeUsageWithEnv()
+
+    private fun probeUsageWithEnv(
+        extraEnv: Map<String, String> = emptyMap(),
+        useInteractiveFallback: Boolean = true,
+        includeModels: Boolean = true,
+    ): String {
         if (!binaryFile.exists()) return ""
-        refreshOAuthSession()
+        if (extraEnv.isEmpty()) {
+            refreshOAuthSession()
+        }
 
         // Launch models, /usage, and /credits concurrently so cold CLI startups overlap.
-        val modelsFut = executor.submit<String> {
-            runCatching { runStdoutPreferringCapture(listOf("models"), 8) }.getOrDefault("")
+        val modelsFut = if (includeModels) {
+            executor.submit<String> {
+                runCatching { runStdoutPreferringCapture(listOf("models"), 8, extraEnv) }.getOrDefault("")
+            }
+        } else {
+            null
         }
         val usageFut = executor.submit<String> {
             var out = runCatching {
-                runStdoutPreferringCapture(listOf("-p", "/usage", "--output-format", "json"), 9)
+                runStdoutPreferringCapture(listOf("-p", "/usage", "--output-format", "json"), 9, extraEnv)
             }.getOrDefault("")
             if (!out.contains("remaining_fraction") && !out.contains("%")) {
                 out = runCatching {
-                    runStdoutPreferringCapture(listOf("-p", "/usage", "--output-format", "text"), 7)
+                    runStdoutPreferringCapture(listOf("-p", "/usage", "--output-format", "text"), 7, extraEnv)
                 }.getOrDefault("")
             }
             out
         }
         val creditsFut = executor.submit<String> {
             var out = runCatching {
-                runStdoutPreferringCapture(listOf("-p", "/credits", "--output-format", "json"), 7)
+                runStdoutPreferringCapture(listOf("-p", "/credits", "--output-format", "json"), 7, extraEnv)
             }.getOrDefault("")
             if (!out.contains("remaining_credits") && !out.lowercase().contains("credit")) {
                 out = runCatching {
-                    runStdoutPreferringCapture(listOf("-p", "/credits", "--output-format", "text"), 6)
+                    runStdoutPreferringCapture(listOf("-p", "/credits", "--output-format", "text"), 6, extraEnv)
                 }.getOrDefault("")
             }
             out
         }
 
-        val modelsOut = runCatching { modelsFut.get(10, TimeUnit.SECONDS) }.getOrDefault("")
+        val modelsOut = modelsFut?.let { runCatching { it.get(10, TimeUnit.SECONDS) }.getOrDefault("") }.orEmpty()
         val printUsage = runCatching { usageFut.get(17, TimeUnit.SECONDS) }.getOrDefault("")
         val printCredits = runCatching { creditsFut.get(14, TimeUnit.SECONDS) }.getOrDefault("")
 
@@ -1053,20 +1069,156 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         if (printUsage.isNotBlank()) sb.append(printUsage).append("\n")
         if (printCredits.isNotBlank()) sb.append(printCredits).append("\n")
 
-        if (!hasQuotaSummary(sb.toString())) {
-            val interactiveOut = stripGlogNoise(runInteractiveProbe("/usage\n/exit\n", 9))
+        if (!hasQuotaSummary(sb.toString()) && useInteractiveFallback) {
+            val interactiveOut = stripGlogNoise(runInteractiveProbe("/usage\n/exit\n", 9, extraEnv))
             if (interactiveOut.isNotBlank()) sb.append(interactiveOut).append("\n")
         }
         return sb.toString().trim()
     }
 
-    private fun runInteractiveProbe(stdinCommands: String, timeoutSeconds: Int): String {
+    /**
+     * Probes live usage quotas for every saved account in [MultiAccountVault] concurrently.
+     * Dormant accounts are probed in temporary isolated HOME directories so the active account
+     * and running chat turns are never disrupted.
+     */
+    fun probeAllAccountsUsage(): List<Map<String, Any?>> {
+        if (!binaryFile.exists()) return emptyList()
+        val accounts = MultiAccountVault.listAccounts(
+            homeDir = homeDir,
+            accountsDir = accountsDir,
+        )
+        if (accounts.isEmpty()) {
+            val raw = probeUsage()
+            if (raw.isBlank()) return emptyList()
+            return listOf(
+                mapOf(
+                    "accountId" to "active",
+                    "displayName" to "Active Account",
+                    "email" to null,
+                    "planTier" to "free",
+                    "method" to "oauth-personal",
+                    "isActive" to true,
+                    "rawOutput" to raw,
+                    "error" to null,
+                ),
+            )
+        }
+
+        val futures = accounts.map { acct ->
+            executor.submit<Map<String, Any?>> {
+                val id = acct["id"]?.toString().orEmpty()
+                val displayName = acct["displayName"]?.toString() ?: "Google Account"
+                val email = acct["email"]?.toString()
+                val planTier = acct["planTier"]?.toString() ?: "free"
+                val method = acct["method"]?.toString() ?: "oauth-personal"
+                val isActive = acct["isActive"] as? Boolean ?: false
+                val fileCount = (acct["fileCount"] as? Number)?.toInt() ?: 0
+
+                if (isActive) {
+                    val res = runCatching { probeUsage() }
+                    return@submit mapOf(
+                        "accountId" to id,
+                        "displayName" to displayName,
+                        "email" to email,
+                        "planTier" to planTier,
+                        "method" to method,
+                        "isActive" to true,
+                        "rawOutput" to res.getOrDefault(""),
+                        "error" to res.exceptionOrNull()?.message,
+                    )
+                }
+
+                if (method == "gemini-api-key" && fileCount == 0) {
+                    return@submit mapOf(
+                        "accountId" to id,
+                        "displayName" to displayName,
+                        "email" to email,
+                        "planTier" to planTier,
+                        "method" to method,
+                        "isActive" to false,
+                        "rawOutput" to "",
+                        "error" to "API Key (BYOK) account — no Google OAuth quota pool.",
+                    )
+                }
+
+                val tempHome = File(tmpDir, "agy-usage-${java.util.UUID.randomUUID().toString().take(8)}")
+                try {
+                    val prep = MultiAccountVault.prepareIsolatedHomeForAccount(
+                        homeDir = homeDir,
+                        accountsDir = accountsDir,
+                        accountId = id,
+                        tempHomeDir = tempHome,
+                    )
+                    if (prep == null) {
+                        return@submit mapOf(
+                            "accountId" to id,
+                            "displayName" to displayName,
+                            "email" to email,
+                            "planTier" to planTier,
+                            "method" to method,
+                            "isActive" to false,
+                            "rawOutput" to "",
+                            "error" to "Saved credentials missing for $displayName",
+                        )
+                    }
+                    val isoEnv = mapOf(
+                        "HOME" to tempHome.absolutePath,
+                        "XDG_CONFIG_HOME" to File(tempHome, ".config").absolutePath,
+                        "XDG_CACHE_HOME" to File(tempHome, ".cache").absolutePath,
+                    )
+                    val res = runCatching {
+                        probeUsageWithEnv(
+                            extraEnv = isoEnv,
+                            useInteractiveFallback = true,
+                            includeModels = false,
+                        )
+                    }
+                    mapOf(
+                        "accountId" to id,
+                        "displayName" to displayName,
+                        "email" to email,
+                        "planTier" to planTier,
+                        "method" to method,
+                        "isActive" to false,
+                        "rawOutput" to res.getOrDefault(""),
+                        "error" to res.exceptionOrNull()?.message,
+                    )
+                } finally {
+                    runCatching { tempHome.deleteRecursively() }
+                }
+            }
+        }
+
+        return futures.mapIndexed { idx, f ->
+            runCatching { f.get(28, TimeUnit.SECONDS) }.getOrElse { err ->
+                val acct = accounts[idx]
+                mapOf(
+                    "accountId" to (acct["id"]?.toString().orEmpty()),
+                    "displayName" to (acct["displayName"]?.toString() ?: "Google Account"),
+                    "email" to acct["email"]?.toString(),
+                    "planTier" to (acct["planTier"]?.toString() ?: "free"),
+                    "method" to (acct["method"]?.toString() ?: "oauth-personal"),
+                    "isActive" to (acct["isActive"] as? Boolean ?: false),
+                    "rawOutput" to "",
+                    "error" to (err.message ?: "Quota probe timed out"),
+                )
+            }
+        }
+    }
+
+    private fun runInteractiveProbe(
+        stdinCommands: String,
+        timeoutSeconds: Int,
+        extraEnv: Map<String, String> = emptyMap(),
+    ): String {
         if (!binaryFile.exists()) return ""
         return try {
             val pb = ProcessBuilder(listOf(binaryFile.absolutePath))
             pb.directory(workspaceDir)
             pb.environment().putAll(
-                buildEnv(mapOf("COLUMNS" to "120", "LINES" to "40", "TERM" to "xterm-256color"))
+                buildEnv(
+                    extraEnv + mapOf("COLUMNS" to "120", "LINES" to "40", "TERM" to "xterm-256color"),
+                )
             )
             pb.redirectErrorStream(true)
             val proc = pb.start()

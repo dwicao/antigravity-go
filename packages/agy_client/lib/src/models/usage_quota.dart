@@ -1,4 +1,5 @@
 import 'agy_model.dart';
+import 'auth_status.dart';
 
 /// Formats a 0–100 quota percentage cleanly without rounding near-100% values up to 100%.
 String formatQuotaPct(double pct) {
@@ -292,6 +293,136 @@ class ModelQuotaEntry {
   }
 }
 
+/// Per-account quota report shown when multiple accounts are signed in.
+class AccountQuotaReport {
+  const AccountQuotaReport({
+    required this.accountId,
+    required this.displayName,
+    required this.snapshot,
+    this.email,
+    this.planTier = AntigravityPlanTier.free,
+    this.isActive = false,
+    this.error,
+  });
+
+  final String accountId;
+  final String displayName;
+  final String? email;
+  final AntigravityPlanTier planTier;
+  final bool isActive;
+  final UsageQuotaSnapshot snapshot;
+  final String? error;
+}
+
+/// Compact remaining-quota snapshot attached to finished agentic coding turns.
+class TurnQuotaSummary {
+  const TurnQuotaSummary({
+    required this.groupLabel,
+    this.fiveHourRemainingPct,
+    this.weeklyRemainingPct,
+    this.fiveHourResetText,
+    this.weeklyResetText,
+    this.fiveHourResetAt,
+    this.weeklyResetAt,
+    this.aiCreditsRemaining,
+    this.accountLabel,
+  });
+
+  final String groupLabel;
+  final double? fiveHourRemainingPct;
+  final double? weeklyRemainingPct;
+  final String? fiveHourResetText;
+  final String? weeklyResetText;
+  final DateTime? fiveHourResetAt;
+  final DateTime? weeklyResetAt;
+  final double? aiCreditsRemaining;
+  final String? accountLabel;
+
+  static TurnQuotaSummary? fromSnapshot(
+    UsageQuotaSnapshot snapshot, {
+    String? modelId,
+    String? accountLabel,
+  }) {
+    final targetGroup = AgyModelCatalog.inferQuotaGroup(modelId ?? '');
+    ModelQuotaEntry? matched;
+    for (final e in snapshot.entries) {
+      if (e.group == targetGroup) {
+        matched = e;
+        break;
+      }
+    }
+    if (matched == null && targetGroup != QuotaGroup.claudeAndGpt) {
+      for (final e in snapshot.entries) {
+        if (e.group == QuotaGroup.gemini) {
+          matched = e;
+          break;
+        }
+      }
+    }
+    matched ??= snapshot.entries.isNotEmpty ? snapshot.entries.first : null;
+
+    final fiveH = matched?.fiveHourRemainingPct ??
+        snapshot.overallFiveHourRemainingPct;
+    final weekly =
+        matched?.weeklyRemainingPct ?? snapshot.overallWeeklyRemainingPct;
+    final credits = snapshot.aiCreditsRemaining;
+    if (fiveH == null && weekly == null && credits == null) {
+      return null;
+    }
+
+    return TurnQuotaSummary(
+      groupLabel: matched?.label ?? 'Quota',
+      fiveHourRemainingPct: fiveH,
+      weeklyRemainingPct: weekly,
+      fiveHourResetText:
+          matched?.fiveHourResetText ?? snapshot.overallFiveHourResetText,
+      weeklyResetText:
+          matched?.weeklyResetText ?? snapshot.overallWeeklyResetText,
+      fiveHourResetAt:
+          matched?.fiveHourResetAt ?? snapshot.overallFiveHourResetAt,
+      weeklyResetAt: matched?.weeklyResetAt ?? snapshot.overallWeeklyResetAt,
+      aiCreditsRemaining: credits,
+      accountLabel: accountLabel?.trim().isNotEmpty == true
+          ? accountLabel!.trim()
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'groupLabel': groupLabel,
+        if (fiveHourRemainingPct != null)
+          'fiveHourRemainingPct': fiveHourRemainingPct,
+        if (weeklyRemainingPct != null)
+          'weeklyRemainingPct': weeklyRemainingPct,
+        if (fiveHourResetText != null) 'fiveHourResetText': fiveHourResetText,
+        if (weeklyResetText != null) 'weeklyResetText': weeklyResetText,
+        if (fiveHourResetAt != null)
+          'fiveHourResetAt': fiveHourResetAt!.toUtc().toIso8601String(),
+        if (weeklyResetAt != null)
+          'weeklyResetAt': weeklyResetAt!.toUtc().toIso8601String(),
+        if (aiCreditsRemaining != null)
+          'aiCreditsRemaining': aiCreditsRemaining,
+        if (accountLabel != null) 'accountLabel': accountLabel,
+      };
+
+  factory TurnQuotaSummary.fromJson(Map<String, dynamic> json) {
+    return TurnQuotaSummary(
+      groupLabel: json['groupLabel'] as String? ?? 'Quota',
+      fiveHourRemainingPct:
+          (json['fiveHourRemainingPct'] as num?)?.toDouble(),
+      weeklyRemainingPct: (json['weeklyRemainingPct'] as num?)?.toDouble(),
+      fiveHourResetText: json['fiveHourResetText'] as String?,
+      weeklyResetText: json['weeklyResetText'] as String?,
+      fiveHourResetAt:
+          DateTime.tryParse(json['fiveHourResetAt'] as String? ?? ''),
+      weeklyResetAt:
+          DateTime.tryParse(json['weeklyResetAt'] as String? ?? ''),
+      aiCreditsRemaining: (json['aiCreditsRemaining'] as num?)?.toDouble(),
+      accountLabel: json['accountLabel'] as String?,
+    );
+  }
+}
+
 /// Complete snapshot of Antigravity usage limits, model quotas, AI credits, and local token ledger.
 class UsageQuotaSnapshot {
   const UsageQuotaSnapshot({
@@ -313,6 +444,7 @@ class UsageQuotaSnapshot {
     this.source = 'local-ledger',
     this.rawProbeOutput,
     this.lastProbeError,
+    this.accountReports = const [],
   });
 
   final List<ModelQuotaEntry> entries;
@@ -333,6 +465,7 @@ class UsageQuotaSnapshot {
   final String source;
   final String? rawProbeOutput;
   final String? lastProbeError;
+  final List<AccountQuotaReport> accountReports;
 
   static UsageQuotaSnapshot initial() {
     return UsageQuotaSnapshot(

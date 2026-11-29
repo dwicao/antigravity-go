@@ -142,6 +142,7 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
                 runAsync(result) { ctrl.refreshOAuthSessionStatus(force = force) }
             }
             "probeUsage" -> runAsync(result) { ctrl.probeUsage() }
+            "probeAllAccountsUsage" -> runAsync(result) { ctrl.probeAllAccountsUsage() }
             "startLogin" -> {
                 ctrl.startGoogleLogin(call.argument<Boolean>("enterprise") ?: false)
                 result.success(null)

@@ -1,7 +1,10 @@
 import 'dart:convert';
 
 import 'package:agy_client/agy_client.dart';
+import 'package:antigravity_go/state/chat_models.dart';
+import 'package:antigravity_go/state/chat_turn_helpers.dart';
 import 'package:antigravity_go/state/usage_state.dart';
+import 'package:antigravity_go/ui/chat/message_metrics_footer.dart';
 import 'package:antigravity_go/ui/usage/stats_page.dart';
 import 'package:antigravity_go/ui/usage/usage_page.dart';
 import 'package:flutter/material.dart';
@@ -259,5 +262,157 @@ Upgrade\thttps://antigravity.google/g1-upgrade
     await tester.scrollUntilVisible(find.text('Workspace & Account Data'), 160);
     expect(find.text('Workspace & Account Data'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('UsagePage displays per-account limits for all signed-in accounts',
+      (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    container.read(usageProvider.notifier).applyMultiAccountProbeReports([
+      (
+        accountId: 'acct-1',
+        displayName: 'Alice Work',
+        email: 'alice@example.com',
+        planTier: AntigravityPlanTier.pro,
+        isActive: true,
+        rawOutput: '''
+Gemini Models\tFive Hour Limit Remaining\t82%\tin 3h 15m
+Gemini Models\tWeekly Limit Remaining\t91%\tin 4d 2h
+''',
+        error: null,
+      ),
+      (
+        accountId: 'acct-2',
+        displayName: 'Bob Backup',
+        email: 'bob@example.com',
+        planTier: AntigravityPlanTier.ultra,
+        isActive: false,
+        rawOutput: '''
+Gemini Models\tFive Hour Limit Remaining\t100%\tin 5h
+Gemini Models\tWeekly Limit Remaining\t98%\tin 6d
+''',
+        error: null,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: UsagePage(autoRefreshOnOpen: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('All Accounts (2)'), findsOneWidget);
+    expect(find.text('Alice Work'), findsOneWidget);
+    expect(find.text('alice@example.com'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Bob Backup'), findsOneWidget);
+    expect(find.text('bob@example.com'), findsOneWidget);
+    expect(find.text('Switch'), findsOneWidget);
+    expect(find.textContaining('82% left'), findsWidgets);
+    expect(find.textContaining('100% left'), findsWidgets);
+  });
+
+  test('isAgenticCodingTurn restricts quota summary to agentic coding turns', () {
+    expect(
+      ChatTurnHelpers.isAgenticCodingTurn(
+        prompt: 'halo apa kabar',
+        hasTools: false,
+        hasChangedFiles: false,
+        isCustomOpenAi: false,
+        isCompactionSummary: false,
+      ),
+      isFalse,
+    );
+    expect(
+      ChatTurnHelpers.isAgenticCodingTurn(
+        prompt: 'jelasin konsep riverpod secara singkat',
+        hasTools: false,
+        hasChangedFiles: false,
+        isCustomOpenAi: false,
+        isCompactionSummary: false,
+      ),
+      isFalse,
+    );
+    expect(
+      ChatTurnHelpers.isAgenticCodingTurn(
+        prompt: 'fix bug di lib/main.dart',
+        hasTools: false,
+        hasChangedFiles: false,
+        isCustomOpenAi: false,
+        isCompactionSummary: false,
+      ),
+      isTrue,
+    );
+    expect(
+      ChatTurnHelpers.isAgenticCodingTurn(
+        prompt: 'gas',
+        hasTools: true,
+        hasChangedFiles: false,
+        isCustomOpenAi: false,
+        isCompactionSummary: false,
+      ),
+      isTrue,
+    );
+    expect(
+      ChatTurnHelpers.isAgenticCodingTurn(
+        prompt: 'fix bug di lib/main.dart',
+        hasTools: true,
+        hasChangedFiles: true,
+        isCustomOpenAi: true,
+        isCompactionSummary: false,
+      ),
+      isFalse,
+    );
+  });
+
+  testWidgets('MessageMetricsFooter renders Usage Limits line only when quotaSummary is set',
+      (tester) async {
+    final codingMsg = ChatMessage(
+      id: 'm1',
+      role: ChatRole.assistant,
+      text: 'Done fixing bug.',
+      createdAt: DateTime(2026, 11, 29, 9, 0),
+      completedAt: DateTime(2026, 11, 29, 9, 1),
+      modelId: 'gemini-4-hydrogen',
+      quotaSummary: const TurnQuotaSummary(
+        groupLabel: 'Gemini Models',
+        fiveHourRemainingPct: 84,
+        weeklyRemainingPct: 92,
+        fiveHourResetText: '3h 40m',
+        accountLabel: 'alice@example.com',
+      ),
+    );
+    final casualMsg = ChatMessage(
+      id: 'm2',
+      role: ChatRole.assistant,
+      text: 'Halo! Ada yang bisa dibantu?',
+      createdAt: DateTime(2026, 11, 29, 9, 2),
+      completedAt: DateTime(2026, 11, 29, 9, 2),
+      modelId: 'gemini-4-hydrogen',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              MessageMetricsFooter(message: codingMsg),
+              MessageMetricsFooter(message: casualMsg),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Limits (Gemini Models (alice@example.com)): 5h 84% · 7d 92% left · Reset 3h 40m'),
+      findsOneWidget,
+    );
   });
 }

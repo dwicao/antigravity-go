@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:agy_client/agy_client.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,9 +26,17 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
   String? _lastRawOutput;
   String? _lastProbeError;
   DateTime? _lastProbeAt;
+  List<AccountQuotaReport> _accountReports = const [];
   Future<void>? _inFlightProbe;
 
   LifetimeUsageStats get lifetimeStats => _lifetime;
+  DateTime? get lastProbeAt => _lastProbeAt;
+
+  bool isProbeOlderThan(Duration window) {
+    final last = _lastProbeAt;
+    if (last == null) return true;
+    return DateTime.now().difference(last) >= window;
+  }
 
   UsageStatsSummary buildStatsSummary(
     StatsTimeframe timeframe, {
@@ -86,13 +95,26 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
               _lastProbeAt = DateTime.fromMillisecondsSinceEpoch(fetchedAtMs);
             }
           }
+          final cachedAccounts = decoded['accounts'];
+          if (cachedAccounts is List) {
+            _accountReports = _parseAccountReportsFromMaps(
+              cachedAccounts.whereType<Map>().map(
+                    (m) => m.map((k, v) => MapEntry(k.toString(), v)),
+                  ),
+              fetchedAt: _lastProbeAt,
+            );
+          }
         }
       } catch (_) {}
     }
     _emit();
   }
 
-  Future<void> _saveProbeCache(String rawOutput, DateTime fetchedAt) async {
+  Future<void> _saveProbeCache(
+    String rawOutput,
+    DateTime fetchedAt, {
+    List<Map<String, dynamic>> rawAccountMaps = const [],
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
@@ -100,9 +122,54 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
         jsonEncode({
           'raw': rawOutput,
           'fetchedAtMs': fetchedAt.millisecondsSinceEpoch,
+          if (rawAccountMaps.isNotEmpty) 'accounts': rawAccountMaps,
         }),
       );
     } catch (_) {}
+  }
+
+  List<AccountQuotaReport> _parseAccountReportsFromMaps(
+    Iterable<Map<String, dynamic>> rawMaps, {
+    DateTime? fetchedAt,
+  }) {
+    final useCredits = ref.read(settingsProvider).useG1Credits;
+    final out = <AccountQuotaReport>[];
+    for (final m in rawMaps) {
+      final id = m['accountId']?.toString() ?? '';
+      final displayName = m['displayName']?.toString() ?? 'Google Account';
+      final email = m['email']?.toString();
+      final tierRaw = m['planTier']?.toString();
+      final tier = AntigravityPlanTier.values.firstWhere(
+        (t) => t.name == tierRaw,
+        orElse: () => AntigravityPlanTier.fromString(tierRaw),
+      );
+      final isActive = m['isActive'] == true;
+      final rawOut = (m['rawOutput']?.toString() ?? '').trim();
+      final err = m['error']?.toString();
+      final cleaned =
+          rawOut.isNotEmpty ? UsageOutputParser.cleanProbeOutput(rawOut) : null;
+      final parsed =
+          rawOut.isNotEmpty ? UsageOutputParser.parseUsageText(rawOut) : null;
+      final snap = (isActive ? _ledger : UsageLedger()).buildSnapshot(
+        liveProbe: parsed,
+        useG1Credits: useCredits,
+        now: fetchedAt?.toUtc(),
+        rawProbeOutput: cleaned,
+        lastProbeError: err,
+      );
+      out.add(
+        AccountQuotaReport(
+          accountId: id,
+          displayName: displayName,
+          email: email,
+          planTier: tier,
+          isActive: isActive,
+          snapshot: snap,
+          error: (err != null && err.trim().isNotEmpty) ? err.trim() : null,
+        ),
+      );
+    }
+    return out;
   }
 
   Future<void> recordTurn({
@@ -171,6 +238,7 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
     _lastProbeError = null;
     try {
       String combined = '';
+      List<Map<String, dynamic>> multiAccountRaw = const [];
       final sshHost = ref.read(hostsProvider).activeSshHost;
       if (sshHost != null) {
         final (pwd, key) =
@@ -180,8 +248,24 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
           password: pwd,
           privateKeyPem: key,
         );
+        _accountReports = const [];
       } else {
-        combined = await RuntimeBridge.instance.probeUsage();
+        multiAccountRaw = await RuntimeBridge.instance.probeAllAccountsUsage();
+        if (multiAccountRaw.isNotEmpty) {
+          final now = DateTime.now();
+          _accountReports = _parseAccountReportsFromMaps(
+            multiAccountRaw,
+            fetchedAt: now,
+          );
+          final activeMap = multiAccountRaw.firstWhere(
+            (m) => m['isActive'] == true,
+            orElse: () => multiAccountRaw.first,
+          );
+          combined = activeMap['rawOutput']?.toString() ?? '';
+        } else {
+          combined = await RuntimeBridge.instance.probeUsage();
+          _accountReports = const [];
+        }
       }
 
       final trimmed = combined.trim();
@@ -190,19 +274,71 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
         _lastRawOutput = UsageOutputParser.cleanProbeOutput(trimmed);
         _lastLiveProbe = UsageOutputParser.parseUsageText(trimmed);
         _lastProbeAt = now;
-        await _saveProbeCache(trimmed, now);
+        await _saveProbeCache(
+          trimmed,
+          now,
+          rawAccountMaps: multiAccountRaw,
+        );
         if (UsageOutputParser.outputIndicatesAuthenticated(trimmed)) {
           final email = UsageOutputParser.extractEmail(trimmed);
           ref.read(authProvider.notifier).markAuthenticatedFromTurn(email: email);
         }
-      } else {
+      } else if (_accountReports.isEmpty) {
         _lastProbeError =
             'No output from agy yet. Make sure the on-device runtime is installed and signed in.';
+      } else {
+        _lastProbeAt = DateTime.now();
+        await _saveProbeCache(
+          '',
+          _lastProbeAt!,
+          rawAccountMaps: multiAccountRaw,
+        );
       }
     } catch (e) {
       _lastProbeError = e.toString();
     }
     if (!ref.mounted) return;
+    _emit();
+  }
+
+  @visibleForTesting
+  void applyMultiAccountProbeReports(
+    List<
+        ({
+          String accountId,
+          String displayName,
+          String? email,
+          AntigravityPlanTier planTier,
+          bool isActive,
+          String rawOutput,
+          String? error,
+        })> reports,
+  ) {
+    final now = DateTime.now();
+    final rawMaps = reports
+        .map((r) => <String, dynamic>{
+              'accountId': r.accountId,
+              'displayName': r.displayName,
+              'email': r.email,
+              'planTier': r.planTier.name,
+              'isActive': r.isActive,
+              'rawOutput': r.rawOutput,
+              'error': r.error,
+            })
+        .toList();
+    _accountReports = _parseAccountReportsFromMaps(rawMaps, fetchedAt: now);
+    if (reports.isNotEmpty) {
+      final active = reports.firstWhere(
+        (r) => r.isActive,
+        orElse: () => reports.first,
+      );
+      if (active.rawOutput.trim().isNotEmpty) {
+        _lastRawOutput = UsageOutputParser.cleanProbeOutput(active.rawOutput);
+        _lastLiveProbe = UsageOutputParser.parseUsageText(active.rawOutput);
+      }
+    }
+    _lastProbeError = null;
+    _lastProbeAt = now;
     _emit();
   }
 
@@ -229,6 +365,7 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
       useG1Credits: useCredits,
       rawProbeOutput: _lastRawOutput,
       lastProbeError: _lastProbeError,
+      accountReports: _accountReports,
     );
   }
 

@@ -173,7 +173,7 @@ class AuthNotifier extends Notifier<AgyAuthStatus> {
         );
     await refresh(verifyWithCli: false);
     if (activate && state.isAuthenticated) {
-      await ref.read(usageProvider.notifier).refreshFromRuntime();
+      await ref.read(usageProvider.notifier).refreshFromRuntime(force: true);
     }
     return res;
   }
@@ -185,7 +185,7 @@ class AuthNotifier extends Notifier<AgyAuthStatus> {
         );
     await refresh(verifyWithCli: false);
     if (state.isAuthenticated) {
-      await ref.read(usageProvider.notifier).refreshFromRuntime();
+      await ref.read(usageProvider.notifier).refreshFromRuntime(force: true);
     }
   }
 

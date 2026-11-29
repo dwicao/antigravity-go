@@ -83,6 +83,55 @@ class _UsagePageState extends ConsumerState<UsagePage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (usage.accountReports.length > 1) ...[
+              Row(
+                children: [
+                  Icon(
+                    Icons.manage_accounts_rounded,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'All Accounts (${usage.accountReports.length})',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: semantic.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              for (final report in usage.accountReports) ...[
+                _AccountQuotaCard(
+                  report: report,
+                  switchingDisabled: _probing,
+                  onSwitchAccount: report.isActive || report.accountId.isEmpty
+                      ? null
+                      : () async {
+                          setState(() => _probing = true);
+                          try {
+                            await ref
+                                .read(authProvider.notifier)
+                                .switchAccount(report.accountId);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Switched to ${report.displayName}',
+                                  ),
+                                ),
+                              );
+                            }
+                          } finally {
+                            if (mounted) setState(() => _probing = false);
+                          }
+                        },
+                ),
+                const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 6),
+            ],
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -712,4 +761,225 @@ String _formatTokens(int n) {
   if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(2)}M';
   if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
   return '$n';
+}
+
+class _AccountQuotaCard extends StatelessWidget {
+  const _AccountQuotaCard({
+    required this.report,
+    this.onSwitchAccount,
+    this.switchingDisabled = false,
+  });
+
+  final AccountQuotaReport report;
+  final VoidCallback? onSwitchAccount;
+  final bool switchingDisabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = AgySemanticColors.of(context);
+    final snap = report.snapshot;
+    final fiveH = snap.overallFiveHourRemainingPct;
+    final weekly = snap.overallWeeklyRemainingPct;
+    final fiveHReset = _resolveResetLabel(
+      resetAt: snap.overallFiveHourResetAt,
+      resetText: snap.overallFiveHourResetText,
+    );
+    final weeklyReset = _resolveResetLabel(
+      resetAt: snap.overallWeeklyResetAt,
+      resetText: snap.overallWeeklyResetText,
+    );
+    final showEmail = report.email != null &&
+        report.email!.isNotEmpty &&
+        report.email != report.displayName;
+
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: report.isActive
+              ? theme.colorScheme.primary.withOpacity(0.65)
+              : theme.colorScheme.outlineVariant.withOpacity(0.45),
+          width: report.isActive ? 1.5 : 1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 15,
+                  backgroundColor: report.isActive
+                      ? theme.colorScheme.primaryContainer
+                      : theme.colorScheme.surfaceContainerHighest,
+                  child: Icon(
+                    Icons.person_outline_rounded,
+                    size: 17,
+                    color: report.isActive
+                        ? theme.colorScheme.primary
+                        : semantic.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        report.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (showEmail)
+                        Text(
+                          report.email!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: semantic.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(report.planTier.label),
+                ),
+                const SizedBox(width: 6),
+                if (report.isActive)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Active',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  )
+                else if (onSwitchAccount != null)
+                  OutlinedButton(
+                    onPressed: switchingDisabled ? null : onSwitchAccount,
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                    ),
+                    child: const Text('Switch'),
+                  ),
+              ],
+            ),
+            if (fiveH != null || weekly != null) ...[
+              const SizedBox(height: 10),
+              if (fiveH != null)
+                _QuotaWindowRow(
+                  label: '5h',
+                  pct: fiveH,
+                  resetCountdown: fiveHReset,
+                  resetAt: snap.overallFiveHourResetAt,
+                ),
+              if (fiveH != null && weekly != null) const SizedBox(height: 6),
+              if (weekly != null)
+                _QuotaWindowRow(
+                  label: '7d',
+                  pct: weekly,
+                  resetCountdown: weeklyReset,
+                  resetAt: snap.overallWeeklyResetAt,
+                ),
+              if (snap.entries.any(
+                (e) =>
+                    e.fiveHourRemainingPct != null ||
+                    e.weeklyRemainingPct != null,
+              )) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final e in snap.entries)
+                      if (e.fiveHourRemainingPct != null ||
+                          e.weeklyRemainingPct != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest
+                                .withOpacity(0.5),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '${e.label}: '
+                            '${e.fiveHourRemainingPct != null ? "5h ${formatQuotaPct(e.fiveHourRemainingPct!)}" : ""}'
+                            '${e.fiveHourRemainingPct != null && e.weeklyRemainingPct != null ? " · " : ""}'
+                            '${e.weeklyRemainingPct != null ? "7d ${formatQuotaPct(e.weeklyRemainingPct!)}" : ""}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10.5,
+                              color: semantic.textSecondary,
+                            ),
+                          ),
+                        ),
+                    if (snap.aiCreditsRemaining != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.secondaryContainer
+                              .withOpacity(0.5),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${snap.aiCreditsRemaining!.toStringAsFixed(0)} credits',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ] else if (report.error != null && report.error!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                report.error!,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: semantic.textSecondary,
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: 8),
+              Text(
+                'Tap refresh to probe live limits for this account.',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: semantic.textSecondary,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
