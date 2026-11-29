@@ -609,21 +609,59 @@ class _ModelQuotaCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 20, color: theme.colorScheme.primary),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(icon, size: 20, color: theme.colorScheme.primary),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry.label,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            entry.label,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (!entry.isAvailable)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                'Not in plan',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: semantic.textSecondary,
+                                ),
+                              ),
+                            )
+                          else
+                            Text(
+                              '${entry.fiveHourRequests} turns (5h) · ${entry.weeklyRequests} (7d)',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: semantic.textSecondary,
+                              ),
+                            ),
+                        ],
                       ),
                       if (entry.statusNote != null &&
-                          entry.statusNote!.trim().isNotEmpty)
+                          entry.statusNote!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
                         Text(
                           entry.statusNote!,
                           maxLines: 2,
@@ -632,21 +670,10 @@ class _ModelQuotaCard extends StatelessWidget {
                             color: semantic.textSecondary,
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
-                if (!entry.isAvailable)
-                  const Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('Not in plan'),
-                  )
-                else
-                  Text(
-                    '${entry.fiveHourRequests} turns (5h) · ${entry.weeklyRequests} (7d)',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: semantic.textSecondary,
-                    ),
-                  ),
               ],
             ),
             const SizedBox(height: 10),
@@ -716,11 +743,15 @@ class _QuotaWindowRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -731,12 +762,21 @@ class _QuotaWindowRow extends StatelessWidget {
                 color: barColor,
               ),
             ),
-            if (resetCountdown != null) ...[
-              const SizedBox(width: 8),
+          ],
+        ),
+        if (resetCountdown != null) ...[
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Icon(
+                Icons.schedule_rounded,
+                size: 12,
+                color: semantic.textSecondary,
+              ),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   'Reset in $resetCountdown${resetAt != null ? " · ${formatChatTimestamp(resetAt!)}" : ""}',
-                  textAlign: TextAlign.right,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
@@ -746,9 +786,9 @@ class _QuotaWindowRow extends StatelessWidget {
                 ),
               ),
             ],
-          ],
-        ),
-        const SizedBox(height: 4),
+          ),
+        ],
+        const SizedBox(height: 5),
         _SegmentedQuotaBar(
           value: (pct / 100.0).clamp(0.0, 1.0),
           color: barColor,
@@ -861,18 +901,22 @@ class _AccountQuotaCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: report.isActive
-                      ? theme.colorScheme.primaryContainer
-                      : theme.colorScheme.surfaceContainerHighest,
-                  child: Icon(
-                    Icons.person_outline_rounded,
-                    size: 17,
-                    color: report.isActive
-                        ? theme.colorScheme.primary
-                        : semantic.textSecondary,
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: report.isActive
+                        ? theme.colorScheme.primaryContainer
+                        : theme.colorScheme.surfaceContainerHighest,
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      size: 17,
+                      color: report.isActive
+                          ? theme.colorScheme.primary
+                          : semantic.textSecondary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -897,19 +941,32 @@ class _AccountQuotaCard extends StatelessWidget {
                             color: semantic.textSecondary,
                           ),
                         ),
+                      const SizedBox(height: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          report.planTier.label,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: semantic.textPrimary,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                Chip(
-                  visualDensity: VisualDensity.compact,
-                  label: Text(report.planTier.label),
-                ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 if (report.isActive)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
+                      horizontal: 9,
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(

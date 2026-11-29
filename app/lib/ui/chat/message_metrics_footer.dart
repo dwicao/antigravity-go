@@ -202,21 +202,45 @@ class _TurnQuotaLimitLine extends StatelessWidget {
     return semantic.success;
   }
 
+  Widget _metricPill(
+    BuildContext context, {
+    required String label,
+    required Color dotColor,
+  }) {
+    final theme = Theme.of(context);
+    final semantic = AgySemanticColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: dotColor.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: semantic.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = AgySemanticColors.of(context);
-    final parts = <String>[];
-    if (summary.fiveHourRemainingPct != null) {
-      parts.add('5h ${formatQuotaPct(summary.fiveHourRemainingPct!)}');
-    }
-    if (summary.weeklyRemainingPct != null) {
-      parts.add('7d ${formatQuotaPct(summary.weeklyRemainingPct!)}');
-    }
-    if (summary.aiCreditsRemaining != null &&
-        summary.aiCreditsRemaining! > 0) {
-      parts.add('${summary.aiCreditsRemaining!.toStringAsFixed(0)} cr');
-    }
     final reset = summary.fiveHourResetAt != null
         ? formatResetCountdown(summary.fiveHourResetAt!)
         : (summary.fiveHourResetText?.trim().isNotEmpty == true
@@ -227,13 +251,8 @@ class _TurnQuotaLimitLine extends StatelessWidget {
     final pctForColor =
         summary.fiveHourRemainingPct ?? summary.weeklyRemainingPct;
     final accent = _pctColor(context, pctForColor);
-
-    final acctSuffix = summary.accountLabel != null &&
-            summary.accountLabel!.isNotEmpty
-        ? ' (${summary.accountLabel})'
-        : '';
-    final resetSuffix =
-        reset != null && reset.isNotEmpty ? ' · Reset $reset' : '';
+    final hasAccount =
+        summary.accountLabel != null && summary.accountLabel!.isNotEmpty;
 
     return InkWell(
       borderRadius: BorderRadius.circular(8),
@@ -241,28 +260,104 @@ class _TurnQuotaLimitLine extends StatelessWidget {
         MaterialPageRoute<void>(builder: (_) => const UsagePage()),
       ),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         decoration: BoxDecoration(
-          color: accent.withOpacity(0.10),
+          color: accent.withOpacity(0.08),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: accent.withOpacity(0.28)),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.speed_rounded, size: 13, color: accent),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                'Limits (${summary.groupLabel}$acctSuffix): ${parts.join(' · ')} left$resetSuffix',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: semantic.textPrimary,
+            Row(
+              children: [
+                Icon(Icons.speed_rounded, size: 13, color: accent),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    'Limits · ${summary.groupLabel}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: semantic.textPrimary,
+                    ),
+                  ),
                 ),
-              ),
+                if (hasAccount) ...[
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 130),
+                    child: Text(
+                      summary.accountLabel!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 10.5,
+                        color: semantic.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 14,
+                  color: semantic.textSecondary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (summary.fiveHourRemainingPct != null)
+                  _metricPill(
+                    context,
+                    label:
+                        '5h ${formatQuotaPct(summary.fiveHourRemainingPct!)} left',
+                    dotColor: _pctColor(context, summary.fiveHourRemainingPct),
+                  ),
+                if (summary.weeklyRemainingPct != null)
+                  _metricPill(
+                    context,
+                    label:
+                        '7d ${formatQuotaPct(summary.weeklyRemainingPct!)} left',
+                    dotColor: _pctColor(context, summary.weeklyRemainingPct),
+                  ),
+                if (summary.aiCreditsRemaining != null &&
+                    summary.aiCreditsRemaining! > 0)
+                  _metricPill(
+                    context,
+                    label: '${summary.aiCreditsRemaining!.toStringAsFixed(0)} cr',
+                    dotColor: theme.colorScheme.primary,
+                  ),
+                if (reset != null && reset.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 11.5,
+                        color: semantic.textSecondary,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        'Reset $reset',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: semantic.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ],
         ),

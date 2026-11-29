@@ -1,7 +1,7 @@
 {
-  "version": "1.0.68",
+  "version": "1.0.69",
   "buildNumber": 1,
-  "tag": "v1.0.68",
+  "tag": "v1.0.69",
   "changelogUrl": "https://github.com/dwicao/antigravity-go/blob/main/CHANGELOG.md",
-  "releaseNotes": "### Improved\n- **Gemini-Primary Usage Limit Progress Bars (`UsageOutputParser`, `UsagePage`):**\n  - Updated `UsageOutputParser.parseUsageText` and `UsagePage` (`Quota Overview` hero bars & `All Accounts` cards) to prioritize Gemini model pools when computing and displaying primary 5-hour and weekly progress bars (falling back to Claude/GPT only if no Gemini quota is present), with a `Gemini primary` indicator."
+  "releaseNotes": "### Fixed & Improved (Mobile UI)\n- **Responsive Chat Usage Limits Banner (`_TurnQuotaLimitLine` in `MessageMetricsFooter`):**\n  - Replaced the single long horizontal text line with a compact mobile-friendly card: ellipsized model pool & account header row above wrapped status pills (`5h X% left`, `7d Y% left`, credits, and `Reset ...` countdown) so limits never get clipped or pushed off narrow phone screens.\n- **Phone-Friendly `UsagePage` Cards (`_AccountQuotaCard`, `_QuotaWindowRow`, `_ModelQuotaCard`):**\n  - Separated account plan tier pills below the name/email and moved reset timestamps onto a dedicated line above each progress bar so names, emails, percentages, and reset windows remain readable on 360px screens.\n  - Wrapped model header badges (`turns` / `Not in plan`) so long model pool names stay legible without horizontal cramping.\n- **Compaction Divider Overflow Guard (`MessageBubble`):**\n  - Replaced the rigid compaction `Chip` between horizontal dividers with a `Flexible` pill container with ellipsis truncation for narrow mobile widths."
 }

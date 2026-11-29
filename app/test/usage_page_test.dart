@@ -4,6 +4,7 @@ import 'package:agy_client/agy_client.dart';
 import 'package:antigravity_go/state/chat_models.dart';
 import 'package:antigravity_go/state/chat_turn_helpers.dart';
 import 'package:antigravity_go/state/usage_state.dart';
+import 'package:antigravity_go/ui/chat/message_bubble.dart';
 import 'package:antigravity_go/ui/chat/message_metrics_footer.dart';
 import 'package:antigravity_go/ui/usage/stats_page.dart';
 import 'package:antigravity_go/ui/usage/usage_page.dart';
@@ -410,10 +411,11 @@ Gemini Models\tWeekly Limit Remaining\t98%\tin 6d
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('Limits (Gemini Models (alice@example.com)): 5h 84% · 7d 92% left · Reset 3h 40m'),
-      findsOneWidget,
-    );
+    expect(find.text('Limits · Gemini Models'), findsOneWidget);
+    expect(find.text('alice@example.com'), findsOneWidget);
+    expect(find.text('5h 84% left'), findsOneWidget);
+    expect(find.text('7d 92% left'), findsOneWidget);
+    expect(find.text('Reset 3h 40m'), findsOneWidget);
   });
 
   testWidgets('UsagePage primary hero bars prioritize Gemini quota over Claude/GPT',
@@ -441,5 +443,108 @@ Claude and GPT models\tWeekly Limit Remaining\t22%\tin 2d 04h
     expect(find.textContaining('Gemini primary'), findsOneWidget);
     expect(find.text('93%'), findsOneWidget);
     expect(find.text('89%'), findsOneWidget);
+  });
+
+  testWidgets('360px phone layout renders MessageMetricsFooter, compaction divider, and multi-account UsagePage without overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final longAccountMsg = ChatMessage(
+      id: 'm-mobile-1',
+      role: ChatRole.assistant,
+      text: 'Updated Flutter layout widgets for compact screens.',
+      createdAt: DateTime(2026, 11, 29, 10, 0),
+      completedAt: DateTime(2026, 11, 29, 10, 0, 12),
+      modelId: 'gemini-4-argon',
+      isCompactionSummary: true,
+      usage: const TokenUsage(inputTokens: 1200, outputTokens: 320),
+      quotaSummary: const TurnQuotaSummary(
+        groupLabel: 'Gemini 4 Hydrogen & 3.8 Flash',
+        fiveHourRemainingPct: 81,
+        weeklyRemainingPct: 90,
+        fiveHourResetText: '3h 45m',
+        aiCreditsRemaining: 420,
+        accountLabel: 'very.long.developer.account@example.com',
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(10),
+            child: MessageBubble(message: longAccountMsg),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Limits · Gemini 4 Hydrogen & 3.8 Flash'), findsOneWidget);
+    expect(find.text('5h 81% left'), findsOneWidget);
+    expect(find.text('7d 90% left'), findsOneWidget);
+    expect(find.text('420 cr'), findsOneWidget);
+    expect(find.text('Context compacted · Fresh window active'), findsOneWidget);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(usageProvider.notifier).applyAccountReports([
+      AccountQuotaReport(
+        accountId: 'acc-1',
+        displayName: 'Primary Workspace Account Name',
+        email: 'very.long.developer.account@example.com',
+        planTier: SubscriptionPlanTier.ultra,
+        isActive: true,
+        fetchedAt: DateTime(2026, 11, 29, 10, 0),
+        snapshot: UsageQuotaSnapshot(
+          fiveHourRemainingPct: 81,
+          weeklyRemainingPct: 90,
+          fiveHourResetAt: DateTime.now().add(const Duration(hours: 3)),
+          weeklyResetAt: DateTime.now().add(const Duration(days: 5)),
+          models: [
+            ModelQuotaEntry(
+              group: ModelQuotaGroup.geminiArgon,
+              label: 'Gemini 4 Argon & Neon Long Pool',
+              statusNote: 'Full quota synchronized',
+              fiveHourRemainingPct: 81,
+              weeklyRemainingPct: 90,
+              fiveHourResetAt: DateTime.now().add(const Duration(hours: 3)),
+              weeklyResetAt: DateTime.now().add(const Duration(days: 5)),
+              fiveHourRequests: 14,
+              weeklyRequests: 120,
+            ),
+            const ModelQuotaEntry(
+              group: ModelQuotaGroup.claudeGpt,
+              label: 'Claude and GPT models',
+              isAvailable: false,
+            ),
+          ],
+        ),
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: UsagePage(autoRefreshOnOpen: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.scrollUntilVisible(
+      find.text('Not in plan'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Not in plan'), findsOneWidget);
   });
 }

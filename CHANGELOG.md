@@ -2,6 +2,17 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.69] - 2026-11-29
+
+### Fixed & Improved (Mobile UI)
+- **Responsive Chat Usage Limits Banner (`_TurnQuotaLimitLine` in `MessageMetricsFooter`):**
+  - Replaced the single long horizontal text line with a compact mobile-friendly card: ellipsized model pool & account header row above wrapped status pills (`5h X% left`, `7d Y% left`, credits, and `Reset ...` countdown) so limits never get clipped or pushed off narrow phone screens.
+- **Phone-Friendly `UsagePage` Cards (`_AccountQuotaCard`, `_QuotaWindowRow`, `_ModelQuotaCard`):**
+  - Separated account plan tier pills below the name/email and moved reset timestamps onto a dedicated line above each progress bar so names, emails, percentages, and reset windows remain readable on 360px screens.
+  - Wrapped model header badges (`turns` / `Not in plan`) so long model pool names stay legible without horizontal cramping.
+- **Compaction Divider Overflow Guard (`MessageBubble`):**
+  - Replaced the rigid compaction `Chip` between horizontal dividers with a `Flexible` pill container with ellipsis truncation for narrow mobile widths.
+
 ## [1.0.68] - 2026-11-29
 
 ### Improved
