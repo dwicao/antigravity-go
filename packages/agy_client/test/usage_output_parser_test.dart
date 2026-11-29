@@ -174,10 +174,10 @@ ERROR: logging before google.Init: I1124 03:36:07.747640       1 server_zerog.go
 
     test('prioritizes Gemini quota pool for overall 5h & weekly summary even when Claude/GPT is lower', () {
       const report = '''
-Gemini Models\tFive Hour Limit Remaining\t91%\tin 4h 10m
-Gemini Models\tWeekly Limit Remaining\t87%\tin 5d 6h
-Claude and GPT models\tFive Hour Limit Remaining\t12%\tin 1h 20m
-Claude and GPT models\tWeekly Limit Remaining\t25%\tin 2d 3h
+Gemini Models\tFive Hour Limit Remaining\t91%\tresets in 4h 10m
+Gemini Models\tWeekly Limit Remaining\t87%\tresets in 5d 6h
+Claude and GPT models\tFive Hour Limit Remaining\t12%\tresets in 1h 20m
+Claude and GPT models\tWeekly Limit Remaining\t25%\tresets in 2d 3h
 ''';
       final parsed = UsageOutputParser.parseUsageText(report);
       expect(parsed.overallFiveHourRemainingPct, 91);
