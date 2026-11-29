@@ -469,10 +469,22 @@ class UsageOutputParser {
     final visibleEntries =
         visibleIds.map((id) => entriesById[id]!).toList();
 
-    // Derive overall 5h & weekly summary from visible groups if no standalone header existed.
+    // Derive overall 5h & weekly summary prioritizing Gemini pools over Claude/GPT.
+    final geminiEntries = visibleEntries
+        .where((e) => e.group != QuotaGroup.claudeAndGpt)
+        .toList();
+    final primaryPool5h =
+        geminiEntries.any((e) => e.fiveHourRemainingPct != null)
+            ? geminiEntries
+            : visibleEntries;
+    final primaryPoolWeekly =
+        geminiEntries.any((e) => e.weeklyRemainingPct != null)
+            ? geminiEntries
+            : visibleEntries;
+
     if (overall5h == null) {
       ModelQuotaEntry? min5hEntry;
-      for (final entry in visibleEntries) {
+      for (final entry in primaryPool5h) {
         final pct = entry.fiveHourRemainingPct;
         if (pct == null) continue;
         if (min5hEntry == null ||
@@ -488,7 +500,7 @@ class UsageOutputParser {
     }
     if (overallWeekly == null) {
       ModelQuotaEntry? minWeeklyEntry;
-      for (final entry in visibleEntries) {
+      for (final entry in primaryPoolWeekly) {
         final pct = entry.weeklyRemainingPct;
         if (pct == null) continue;
         if (minWeeklyEntry == null ||

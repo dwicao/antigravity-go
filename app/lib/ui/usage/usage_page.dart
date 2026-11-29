@@ -46,13 +46,14 @@ class _UsagePageState extends ConsumerState<UsagePage> {
     final theme = Theme.of(context);
     final semantic = AgySemanticColors.of(context);
 
+    final primaryBars = _resolvePrimaryGeminiQuota(usage);
     final fiveHReset = _resolveResetLabel(
-      resetAt: usage.overallFiveHourResetAt,
-      resetText: usage.overallFiveHourResetText,
+      resetAt: primaryBars.fiveHourResetAt,
+      resetText: primaryBars.fiveHourResetText,
     );
     final weeklyReset = _resolveResetLabel(
-      resetAt: usage.overallWeeklyResetAt,
-      resetText: usage.overallWeeklyResetText,
+      resetAt: primaryBars.weeklyResetAt,
+      resetText: primaryBars.weeklyResetText,
     );
 
     return Scaffold(
@@ -164,7 +165,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                     Text(
                       _probing
                           ? 'Refreshing live quotas… (${usage.source})'
-                          : 'Updated ${TimeOfDay.fromDateTime(usage.fetchedAt.toLocal()).format(context)} · ${usage.source}',
+                          : 'Updated ${TimeOfDay.fromDateTime(usage.fetchedAt.toLocal()).format(context)} · ${usage.source}${primaryBars.isGeminiPrimary ? " · Gemini primary" : ""}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: semantic.textSecondary,
                       ),
@@ -175,17 +176,17 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                         final twoCol = constraints.maxWidth >= 480;
                         final fiveHCard = _WindowHeroTile(
                           title: '5-Hour Rolling Window',
-                          remainingPct: usage.overallFiveHourRemainingPct,
+                          remainingPct: primaryBars.fiveHourRemainingPct,
                           resetCountdown: fiveHReset,
-                          resetAt: usage.overallFiveHourResetAt,
+                          resetAt: primaryBars.fiveHourResetAt,
                           tokensUsed: usage.fiveHourLedgerTokens.totalTokens,
                           defaultColor: theme.colorScheme.primary,
                         );
                         final weeklyCard = _WindowHeroTile(
                           title: 'Weekly Limit',
-                          remainingPct: usage.overallWeeklyRemainingPct,
+                          remainingPct: primaryBars.weeklyRemainingPct,
                           resetCountdown: weeklyReset,
-                          resetAt: usage.overallWeeklyResetAt,
+                          resetAt: primaryBars.weeklyResetAt,
                           tokensUsed: usage.weeklyLedgerTokens.totalTokens,
                           defaultColor: theme.colorScheme.tertiary,
                         );
@@ -409,6 +410,55 @@ String? _resolveResetLabel({
     return resetText.trim();
   }
   return null;
+}
+
+({
+  bool isGeminiPrimary,
+  double? fiveHourRemainingPct,
+  double? weeklyRemainingPct,
+  String? fiveHourResetText,
+  String? weeklyResetText,
+  DateTime? fiveHourResetAt,
+  DateTime? weeklyResetAt,
+}) _resolvePrimaryGeminiQuota(UsageQuotaSnapshot snap) {
+  final geminiEntries = snap.entries
+      .where((e) => e.group != QuotaGroup.claudeAndGpt)
+      .toList();
+
+  ModelQuotaEntry? min5hGemini;
+  for (final e in geminiEntries) {
+    final p = e.fiveHourRemainingPct;
+    if (p == null) continue;
+    if (min5hGemini == null || p < min5hGemini.fiveHourRemainingPct!) {
+      min5hGemini = e;
+    }
+  }
+
+  ModelQuotaEntry? minWeeklyGemini;
+  for (final e in geminiEntries) {
+    final p = e.weeklyRemainingPct;
+    if (p == null) continue;
+    if (minWeeklyGemini == null || p < minWeeklyGemini.weeklyRemainingPct!) {
+      minWeeklyGemini = e;
+    }
+  }
+
+  final hasGemini = min5hGemini != null || minWeeklyGemini != null;
+  return (
+    isGeminiPrimary: hasGemini,
+    fiveHourRemainingPct:
+        min5hGemini?.fiveHourRemainingPct ?? snap.overallFiveHourRemainingPct,
+    weeklyRemainingPct:
+        minWeeklyGemini?.weeklyRemainingPct ?? snap.overallWeeklyRemainingPct,
+    fiveHourResetText:
+        min5hGemini?.fiveHourResetText ?? snap.overallFiveHourResetText,
+    weeklyResetText:
+        minWeeklyGemini?.weeklyResetText ?? snap.overallWeeklyResetText,
+    fiveHourResetAt:
+        min5hGemini?.fiveHourResetAt ?? snap.overallFiveHourResetAt,
+    weeklyResetAt:
+        minWeeklyGemini?.weeklyResetAt ?? snap.overallWeeklyResetAt,
+  );
 }
 
 Color _quotaBarColor(BuildContext context, double? pct, Color fallback) {
@@ -780,15 +830,16 @@ class _AccountQuotaCard extends StatelessWidget {
     final theme = Theme.of(context);
     final semantic = AgySemanticColors.of(context);
     final snap = report.snapshot;
-    final fiveH = snap.overallFiveHourRemainingPct;
-    final weekly = snap.overallWeeklyRemainingPct;
+    final primary = _resolvePrimaryGeminiQuota(snap);
+    final fiveH = primary.fiveHourRemainingPct;
+    final weekly = primary.weeklyRemainingPct;
     final fiveHReset = _resolveResetLabel(
-      resetAt: snap.overallFiveHourResetAt,
-      resetText: snap.overallFiveHourResetText,
+      resetAt: primary.fiveHourResetAt,
+      resetText: primary.fiveHourResetText,
     );
     final weeklyReset = _resolveResetLabel(
-      resetAt: snap.overallWeeklyResetAt,
-      resetText: snap.overallWeeklyResetText,
+      resetAt: primary.weeklyResetAt,
+      resetText: primary.weeklyResetText,
     );
     final showEmail = report.email != null &&
         report.email!.isNotEmpty &&

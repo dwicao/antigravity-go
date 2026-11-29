@@ -1,7 +1,7 @@
 {
-  "version": "1.0.67",
+  "version": "1.0.68",
   "buildNumber": 1,
-  "tag": "v1.0.67",
+  "tag": "v1.0.68",
   "changelogUrl": "https://github.com/dwicao/antigravity-go/blob/main/CHANGELOG.md",
-  "releaseNotes": "### Added & Improved\n- **Multi-Account Usage Limits (`UsagePage`, `UsageNotifier`, `RuntimeController`, `MultiAccountVault`):**\n  - Added `MultiAccountVault.prepareIsolatedHomeForAccount` and `RuntimeController.probeAllAccountsUsage` to probe live `/usage` & `/credits` for every saved account concurrently inside isolated temporary `HOME` directories without disrupting the active session.\n  - Added `AccountQuotaReport` and an **All Accounts** card list on `UsagePage` displaying 5-hour & weekly remaining `%`, reset countdowns, model/pool breakdowns, and a 1-tap **Switch** button for inactive accounts.\n  - Forced immediate quota refresh on account switch (`AuthNotifier.switchAccount`).\n- **Remaining Usage Limits on Agentic Coding Results (`TurnQuotaSummary`, `MessageMetricsFooter`, `ChatNotifier`):**\n  - Added `TurnQuotaSummary` on `ChatMessage` and `ChatTurnHelpers.isAgenticCodingTurn` so completed agentic coding turns (coding prompts, tool calls, or file changes) automatically display color-coded remaining 5h & weekly limits (with background post-turn refresh and tap-to-open `UsagePage`) while keeping casual conversation turns clean."
+  "releaseNotes": "### Improved\n- **Gemini-Primary Usage Limit Progress Bars (`UsageOutputParser`, `UsagePage`):**\n  - Updated `UsageOutputParser.parseUsageText` and `UsagePage` (`Quota Overview` hero bars & `All Accounts` cards) to prioritize Gemini model pools when computing and displaying primary 5-hour and weekly progress bars (falling back to Claude/GPT only if no Gemini quota is present), with a `Gemini primary` indicator."
 }

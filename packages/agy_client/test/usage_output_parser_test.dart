@@ -171,5 +171,19 @@ ERROR: logging before google.Init: I1124 03:36:07.747640       1 server_zerog.go
       expect(formatQuotaPct(100.0), '100%');
       expect(formatQuotaPct(0.0), '0%');
     });
+
+    test('prioritizes Gemini quota pool for overall 5h & weekly summary even when Claude/GPT is lower', () {
+      const report = '''
+Gemini Models\tFive Hour Limit Remaining\t91%\tin 4h 10m
+Gemini Models\tWeekly Limit Remaining\t87%\tin 5d 6h
+Claude and GPT models\tFive Hour Limit Remaining\t12%\tin 1h 20m
+Claude and GPT models\tWeekly Limit Remaining\t25%\tin 2d 3h
+''';
+      final parsed = UsageOutputParser.parseUsageText(report);
+      expect(parsed.overallFiveHourRemainingPct, 91);
+      expect(parsed.overallWeeklyRemainingPct, 87);
+      expect(parsed.overallFiveHourResetText, '4h 10m');
+      expect(parsed.overallWeeklyResetText, '5d 6h');
+    });
   });
 }

@@ -415,4 +415,31 @@ Gemini Models\tWeekly Limit Remaining\t98%\tin 6d
       findsOneWidget,
     );
   });
+
+  testWidgets('UsagePage primary hero bars prioritize Gemini quota over Claude/GPT',
+      (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    container.read(usageProvider.notifier).applyRawProbeOutput('''
+Gemini Models\tFive Hour Limit Remaining\t93%\tin 4h 20m
+Gemini Models\tWeekly Limit Remaining\t89%\tin 5d 10h
+Claude and GPT models\tFive Hour Limit Remaining\t15%\tin 1h 05m
+Claude and GPT models\tWeekly Limit Remaining\t22%\tin 2d 04h
+''');
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: UsagePage(autoRefreshOnOpen: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Gemini primary'), findsOneWidget);
+    expect(find.text('93%'), findsOneWidget);
+    expect(find.text('89%'), findsOneWidget);
+  });
 }

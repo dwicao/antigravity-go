@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.68] - 2026-11-29
+
+### Improved
+- **Gemini-Primary Usage Limit Progress Bars (`UsageOutputParser`, `UsagePage`):**
+  - Updated `UsageOutputParser.parseUsageText` and `UsagePage` (`Quota Overview` hero bars & `All Accounts` cards) to prioritize Gemini model pools when computing and displaying primary 5-hour and weekly progress bars (falling back to Claude/GPT only if no Gemini quota is present), with a `Gemini primary` indicator.
+
 ## [1.0.67] - 2026-11-29
 
 ### Added & Improved
