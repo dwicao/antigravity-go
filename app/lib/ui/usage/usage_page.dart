@@ -109,13 +109,14 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                   onSwitchAccount: report.isActive || report.accountId.isEmpty
                       ? null
                       : () async {
+                          final messenger = ScaffoldMessenger.of(context);
                           setState(() => _probing = true);
                           try {
                             await ref
                                 .read(authProvider.notifier)
                                 .switchAccount(report.accountId);
                             if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
                                     'Switched to ${report.displayName}',

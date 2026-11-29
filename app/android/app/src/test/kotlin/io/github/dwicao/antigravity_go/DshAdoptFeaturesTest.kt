@@ -248,7 +248,7 @@ class DshAdoptFeaturesTest {
             accountId = carolMeta["id"] as String,
             tempHomeDir = isolatedHome,
         )
-        assertNotNull(prepRes)
+        assertTrue(prepRes != null)
         assertTrue(File(isolatedHome, ".gemini/antigravity-cli/antigravity-oauth-token").readText().contains("carol-secret"))
         assertTrue(File(deviceHome, ".gemini/antigravity-cli/antigravity-oauth-token").readText().contains("alice-secret"))
 

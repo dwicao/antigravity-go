@@ -3014,7 +3014,6 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     _turnStartedAt[assistantId] = now;
     _turnModelId[assistantId] = activeModelId;
     _turnEffort[assistantId] = activeEffort;
-    _turnPromptText[assistantId] = prompt;
     _inFlightMessages[resetSession.id] = nextMessages;
     _pendingCompactions[assistantId] = (
       turns: turns,
