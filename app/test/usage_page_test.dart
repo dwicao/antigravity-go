@@ -492,38 +492,34 @@ Claude and GPT models\tWeekly Limit Remaining\t22%\tin 2d 04h
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    container.read(usageProvider.notifier).applyAccountReports([
-      AccountQuotaReport(
+    const activeRaw = '''
+5-hour window: 81% remaining (resets in 3h 45m)
+Weekly limit: 90% remaining (resets in 5d 2h)
+Gemini 4 Argon 81% remaining (resets in 3h 45m)
+Gemini Flash & Hydrogen 90% remaining (weekly resets in 5d 2h)
+''';
+    container.read(usageProvider.notifier).applyRawProbeOutput(activeRaw);
+    container.read(usageProvider.notifier).applyMultiAccountProbeReports([
+      (
         accountId: 'acc-1',
         displayName: 'Primary Workspace Account Name',
         email: 'very.long.developer.account@example.com',
-        planTier: SubscriptionPlanTier.ultra,
+        planTier: AntigravityPlanTier.ultra,
         isActive: true,
-        fetchedAt: DateTime(2026, 11, 29, 10, 0),
-        snapshot: UsageQuotaSnapshot(
-          fiveHourRemainingPct: 81,
-          weeklyRemainingPct: 90,
-          fiveHourResetAt: DateTime.now().add(const Duration(hours: 3)),
-          weeklyResetAt: DateTime.now().add(const Duration(days: 5)),
-          models: [
-            ModelQuotaEntry(
-              group: ModelQuotaGroup.geminiArgon,
-              label: 'Gemini 4 Argon & Neon Long Pool',
-              statusNote: 'Full quota synchronized',
-              fiveHourRemainingPct: 81,
-              weeklyRemainingPct: 90,
-              fiveHourResetAt: DateTime.now().add(const Duration(hours: 3)),
-              weeklyResetAt: DateTime.now().add(const Duration(days: 5)),
-              fiveHourRequests: 14,
-              weeklyRequests: 120,
-            ),
-            const ModelQuotaEntry(
-              group: ModelQuotaGroup.claudeGpt,
-              label: 'Claude and GPT models',
-              isAvailable: false,
-            ),
-          ],
-        ),
+        rawOutput: activeRaw,
+        error: null,
+      ),
+      (
+        accountId: 'acc-2',
+        displayName: 'Secondary Backup Developer Account',
+        email: 'backup.account.with.long.name@example.com',
+        planTier: AntigravityPlanTier.pro,
+        isActive: false,
+        rawOutput: '''
+Gemini Models\tFive Hour Limit Remaining\t100%\tin 5h
+Gemini Models\tWeekly Limit Remaining\t98%\tin 6d
+''',
+        error: null,
       ),
     ]);
 
@@ -537,14 +533,19 @@ Claude and GPT models\tWeekly Limit Remaining\t22%\tin 2d 04h
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.text('All Accounts (2)'), findsOneWidget);
 
+    final listScrollable = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    ).first;
     await tester.scrollUntilVisible(
-      find.text('Not in plan'),
-      250,
-      scrollable: find.byType(Scrollable).first,
+      find.text('Claude and GPT models'),
+      200,
+      scrollable: listScrollable,
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Not in plan'), findsOneWidget);
+    expect(find.text('Claude and GPT models'), findsOneWidget);
   });
 }
