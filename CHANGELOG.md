@@ -2,6 +2,16 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.67] - 2026-11-29
+
+### Added & Improved
+- **Multi-Account Usage Limits (`UsagePage`, `UsageNotifier`, `RuntimeController`, `MultiAccountVault`):**
+  - Added `MultiAccountVault.prepareIsolatedHomeForAccount` and `RuntimeController.probeAllAccountsUsage` to probe live `/usage` & `/credits` for every saved account concurrently inside isolated temporary `HOME` directories without disrupting the active session.
+  - Added `AccountQuotaReport` and an **All Accounts** card list on `UsagePage` displaying 5-hour & weekly remaining `%`, reset countdowns, model/pool breakdowns, and a 1-tap **Switch** button for inactive accounts.
+  - Forced immediate quota refresh on account switch (`AuthNotifier.switchAccount`).
+- **Remaining Usage Limits on Agentic Coding Results (`TurnQuotaSummary`, `MessageMetricsFooter`, `ChatNotifier`):**
+  - Added `TurnQuotaSummary` on `ChatMessage` and `ChatTurnHelpers.isAgenticCodingTurn` so completed agentic coding turns (coding prompts, tool calls, or file changes) automatically display color-coded remaining 5h & weekly limits (with background post-turn refresh and tap-to-open `UsagePage`) while keeping casual conversation turns clean.
+
 ## [1.0.66] - 2026-11-29
 
 ### Added & Improved
