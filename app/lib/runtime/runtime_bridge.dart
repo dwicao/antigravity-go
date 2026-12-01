@@ -548,6 +548,10 @@ class RuntimeBridge {
           (k) => k.name == kindStr,
           orElse: () => CustomizationKind.rule,
         );
+        final rawRes = m['resources'];
+        final resources = rawRes is List<Object?>
+            ? rawRes.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+            : const <String>[];
         return CustomizationItem(
           kind: kind,
           name: m['name']?.toString() ?? '',
@@ -556,6 +560,7 @@ class RuntimeBridge {
           description: m['description']?.toString() ?? '',
           enabled: m['enabled'] as bool? ?? true,
           content: m['content']?.toString(),
+          resources: resources,
         );
       }).toList();
     } on MissingPluginException {

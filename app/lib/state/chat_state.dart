@@ -1224,22 +1224,24 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     final allowNonWorkspace = project.allowNonWorkspaceAccess ??
         (settings.allowNonWorkspaceAccess || perms.allFilesAccess);
 
+    final effectiveWorkspace = session.workspacePath.isNotEmpty
+        ? session.workspacePath
+        : (project.primaryFolder.isNotEmpty
+            ? project.primaryFolder
+            : (runtime.status.workspaceRoot ?? ''));
+
     var customizations = ref.read(customizationsProvider);
-    if (!runtime.status.safeMode && customizations.isEmpty) {
+    if (!runtime.status.safeMode) {
       try {
-        await ref.read(customizationsProvider.notifier).refresh();
+        await ref
+            .read(customizationsProvider.notifier)
+            .ensureForWorkspace(effectiveWorkspace);
         if (!ref.mounted || _sessionTurnTokens[session.id] != streamToken) {
           return;
         }
         customizations = ref.read(customizationsProvider);
       } catch (_) {}
     }
-
-    final effectiveWorkspace = session.workspacePath.isNotEmpty
-        ? session.workspacePath
-        : (project.primaryFolder.isNotEmpty
-            ? project.primaryFolder
-            : (runtime.status.workspaceRoot ?? ''));
 
     final requestedMode = AgyExecutionMode.fromCli(settings.executionMode);
     final effectiveMode =
@@ -1256,11 +1258,14 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         ? AgentCustomizationHelper.resolveInvokedSkillPrompt(
             prompt,
             customizations,
+            sessionId: session.remoteConversationId,
           )
         : null;
     final promptWithSkill = skillExpandedPrompt != null
         ? '$skillExpandedPrompt$attachmentNote'
         : effectivePrompt;
+
+    final activePaths = AgentCustomizationHelper.extractPromptPaths(prompt);
 
     final isNewRemoteSession = session.remoteConversationId == null ||
         session.remoteConversationId!.isEmpty;
@@ -1277,13 +1282,20 @@ class ChatNotifier extends Notifier<ChatThreadState> {
 
     final isFirstOpenAiTurn = effectiveOpenAiProfile != null &&
         priorMsgs.where((m) => !m.isCompactionSummary).isEmpty;
-    // Native `agy` already reads GEMINI.md / AGENTS.md from disk; only inject
-    // `<agents_instructions>` when Quota Saver is off on a new ACP session.
+    // Inject supplemental customizations on new ACP sessions: full project
+    // AGENTS.md when Quota Saver is off, plus Claude Code conventions &
+    // non-native skills (.claude / .agent) even when Quota Saver is on.
     final agentsContext = (!runtime.status.safeMode &&
             effectiveOpenAiProfile == null &&
-            !harness.quotaSaverEnabled &&
             isNewRemoteSession)
-        ? AgentCustomizationHelper.buildAgentsContextBlock(customizations)
+        ? AgentCustomizationHelper.buildAcpSupplementalContext(
+            customizations,
+            includeAllProjectAgents: !harness.quotaSaverEnabled,
+            userPrompt: prompt,
+            activePaths: activePaths,
+            workspaceRoot: effectiveWorkspace,
+            maxChars: harness.quotaSaverEnabled ? 4500 : 12000,
+          )
         : '';
     var repoMapContext = '';
     if (!runtime.status.safeMode &&
@@ -1347,16 +1359,22 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     AgyPromptRequest? localRequest;
     try {
       if (effectiveOpenAiProfile != null) {
-        final systemCustomizations =
-            (runtime.status.safeMode || turnRoute.skipRepoMap)
-                ? ''
-                : [
-                    AgentCustomizationHelper.buildOpenAiSystemCustomizations(
-                      customizations,
-                      maxChars: harness.quotaSaverEnabled ? 8000 : 14000,
-                    ),
-                    if (memoryContext.isNotEmpty) memoryContext,
-                  ].where((s) => s.trim().isNotEmpty).join('\n\n');
+        final systemCustomizations = runtime.status.safeMode
+            ? ''
+            : [
+                AgentCustomizationHelper.buildOpenAiSystemCustomizations(
+                  customizations,
+                  maxChars: turnRoute.skipRepoMap
+                      ? 3500
+                      : (harness.quotaSaverEnabled ? 8000 : 14000),
+                  supportsTools: effectiveOpenAiProfile.supportsTools,
+                  userPrompt: prompt,
+                  activePaths: activePaths,
+                  workspaceRoot: effectiveWorkspace,
+                ),
+                if (!turnRoute.skipRepoMap && memoryContext.isNotEmpty)
+                  memoryContext,
+              ].where((s) => s.trim().isNotEmpty).join('\n\n');
         final customKey = await ref
             .read(customProvidersProvider.notifier)
             .readApiKey(effectiveOpenAiProfile.id);
@@ -1427,6 +1445,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
           variableStore: varStore,
           toolVariablesEnabled: harness.toolVariablesEnabled,
           quotaSaverEnabled: harness.quotaSaverEnabled,
+          customizations: customizations,
         );
       } else {
         rt.isCustomOpenAi = false;

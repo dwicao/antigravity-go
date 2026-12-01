@@ -538,6 +538,7 @@ class OpenAiCompatRunner {
     bool toolVariablesEnabled = true,
     bool quotaSaverEnabled = false,
     bool allowSubagentDelegation = true,
+    List<CustomizationItem> customizations = const [],
     http.Client? httpClient,
     Future<({bool ok, String output})> Function(
       String name,
@@ -603,6 +604,7 @@ class OpenAiCompatRunner {
       var totalCache = 0;
       var totalReasoning = 0;
       var lastCtxTokens = 0;
+      final injectedRulePaths = <String>{};
       final fullResponse = StringBuffer();
       var includeStreamOptions = true;
       final toolMsgMeta =
@@ -1348,6 +1350,24 @@ class OpenAiCompatRunner {
                 '${messageContent.substring(0, 24000)}\n...[truncated]';
           }
 
+          if (res.ok &&
+              (call.name == 'read_file' || call.name == 'edit_file')) {
+            final targetPath = _resolvePath(
+              (call.resolvedArgs['path'] ?? '').toString(),
+              ws,
+            );
+            final lazyRuleNote = await _collectLazyFileRulesNote(
+              resolvedPath: targetPath,
+              workspacePath: ws,
+              customizations: customizations,
+              seenPaths: injectedRulePaths,
+              isRemoteSsh: sshHost != null,
+            );
+            if (lazyRuleNote.isNotEmpty) {
+              messageContent = '$messageContent$lazyRuleNote';
+            }
+          }
+
           yield AgyToolCallEvent(
             callId: call.callId,
             toolName: call.name,
@@ -1713,5 +1733,106 @@ class OpenAiCompatRunner {
     } catch (e) {
       return (ok: false, output: 'Tool error: $e');
     }
+  }
+
+  static const _instructionBasenames = {
+    'agents.md',
+    'agents.override.md',
+    'claude.md',
+    'claude.local.md',
+    'gemini.md',
+    'skill.md',
+  };
+
+  Future<String> _collectLazyFileRulesNote({
+    required String resolvedPath,
+    required String workspacePath,
+    required List<CustomizationItem> customizations,
+    required Set<String> seenPaths,
+    required bool isRemoteSsh,
+    int maxTotalChars = 3500,
+  }) async {
+    final normFile = resolvedPath.trim().replaceAll('\\', '/');
+    if (normFile.isEmpty) return '';
+    final base = normFile.split('/').last.toLowerCase();
+    if (_instructionBasenames.contains(base)) return '';
+
+    final buf = StringBuffer();
+
+    // 1. Path-scoped rules (`paths:` / `globs:`) matching the accessed file.
+    if (customizations.isNotEmpty) {
+      final matched = AgentCustomizationHelper.findMatchingPathScopedRules(
+        customizations,
+        filePath: resolvedPath,
+        workspaceRoot: workspacePath,
+      );
+      for (final r in matched) {
+        final key = r.path.toLowerCase();
+        if (!seenPaths.add(key)) continue;
+        final room = maxTotalChars - buf.length - 64;
+        if (room <= 100) break;
+        final body = r.body.length > room
+            ? '${r.body.substring(0, room)}\n...[truncated]'
+            : r.body;
+        buf.write('\n\n<directory_instructions source="${r.path}">\n');
+        buf.write(body);
+        buf.write('\n</directory_instructions>');
+      }
+    }
+
+    // 2. Local nested subtree AGENTS.md / CLAUDE.md files along ancestor dirs.
+    final ws = workspacePath.trim();
+    if (!isRemoteSsh && ws.isNotEmpty) {
+      try {
+        final wsCanon = Directory(ws).resolveSymbolicLinksSync();
+        final fileDir = File(resolvedPath).parent;
+        if (fileDir.existsSync()) {
+          final parentCanon = fileDir.resolveSymbolicLinksSync();
+          if (parentCanon.startsWith('$wsCanon${Platform.pathSeparator}')) {
+            final dirs = <Directory>[];
+            Directory? cur = fileDir;
+            for (var depth = 0; depth < 8 && cur != null; depth++) {
+              final curCanon = cur.resolveSymbolicLinksSync();
+              if (curCanon == wsCanon ||
+                  !curCanon.startsWith('$wsCanon${Platform.pathSeparator}')) {
+                break;
+              }
+              dirs.add(cur);
+              cur = cur.parent;
+            }
+            for (final dir in dirs.reversed) {
+              final overrideFile =
+                  File('${dir.path}${Platform.pathSeparator}AGENTS.override.md');
+              final hasOverride = overrideFile.existsSync();
+              final candidates = [
+                if (hasOverride)
+                  overrideFile
+                else
+                  File('${dir.path}${Platform.pathSeparator}AGENTS.md'),
+                File('${dir.path}${Platform.pathSeparator}CLAUDE.md'),
+                File('${dir.path}${Platform.pathSeparator}CLAUDE.local.md'),
+              ];
+              for (final cand in candidates) {
+                if (!cand.existsSync()) continue;
+                final canon = cand.resolveSymbolicLinksSync();
+                if (!seenPaths.add(canon)) continue;
+                final text = cand.readAsStringSync().trim();
+                if (text.isEmpty) continue;
+                final room = maxTotalChars - buf.length - 64;
+                if (room <= 100) break;
+                final body = text.length > room
+                    ? '${text.substring(0, room)}\n...[truncated]'
+                    : text;
+                buf.write('\n\n<directory_instructions source="$canon">\n');
+                buf.write(body);
+                buf.write('\n</directory_instructions>');
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    return buf.toString();
   }
 }

@@ -498,6 +498,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final wantMention =
         atIndex >= 0 && !val.substring(atIndex).contains(' ') && !wantSlash;
 
+    if (wantSlash && !_showSlashMenu) {
+      final sessionWs =
+          ref.read(sessionsProvider).activeSession?.workspacePath ?? '';
+      final projDir = ref.read(projectsProvider).activeProject.primaryFolder;
+      final fallback = ref.read(runtimeProvider).status.workspaceRoot ?? '';
+      final targetWs = sessionWs.isNotEmpty
+          ? sessionWs
+          : (projDir.isNotEmpty ? projDir : fallback);
+      unawaited(
+        ref.read(customizationsProvider.notifier).ensureForWorkspace(targetWs),
+      );
+    }
+
     if (wantMention && !_showMentionMenu) {
       final sessionWs =
           ref.read(sessionsProvider).activeSession?.workspacePath ?? '';
@@ -1177,8 +1190,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final List<AgySlashCommand> slashMatches;
     if (_showSlashMenu) {
       final customItems = ref.watch(customizationsProvider);
-      final skillSlashItems = customItems
-          .where((c) => c.kind == CustomizationKind.skill && c.enabled)
+      final skillSlashItems =
+          AgentCustomizationHelper.userInvocableSkills(customItems)
           .map(
             (s) => AgySlashCommand(
               command: '/${SkillFrontmatter.sanitizeSlug(s.name)}',

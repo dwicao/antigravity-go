@@ -2,6 +2,21 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.70] - 2026-12-01
+
+### Added & Fixed (`AGENTS.md`, `CLAUDE.md`, & `SKILL.md` Full Compatibility)
+- **Multiline YAML Frontmatter & Claude Code Skill Controls (`SkillFrontmatter`, `CustomizationsOps`):**
+  - Fixed YAML frontmatter parsing in both Dart and Kotlin for folded (`>-`, `>`) and literal (`|-`, `|`) multiline descriptions, quoted/unquoted values, inline lists, and YAML arrays.
+  - Added full support for `disable-model-invocation`, `user-invocable`, `allowed-tools`, `context: fork`, `agent`, `model`, `paths`/`globs`, and `trigger` (`always_on`, `model_decision`, `glob`, `manual`).
+  - Added `$ARGUMENTS`, `$ARGUMENTS[N]` / `$0..$9`, `${CLAUDE_SKILL_DIR}` / `${SKILL_DIR}`, and `${CLAUDE_SESSION_ID}` substitution on `/<skill-name>` invocation, while surfacing Level-3 `scripts/`, `references/`, `examples/`, and `resources/` bundles.
+- **Expanded Antigravity + Claude Code Discovery & `@include` Expansion (`CustomizationsOps`, `AgentCustomizationHelper`):**
+  - Added `.git`-root ancestor walk, legacy `.agent/` folders, `AGENTS.override.md` directory override precedence, `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `.claude/rules/**/*.md`, global `~/.claude/CLAUDE.md`, and `~/.claude/skills/*/SKILL.md`.
+  - Added cycle-safe, root-bounded `@[label](path)` (Antigravity) and `@path/to/file` (Claude Code) include expansion.
+- **Workspace Sync, Non-Tool Fallback & Lazy Subtree Injection (`CustomizationsNotifier`, `ChatNotifier`, `OpenAiCompatRunner`, `AcpFsTerminalHandler`):**
+  - Replaced the stale `customizations.isEmpty` gate with `ensureForWorkspace(effectiveWorkspace)` so switching sessions/workspaces or editing `AGENTS.md`/`SKILL.md` refreshes automatically.
+  - Preserved `AGENTS.md`/`CLAUDE.md` rules and `SKILL.md` progressive disclosure catalog on External `/v1` & Dextop Gemini Web even when `skipRepoMap` is true, added Level-2 auto-matching when tools are disabled, and injected Claude conventions + `.claude/skills` cleanly into ACP turns even under Quota Saver.
+  - Added one-shot lazy injection of nested subtree `AGENTS.md`/`AGENTS.override.md`/`CLAUDE.md` and `paths:`-scoped rules when reading/editing files in `OpenAiCompatRunner` and `AcpFsTerminalHandler`.
+
 ## [1.0.69] - 2026-11-29
 
 ### Fixed & Improved (Mobile UI)

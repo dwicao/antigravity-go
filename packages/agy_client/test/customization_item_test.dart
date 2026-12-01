@@ -27,6 +27,47 @@ Run tests first.
     expect(reparsed.description, 'Checks formatting');
   });
 
+  test('SkillFrontmatter parses multiline folded/literal YAML and Claude Code flags', () {
+    const raw = '''---
+name: deploy-prod
+description: >-
+  Deploy validated artifacts to production.
+  Requires explicit human invocation.
+disable-model-invocation: true
+user-invocable: false
+context: fork
+agent: release-captain
+allowed-tools:
+  - Bash(git:*)
+  - Read
+---
+
+Run script at \${CLAUDE_SKILL_DIR}/scripts/deploy.sh for env \$0 (\$ARGUMENTS).
+''';
+    final parsed = SkillFrontmatter.parse(raw, fallbackName: 'fallback');
+    expect(parsed.name, 'deploy-prod');
+    expect(
+      parsed.description,
+      'Deploy validated artifacts to production. Requires explicit human invocation.',
+    );
+    expect(parsed.disableModelInvocation, isTrue);
+    expect(parsed.userInvocable, isFalse);
+    expect(parsed.contextMode, 'fork');
+    expect(parsed.agent, 'release-captain');
+    expect(parsed.allowedTools, ['Bash(git:*)', 'Read']);
+
+    const literalRaw = '''---
+name: lit-skill
+description: |
+  Line one.
+  Line two.
+---
+Body here.
+''';
+    final lit = SkillFrontmatter.parse(literalRaw, fallbackName: 'lit');
+    expect(lit.description, 'Line one.\nLine two.');
+  });
+
   test('AgentCustomizationHelper resolves skill commands, AGENTS.md context, and OpenAI system prompt', () {
     final items = [
       const CustomizationItem(
@@ -85,5 +126,159 @@ Check null safety and error handling.
     expect(openAiSys, contains('Always run dart test after edits.'));
     expect(openAiSys, contains('Available Skills (SKILL.md)'));
     expect(openAiSys, contains('**code-review**'));
+  });
+
+  test('AgentCustomizationHelper handles \$ARGUMENTS, resources, override precedence, path-scoped rules, and ACP Claude supplement', () {
+    final items = [
+      const CustomizationItem(
+        kind: CustomizationKind.rule,
+        name: 'Project Agents (AGENTS.md)',
+        scope: 'Project',
+        pathOrCommand: '/repo/AGENTS.md',
+        content: 'Old root AGENTS that should be overridden.',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.rule,
+        name: 'Project Agents Override (AGENTS.override.md)',
+        scope: 'Project',
+        pathOrCommand: '/repo/AGENTS.override.md',
+        content: 'Override rule wins in /repo.',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.rule,
+        name: 'Project Claude (CLAUDE.md)',
+        scope: 'Project',
+        pathOrCommand: '/repo/CLAUDE.md',
+        content: 'Follow strict null-safety and Kotlin tests.',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.rule,
+        name: 'api.md',
+        scope: 'Project',
+        pathOrCommand: '/repo/.claude/rules/api.md',
+        content: '''---
+paths:
+  - "src/api/**"
+---
+Validate all HTTP input schemas.
+''',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.rule,
+        name: 'security.md',
+        scope: 'Project',
+        pathOrCommand: '/repo/.agents/rules/security.md',
+        content: '''---
+trigger: model_decision
+description: Apply when modifying auth or token storage
+---
+Never log raw bearer tokens.
+''',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.skill,
+        name: 'migrate-db',
+        scope: 'Project',
+        pathOrCommand: '/repo/.claude/skills/migrate-db/SKILL.md',
+        description: 'Run database migrations safely using schema tools',
+        resources: ['scripts/run.sh', 'references/checklist.md'],
+        content: '''---
+name: migrate-db
+description: >-
+  Run database migrations safely using schema tools.
+allowed-tools: Bash Read
+---
+Execute \${CLAUDE_SKILL_DIR}/scripts/run.sh for target \$0 (all: \$ARGUMENTS).
+''',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.skill,
+        name: 'hidden-auto',
+        scope: 'Project',
+        pathOrCommand: '/repo/.claude/skills/hidden-auto/SKILL.md',
+        description: 'Background helper skill',
+        content: '''---
+name: hidden-auto
+description: Background helper skill
+user-invocable: false
+---
+Background instructions.
+''',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.skill,
+        name: 'manual-deploy',
+        scope: 'Project',
+        pathOrCommand: '/repo/.claude/skills/manual-deploy/SKILL.md',
+        description: 'Dangerous prod deploy',
+        content: '''---
+name: manual-deploy
+description: Dangerous prod deploy
+disable-model-invocation: true
+---
+Deploy prod.
+''',
+      ),
+    ];
+
+    // Slash menu excludes `user-invocable: false`.
+    final menuSkills = AgentCustomizationHelper.userInvocableSkills(items);
+    expect(menuSkills.map((s) => s.name), isNot(contains('hidden-auto')));
+    expect(menuSkills.map((s) => s.name), contains('migrate-db'));
+    expect(menuSkills.map((s) => s.name), contains('manual-deploy'));
+
+    // Argument & skill-dir substitution + resource surfacing.
+    final expanded = AgentCustomizationHelper.resolveInvokedSkillPrompt(
+      '/migrate-db staging --dry-run',
+      items,
+    );
+    expect(expanded, isNotNull);
+    expect(
+      expanded,
+      contains('Execute /repo/.claude/skills/migrate-db/scripts/run.sh for target staging (all: staging --dry-run).'),
+    );
+    expect(expanded, contains('Allowed tools: Bash, Read'));
+    expect(expanded, contains('scripts/run.sh, references/checklist.md'));
+
+    // Override precedence + path-scoped + model_decision progressive disclosure.
+    final withApiPath = AgentCustomizationHelper.buildAgentsContextBlock(
+      items,
+      activePaths: const ['src/api/users.dart'],
+      workspaceRoot: '/repo',
+    );
+    expect(withApiPath, isNot(contains('Old root AGENTS that should be overridden.')));
+    expect(withApiPath, contains('Override rule wins in /repo.'));
+    expect(withApiPath, contains('Validate all HTTP input schemas.'));
+    expect(withApiPath, isNot(contains('Never log raw bearer tokens.')));
+    expect(withApiPath, contains('Apply when modifying auth or token storage'));
+
+    // OpenAI / Dextop catalog omits `disable-model-invocation: true` skills.
+    final openAiNoTools = AgentCustomizationHelper.buildOpenAiSystemCustomizations(
+      items,
+      supportsTools: false,
+      userPrompt: 'Please help migrate-db staging schema',
+    );
+    expect(openAiNoTools, contains('**migrate-db**'));
+    expect(openAiNoTools, isNot(contains('**manual-deploy**')));
+    expect(openAiNoTools, contains('Activated Skill (migrate-db)'));
+
+    // ACP Quota Saver ON still preserves CLAUDE.md, AGENTS.override.md, and .claude/skills.
+    final acpQuotaSaver = AgentCustomizationHelper.buildAcpSupplementalContext(
+      items,
+      includeAllProjectAgents: false,
+    );
+    expect(acpQuotaSaver, contains('Follow strict null-safety and Kotlin tests.'));
+    expect(acpQuotaSaver, contains('Override rule wins in /repo.'));
+    expect(acpQuotaSaver, contains('<additional_skills>'));
+    expect(acpQuotaSaver, contains('**migrate-db**'));
+
+    // Path-scoped rule matching helper for lazy read_file injection.
+    final pathMatches = AgentCustomizationHelper.findMatchingPathScopedRules(
+      items,
+      filePath: '/repo/src/api/v1/orders.ts',
+      workspaceRoot: '/repo',
+    );
+    expect(pathMatches.length, 1);
+    expect(pathMatches.first.name, 'api.md');
   });
 }

@@ -4,6 +4,7 @@ import io.github.dwicao.antigravity_go.performance.PerformanceClassifier
 import io.github.dwicao.antigravity_go.performance.RefreshRateCoordinator
 import io.github.dwicao.antigravity_go.phone.PhoneControlCoordinator
 import io.github.dwicao.antigravity_go.phone.SafetyGate
+import io.github.dwicao.antigravity_go.runtime.AcpFsTerminalHandler
 import io.github.dwicao.antigravity_go.runtime.CrashRecorder
 import io.github.dwicao.antigravity_go.runtime.CredentialTransferHelper
 import io.github.dwicao.antigravity_go.runtime.CustomizationsOps
@@ -313,6 +314,87 @@ class DshAdoptFeaturesTest {
         assertEquals("skill", auditSkill?.get("kind"))
         assertEquals("Global", auditSkill?.get("scope"))
         assertEquals("Audit auth flows", auditSkill?.get("description"))
+    }
+
+    @Test
+    fun customizationsOpsSupportsMultilineYamlClaudePathsGitRootAndSubtreeRules() {
+        val homeDir = tempFolder.newFolder("adv-home")
+        val workspaceDir = tempFolder.newFolder("adv-ws")
+        val gitRoot = tempFolder.newFolder("adv-repo")
+        File(gitRoot, ".git").mkdirs()
+        val subPkg = File(gitRoot, "packages/core").apply { mkdirs() }
+        val ops = CustomizationsOps(
+            homeDir = homeDir,
+            workspaceDir = workspaceDir,
+            bashFile = File("/system/bin/sh"),
+            tmpDir = tempFolder.newFolder("adv-tmp"),
+            settingsFile = File(homeDir, ".gemini/antigravity-cli/settings.json"),
+            atomicWriteText = { file, text ->
+                file.parentFile?.mkdirs()
+                file.writeText(text)
+            },
+        )
+
+        File(gitRoot, "docs").mkdirs()
+        File(gitRoot, "docs/arch.md").writeText("Use Riverpod + pure Dart models.")
+        File(gitRoot, "CLAUDE.md").writeText("Repo Claude guideline.\nSee @[Architecture](docs/arch.md)")
+        File(gitRoot, ".claude/rules/backend").mkdirs()
+        File(gitRoot, ".claude/rules/backend/api.md").writeText("---\npaths:\n  - \"packages/**\"\n---\nValidate DTOs.")
+
+        val legacySkill = File(gitRoot, ".agent/skills/multiline-skill/SKILL.md")
+        legacySkill.parentFile?.mkdirs()
+        legacySkill.writeText(
+            """
+            ---
+            name: multiline-skill
+            description: >-
+              Run repository audit across nested
+              monorepo packages safely.
+            disable-model-invocation: true
+            user-invocable: false
+            ---
+            Check packages.
+            """.trimIndent(),
+        )
+        File(gitRoot, ".agent/skills/multiline-skill/scripts/run.sh").apply {
+            parentFile?.mkdirs()
+            writeText("#!/bin/sh\necho ok\n")
+        }
+
+        val globalClaudeSkill = File(homeDir, ".claude/skills/claude-global/SKILL.md")
+        globalClaudeSkill.parentFile?.mkdirs()
+        globalClaudeSkill.writeText("---\nname: claude-global\ndescription: Global Claude helper\n---\nHelp.")
+
+        val items = ops.listCustomizations(subPkg.absolutePath)
+
+        val claudeMd = items.firstOrNull { it["path"] == File(gitRoot, "CLAUDE.md").canonicalPath || it["path"] == File(gitRoot, "CLAUDE.md").absolutePath }
+        assertTrue((claudeMd?.get("content")?.toString() ?: "").contains("Use Riverpod + pure Dart models."))
+
+        assertTrue(items.any { it["kind"] == "rule" && it["name"] == "backend/api.md" })
+
+        val mlSkill = items.firstOrNull { it["name"] == "multiline-skill" }
+        assertEquals("Run repository audit across nested monorepo packages safely.", mlSkill?.get("description"))
+        assertEquals(true, mlSkill?.get("disableModelInvocation"))
+        assertEquals(false, mlSkill?.get("userInvocable"))
+        @Suppress("UNCHECKED_CAST")
+        val resources = mlSkill?.get("resources") as? List<String>
+        assertTrue(resources?.contains("scripts/run.sh") == true)
+
+        assertTrue(items.any { it["name"] == "claude-global" && it["scope"] == "Global" })
+
+        // Verify lazy subtree AGENTS.override.md / CLAUDE.md discovery on file read.
+        File(subPkg, "AGENTS.md").writeText("Should be overridden.")
+        File(subPkg, "AGENTS.override.md").writeText("Use strict subPkg rules.")
+        val targetCode = File(subPkg, "src/main.kt").apply {
+            parentFile?.mkdirs()
+            writeText("fun main() {}")
+        }
+        val seen = mutableSetOf<String>()
+        val firstNote = AcpFsTerminalHandler.collectUnseenSubtreeInstructions(targetCode, gitRoot, seen)
+        assertTrue(firstNote.contains("Use strict subPkg rules."))
+        assertFalse(firstNote.contains("Should be overridden."))
+        val secondNote = AcpFsTerminalHandler.collectUnseenSubtreeInstructions(targetCode, gitRoot, seen)
+        assertEquals("", secondNote)
     }
 
     @Test

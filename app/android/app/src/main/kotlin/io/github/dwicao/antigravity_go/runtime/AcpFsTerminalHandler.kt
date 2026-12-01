@@ -351,6 +351,65 @@ internal class AcpFsTerminalHandler(
             }
             return rawText
         }
+
+        private val INSTRUCTION_FILE_NAMES = setOf(
+            "agents.md",
+            "agents.override.md",
+            "claude.md",
+            "claude.local.md",
+            "gemini.md",
+            "skill.md",
+        )
+
+        internal fun collectUnseenSubtreeInstructions(
+            targetFile: File,
+            workspaceDir: File,
+            seenCanonPaths: MutableSet<String>,
+            maxTotalChars: Int = 4_000,
+        ): String {
+            if (INSTRUCTION_FILE_NAMES.contains(targetFile.name.lowercase())) return ""
+            val wsCanon = runCatching { workspaceDir.canonicalPath }.getOrNull() ?: return ""
+            val fileParent = targetFile.parentFile ?: return ""
+            val parentCanon = runCatching { fileParent.canonicalPath }.getOrNull() ?: return ""
+            if (!parentCanon.startsWith("$wsCanon${File.separator}")) return ""
+
+            val intermediateDirs = mutableListOf<File>()
+            var cur: File? = fileParent
+            for (depth in 0 until 8) {
+                if (cur == null) break
+                val curCanon = runCatching { cur.canonicalPath }.getOrNull() ?: break
+                if (curCanon == wsCanon || !curCanon.startsWith("$wsCanon${File.separator}")) break
+                intermediateDirs.add(cur)
+                cur = cur.parentFile
+            }
+            if (intermediateDirs.isEmpty()) return ""
+
+            val sb = StringBuilder()
+            for (dir in intermediateDirs.reversed()) {
+                val hasOverride = File(dir, "AGENTS.override.md").isFile
+                val candidates = listOfNotNull(
+                    if (hasOverride) File(dir, "AGENTS.override.md") else File(dir, "AGENTS.md"),
+                    File(dir, "CLAUDE.md"),
+                    File(dir, "CLAUDE.local.md"),
+                )
+                for (ruleFile in candidates) {
+                    if (!ruleFile.isFile) continue
+                    val canon = runCatching { ruleFile.canonicalPath }.getOrDefault(ruleFile.absolutePath)
+                    if (!seenCanonPaths.add(canon)) continue
+                    val text = runCatching { ruleFile.readText() }.getOrNull()?.trim().orEmpty()
+                    if (text.isEmpty()) continue
+                    val room = maxTotalChars - sb.length - 64
+                    if (room <= 100) break
+                    val body = if (text.length > room) "${text.take(room)}\n...[truncated]" else text
+                    sb.append("\n\n<directory_instructions source=\"")
+                        .append(ruleFile.absolutePath)
+                        .append("\">\n")
+                        .append(body)
+                        .append("\n</directory_instructions>")
+                }
+            }
+            return sb.toString()
+        }
     }
 
     fun handleReadTextFile(
@@ -433,6 +492,14 @@ internal class AcpFsTerminalHandler(
                 } else {
                     content
                 }
+            }
+            val subtreeNote = collectUnseenSubtreeInstructions(
+                targetFile = file,
+                workspaceDir = active.defaultCwd,
+                seenCanonPaths = active.injectedSubtreeRulePaths,
+            )
+            if (subtreeNote.isNotEmpty()) {
+                content = "$content$subtreeNote"
             }
             AcpConfigAndPromptHelper.sendJson(
                 writer,

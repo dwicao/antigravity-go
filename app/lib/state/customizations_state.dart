@@ -33,8 +33,32 @@ class CustomizationsNotifier extends Notifier<List<CustomizationItem>> {
 
   Future<void> refresh() => _refreshImpl();
 
-  Future<void> _refreshImpl({bool force = false}) {
-    final cwd = _resolveCwd();
+  /// Refreshes customizations for [cwd] when the workspace changed or the
+  /// cached snapshot is older than 15 seconds (e.g. user edited AGENTS.md/SKILL.md).
+  Future<void> ensureForWorkspace(String cwd) {
+    final target = cwd.trim().isNotEmpty ? cwd.trim() : _resolveCwd();
+    // Preserve override behavior for fake notifiers in widget tests.
+    if (_lastRefreshedCwd == null &&
+        _lastRefreshedAt == null &&
+        state.isNotEmpty) {
+      return refresh();
+    }
+    final now = DateTime.now();
+    if (_lastRefreshedCwd == target &&
+        _lastRefreshedAt != null &&
+        now.difference(_lastRefreshedAt!) < const Duration(seconds: 15)) {
+      return Future<void>.value();
+    }
+    if (target == _resolveCwd() && _lastRefreshedCwd == null) {
+      return refresh();
+    }
+    return _refreshImpl(cwdOverride: target);
+  }
+
+  Future<void> _refreshImpl({bool force = false, String? cwdOverride}) {
+    final cwd = (cwdOverride != null && cwdOverride.isNotEmpty)
+        ? cwdOverride
+        : _resolveCwd();
     final now = DateTime.now();
     if (!force &&
         _inFlightRefresh != null &&

@@ -51,6 +51,7 @@ internal data class ActiveAcp(
     val cancelled: AtomicBoolean = AtomicBoolean(false),
     val exitEmittedTurnIds: ConcurrentHashMap<String, Boolean> = ConcurrentHashMap(),
     val terminals: ConcurrentHashMap<String, TerminalProc> = ConcurrentHashMap(),
+    val injectedSubtreeRulePaths: MutableSet<String> = Collections.synchronizedSet(mutableSetOf()),
 )
 
 /**
