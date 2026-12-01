@@ -755,6 +755,29 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
 """
         writeHelperScript("xdg-open", browserShim)
         writeHelperScript("open", browserShim)
+
+        val askpassScript = GitCredentialAskpassHelper.buildAskpassScript(binDir.absolutePath)
+        writeHelperScript("git-askpass-gh", askpassScript)
+
+        val optGitBin = File(runtimeDir, "opt/git/data/data/com.termux/files/usr/bin/git")
+        val optGitUsr = File(runtimeDir, "opt/git/data/data/com.termux/files/usr")
+        if (optGitBin.canExecute()) {
+            val currentGitWrapper = File(binDir, "git")
+            val shouldWriteGitWrapper = !currentGitWrapper.exists() ||
+                runCatching { currentGitWrapper.readText() }
+                    .getOrDefault("")
+                    .contains("/opt/git/data/data/com.termux/files/usr")
+            if (shouldWriteGitWrapper) {
+                writeHelperScript(
+                    "git",
+                    GitCredentialAskpassHelper.buildTermuxGitWrapper(
+                        optGitUsrDirPath = optGitUsr.absolutePath,
+                        askpassPath = File(binDir, "git-askpass-gh").absolutePath,
+                        binDirPath = binDir.absolutePath,
+                    ),
+                )
+            }
+        }
     }
 
     private fun ensureSymlink(linkFile: File, targetPath: String) {
@@ -799,6 +822,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         env["ANDROID_STORAGE"] = Environment.getExternalStorageDirectory()?.absolutePath ?: "/sdcard"
         val basePath = System.getenv("PATH") ?: "/system/bin:/system/xbin"
         env["PATH"] = "${binDir.absolutePath}:$basePath"
+        GitCredentialAskpassHelper.applyGitAskpassEnv(env, binDir)
         PhoneControlCoordinator.currentMcpEndpoint()?.let { ep ->
             env["AGY_PHONE_MCP_URL"] = ep.url
             env["AGY_PHONE_MCP_TOKEN"] = ep.authToken

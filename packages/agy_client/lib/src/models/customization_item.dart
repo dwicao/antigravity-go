@@ -475,8 +475,8 @@ class AgentCustomizationHelper {
         base == 'claude.local.md';
   }
 
-  /// True for Claude Code or legacy `.agent/` items that native `agy` CLI
-  /// does not automatically load from disk.
+  /// True for Claude Code, legacy `.agent/`, or Antigravity Go bundled harness
+  /// skills that native `agy` CLI does not automatically load from disk.
   static bool isClaudeOrLegacyItem(CustomizationItem item) {
     final norm = _normPath(item.pathOrCommand);
     final base = _basename(item.pathOrCommand);
@@ -484,7 +484,8 @@ class AgentCustomizationHelper {
         base == 'claude.local.md' ||
         base == 'agents.override.md' ||
         norm.contains('/.claude/') ||
-        norm.contains('/.agent/');
+        norm.contains('/.agent/') ||
+        norm.contains('/harness-skills/');
   }
 
   static bool isModularRuleFile(CustomizationItem item) {

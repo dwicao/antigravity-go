@@ -2,6 +2,14 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.71] - 2026-12-01
+
+### Added & Fixed (Built-in Harness Skills & Android `GIT_ASKPASS` Fix)
+- **Root Fix for Termux `git` Credential Helper `Permission denied` (`GitCredentialAskpassHelper`, `RuntimeController`):**
+  - Added shell-free `bin/git-askpass-gh` (`#!/system/bin/sh`) supporting `GH_TOKEN` / `GITHUB_TOKEN` / `gh auth token` and `GITLAB_TOKEN` / `glab auth token`, plus automatic `GIT_ASKPASS` and idempotent `GIT_CONFIG_COUNT` credential-helper overrides in `RuntimeController.buildEnv` and the `opt/git` `bin/git` wrapper so `git push`/`pull`/`fetch`/`clone` never invoke hardcoded Termux `/data/data/com.termux/files/usr/bin/sh -c`.
+- **Bundled AI Harness Skills (`BuiltinHarnessSkills`, `CustomizationsOps`, `AgentCustomizationHelper`):**
+  - Adopted core workflow skills from Claude Code / Codex / OpenCode / Antigravity harnesses — `/verify` (`verification-before-completion`), `/review` (`code-review`), `/debug` (`systematic-debugging`), `/commit-push` (Android Git + `GIT_ASKPASS`), and `/release-ci` (CI watch + AOSP APK release) — materialized into `~/.gemini/antigravity-cli/harness-skills/` (preserving user edits once the managed marker is removed) and exposed across ACP, External `/v1`, Dextop Gemini Web, and `/` autocomplete.
+
 ## [1.0.70] - 2026-12-01
 
 ### Added & Fixed (`AGENTS.md`, `CLAUDE.md`, & `SKILL.md` Full Compatibility)

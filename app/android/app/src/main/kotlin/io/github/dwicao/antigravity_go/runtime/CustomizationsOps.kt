@@ -509,6 +509,7 @@ class CustomizationsOps(
     }
 
     fun listCustomizations(cwd: String?): List<Map<String, Any?>> {
+        BuiltinHarnessSkills.syncBuiltins(homeDir, atomicWriteText)
         val items = mutableListOf<Map<String, Any?>>()
         val projectDir = if (!cwd.isNullOrBlank()) File(cwd) else workspaceDir
         val ancestors = collectAncestorDirsToGitRoot(projectDir)
@@ -693,6 +694,7 @@ class CustomizationsOps(
         skillRoots.add("Global" to File(homeDir, ".gemini/skills"))
         skillRoots.add("Global" to File(homeDir, ".agents/skills"))
         skillRoots.add("Global" to File(homeDir, ".claude/skills"))
+        skillRoots.add("Built-in" to File(homeDir, ".gemini/antigravity-cli/harness-skills"))
         skillRoots.add("Built-in" to File(homeDir, ".gemini/antigravity-cli/builtin/skills"))
 
         for ((scope, root) in skillRoots) {

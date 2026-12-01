@@ -5,9 +5,11 @@ import io.github.dwicao.antigravity_go.performance.RefreshRateCoordinator
 import io.github.dwicao.antigravity_go.phone.PhoneControlCoordinator
 import io.github.dwicao.antigravity_go.phone.SafetyGate
 import io.github.dwicao.antigravity_go.runtime.AcpFsTerminalHandler
+import io.github.dwicao.antigravity_go.runtime.BuiltinHarnessSkills
 import io.github.dwicao.antigravity_go.runtime.CrashRecorder
 import io.github.dwicao.antigravity_go.runtime.CredentialTransferHelper
 import io.github.dwicao.antigravity_go.runtime.CustomizationsOps
+import io.github.dwicao.antigravity_go.runtime.GitCredentialAskpassHelper
 import io.github.dwicao.antigravity_go.runtime.MultiAccountVault
 import io.github.dwicao.antigravity_go.runtime.OAuthTokenManager
 import io.github.dwicao.antigravity_go.runtime.UrlSafetyGuard
@@ -395,6 +397,99 @@ class DshAdoptFeaturesTest {
         assertFalse(firstNote.contains("Should be overridden."))
         val secondNote = AcpFsTerminalHandler.collectUnseenSubtreeInstructions(targetCode, gitRoot, seen)
         assertEquals("", secondNote)
+    }
+
+    @Test
+    fun gitCredentialAskpassHelperAvoidsTermuxShellAndAppliesConfigIdempotently() {
+        val binDir = tempFolder.newFolder("askpass-bin")
+        val gh = File(binDir, "gh").apply {
+            writeText("#!/bin/sh\necho token\n")
+            setExecutable(true, false)
+        }
+        assertTrue(gh.canExecute())
+
+        val askpassFile = File(binDir, "git-askpass-gh").apply {
+            writeText(GitCredentialAskpassHelper.buildAskpassScript(binDir.absolutePath))
+            setExecutable(true, false)
+        }
+        val scriptText = askpassFile.readText()
+        assertTrue(scriptText.startsWith("#!/system/bin/sh"))
+        assertFalse(scriptText.contains("/data/data/com.termux/files/usr/bin/sh"))
+        assertTrue(scriptText.contains("x-access-token"))
+        assertTrue(scriptText.contains("auth token"))
+
+        val wrapperText = GitCredentialAskpassHelper.buildTermuxGitWrapper(
+            optGitUsrDirPath = "/tmp/opt/git/data/data/com.termux/files/usr",
+            askpassPath = askpassFile.absolutePath,
+            binDirPath = binDir.absolutePath,
+        )
+        assertTrue(wrapperText.contains("GIT_ASKPASS"))
+        assertTrue(wrapperText.contains("credential.https://github.com.helper"))
+        assertTrue(wrapperText.contains("GIT_CONFIG_COUNT"))
+
+        // Verify shell syntax if `sh` is available on host.
+        if (File("/bin/sh").canExecute()) {
+            val syntax = ProcessBuilder("/bin/sh", "-n", askpassFile.absolutePath).start()
+            assertEquals(0, syntax.waitFor())
+        }
+
+        // Verify idempotent env injection preserving existing GIT_CONFIG_COUNT entries.
+        val env = linkedMapOf(
+            "GIT_CONFIG_COUNT" to "1",
+            "GIT_CONFIG_KEY_0" to "user.name",
+            "GIT_CONFIG_VALUE_0" to "Alice",
+        )
+        GitCredentialAskpassHelper.applyGitAskpassEnv(env, binDir)
+        assertEquals(askpassFile.absolutePath, env["GIT_ASKPASS"])
+        assertEquals("5", env["GIT_CONFIG_COUNT"])
+        assertEquals("user.name", env["GIT_CONFIG_KEY_0"])
+        assertEquals("credential.helper", env["GIT_CONFIG_KEY_1"])
+        assertEquals("credential.https://github.com.helper", env["GIT_CONFIG_KEY_2"])
+        assertEquals("credential.https://gist.github.com.helper", env["GIT_CONFIG_KEY_3"])
+        assertEquals("credential.https://gitlab.com.helper", env["GIT_CONFIG_KEY_4"])
+
+        // Second call is a no-op (no duplicate keys).
+        GitCredentialAskpassHelper.applyGitAskpassEnv(env, binDir)
+        assertEquals("5", env["GIT_CONFIG_COUNT"])
+    }
+
+    @Test
+    fun builtinHarnessSkillsAreMaterializedAndRespectUserEdits() {
+        val homeDir = tempFolder.newFolder("builtin-home")
+        val wsDir = tempFolder.newFolder("builtin-ws")
+        val ops = CustomizationsOps(
+            homeDir = homeDir,
+            workspaceDir = wsDir,
+            bashFile = File("/system/bin/sh"),
+            tmpDir = tempFolder.newFolder("builtin-tmp"),
+            settingsFile = File(homeDir, ".gemini/antigravity-cli/settings.json"),
+            atomicWriteText = { file, text ->
+                file.parentFile?.mkdirs()
+                file.writeText(text)
+            },
+        )
+
+        val items = ops.listCustomizations(wsDir.absolutePath)
+        val builtInNames = items
+            .filter { it["kind"] == "skill" && it["scope"] == "Built-in" }
+            .map { it["name"] }
+            .toSet()
+        for (expected in listOf("verify", "review", "debug", "commit-push", "release-ci")) {
+            assertTrue("Expected built-in skill '$expected'", builtInNames.contains(expected))
+        }
+
+        val verifySkill = items.first { it["name"] == "verify" }
+        assertTrue(verifySkill["description"].toString().contains("Evidence-before-assertions"))
+
+        // Remove managed marker -> user edits must be preserved even on force sync.
+        val verifyFile = File(homeDir, ".gemini/antigravity-cli/harness-skills/verify/SKILL.md")
+        verifyFile.writeText("---\nname: verify\ndescription: Custom team check\n---\nCustom body.")
+        BuiltinHarnessSkills.syncBuiltins(
+            homeDir = homeDir,
+            atomicWriteText = { file, text -> file.writeText(text) },
+            force = true,
+        )
+        assertTrue(verifyFile.readText().contains("Custom body."))
     }
 
     @Test

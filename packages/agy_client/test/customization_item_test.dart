@@ -281,4 +281,36 @@ Deploy prod.
     expect(pathMatches.length, 1);
     expect(pathMatches.first.name, 'api.md');
   });
+
+  test('Bundled harness-skills are surfaced in ACP supplemental context and slash expansion', () {
+    final items = [
+      const CustomizationItem(
+        kind: CustomizationKind.skill,
+        name: 'commit-push',
+        scope: 'Built-in',
+        pathOrCommand: '/home/.gemini/antigravity-cli/harness-skills/commit-push/SKILL.md',
+        description: 'Safe Android Git commit and push using GIT_ASKPASS',
+        content: '''---
+name: commit-push
+description: >-
+  Safe Android Git commit and push using GIT_ASKPASS.
+---
+Commit and push cleanly: \$ARGUMENTS
+''',
+      ),
+    ];
+
+    final acp = AgentCustomizationHelper.buildAcpSupplementalContext(
+      items,
+      includeAllProjectAgents: false,
+    );
+    expect(acp, contains('<additional_skills>'));
+    expect(acp, contains('**commit-push**'));
+
+    final invoked = AgentCustomizationHelper.resolveInvokedSkillPrompt(
+      '/commit-push origin main',
+      items,
+    );
+    expect(invoked, contains('Commit and push cleanly: origin main'));
+  });
 }
