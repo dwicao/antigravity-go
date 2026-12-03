@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/muse_auth_service.dart';
 import '../../state/muse_auth_state.dart';
 import '../../state/muse_backend_state.dart';
+import '../../state/runtime_state.dart';
+import '../terminal/terminal_page.dart';
 
 /// Sign-in sheet for the Muse Code subscription backend.
 ///
@@ -31,6 +33,9 @@ class MuseLoginSheet extends ConsumerStatefulWidget {
 class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
   final _apiKeyController = TextEditingController();
   bool _submitting = false;
+  bool _showLogs = false;
+  Map<String, dynamic>? _preflight;
+  bool _preflightBusy = false;
 
   @override
   void dispose() {
@@ -175,6 +180,74 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
               label: const Text('Sign in with Meta Account'),
             ),
             const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        const TerminalPage(initialCommand: 'muse login'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.terminal, size: 18),
+              label: const Text('Open terminal for `muse login` (interactive)'),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Background sign-in can fail when Meta asks for a browser (exit code 1 with no TTY). The terminal run is fully interactive — approve there, then come back and tap Verify.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _preflightBusy
+                      ? null
+                      : () async {
+                          setState(() {
+                            _preflightBusy = true;
+                            _preflight = null;
+                          });
+                          try {
+                            final res = await ref
+                                .read(museAuthProvider.notifier)
+                                .runPreflight();
+                            if (mounted) {
+                              setState(() => _preflight = res);
+                            }
+                          } finally {
+                            if (mounted) {
+                              setState(() => _preflightBusy = false);
+                            }
+                          }
+                        },
+                  icon: const Icon(Icons.health_and_safety_outlined, size: 18),
+                  label: Text(
+                      _preflightBusy ? 'Checking…' : 'Run preflight check'),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _showLogs = !_showLogs),
+                  icon: Icon(
+                    _showLogs ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                  ),
+                  label: const Text('Login logs'),
+                ),
+              ],
+            ),
+            if (_preflight != null) ...[
+              const SizedBox(height: 8),
+              _PreflightCard(report: _preflight!),
+            ],
+            if (_showLogs) ...[
+              const SizedBox(height: 8),
+              _MuseAuthLogView(),
+            ],
+            const SizedBox(height: 8),
             Text(
               'Opens the Meta browser/device approval for your Muse Code '
               'subscription (Everyday Plan or higher). Usage is billed to the '
@@ -245,9 +318,55 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
             ],
             if (auth.errorMessage != null) ...[
               const SizedBox(height: 10),
-              Text(
-                auth.errorMessage!,
-                style: TextStyle(color: theme.colorScheme.error),
+              Card(
+                color: theme.colorScheme.errorContainer.withOpacity(0.35),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 18,
+                            color: theme.colorScheme.error,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Sign-in failed (full output)',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Copy error',
+                            icon: const Icon(Icons.copy, size: 18),
+                            onPressed: () {
+                              Clipboard.setData(
+                                ClipboardData(text: auth.errorMessage!),
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Error copied'),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      SelectableText(
+                        auth.errorMessage!,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
             const SizedBox(height: 16),
@@ -401,6 +520,160 @@ class _MuseBinaryCard extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Preflight report card: binary, --version probe, HOME writability, network.
+class _PreflightCard extends StatelessWidget {
+  const _PreflightCard({required this.report});
+
+  final Map<String, dynamic> report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    bool okOf(String key) => report[key] == true;
+    Widget row(String label, bool ok, [String? detail]) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              ok ? Icons.check_circle : Icons.cancel,
+              size: 16,
+              color: ok ? Colors.green : theme.colorScheme.error,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                detail != null && detail.isNotEmpty
+                    ? '$label — $detail'
+                    : label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'monospace',
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final versionOut = report['versionOutput']?.toString() ?? '';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Preflight check',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            row(
+              'Binary executable (${report['binarySize'] ?? 0} bytes)',
+              okOf('binaryExecutable'),
+              report['binaryPath']?.toString(),
+            ),
+            row(
+              '`muse --version` runs (exit ${report['versionExitCode'] ?? '?'})',
+              okOf('versionOk'),
+              versionOut.length > 120
+                  ? '${versionOut.substring(0, 120)}…'
+                  : versionOut,
+            ),
+            row(
+              'Home writable',
+              okOf('homeWritable'),
+              report['homeDir']?.toString(),
+            ),
+            row(
+              'Network to api.meta.ai',
+              okOf('networkOk'),
+              report['networkDetail']?.toString(),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Recommendation: ${report['recommendation']?.toString() ?? '-'}',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Live view of `[muse-auth]` runtime logs inside the login sheet.
+class _MuseAuthLogView extends ConsumerWidget {
+  const _MuseAuthLogView();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final logs = ref.watch(
+      runtimeProvider.select((r) => r.logs),
+    );
+    final theme = Theme.of(context);
+    final authLines = logs
+        .where((l) => l.contains('[muse-auth]'))
+        .toList();
+    final text = authLines.isEmpty
+        ? 'No [muse-auth] log lines yet. Tap Sign in to start, then reopen this view.'
+        : authLines.join('\n');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Login logs ([muse-auth])',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copy logs',
+                  icon: const Icon(Icons.copy, size: 18),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: text));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Logs copied')),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Container(
+              constraints: const BoxConstraints(maxHeight: 260),
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest
+                    .withOpacity(0.5),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  text,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),

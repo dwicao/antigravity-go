@@ -107,6 +107,14 @@ class MuseAuthNotifier extends Notifier<MuseAuthStatus> {
     return ref.read(museAuthServiceProvider).museStatus();
   }
 
+  Future<Map<String, dynamic>> runPreflight() async {
+    try {
+      return await RuntimeBridge.instance.museLoginPreflight();
+    } catch (_) {
+      return const {};
+    }
+  }
+
   Future<void> signOut() async {
     await ref.read(museAuthServiceProvider).signOut();
     if (!ref.mounted) return;

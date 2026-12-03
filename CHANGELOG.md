@@ -2,6 +2,16 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.75] - 2026-12-03
+
+### Fixed (Verbose `muse login` Diagnostics + Interactive Terminal Login)
+- **Root-caused background `muse login` exit 1 (`RuntimeController`, `MuseLoginSheet`, `TerminalPage`):**
+  - `muse login` now runs a full **preflight** first (`muse --version` executes, HOME writable, network to `api.meta.ai` reachable) — every check is logged under `[muse-auth]`, and a failed preflight aborts with the exact reason instead of a bare exit code.
+  - stdout/stderr are captured **separately** (no more merged-stream evidence loss) with 40-line tails; failures emit the full tails plus a pattern-matched **Hint** (browser/TTY needed → use terminal, network, permissions, missing helper, 180s timeout).
+  - New **Run preflight check** card, expandable **[muse-auth] Login logs** viewer with copy, and a full-output error card with copy in the Muse login sheet.
+  - New **Open terminal for `muse login`** button: opens `TerminalPage` with `muse login` auto-typed into the PTY so Meta's browser/device approval can be completed interactively, plus `TerminalPage(initialCommand: ...)` support.
+  - Added `museLoginPreflight` method channel + `MuseLoginVerboseTest` pinning the hint matrix.
+
 ## [1.0.74] - 2026-12-03
 
 ### Added (In-App `muse` Binary Installer — No Terminal Needed)
