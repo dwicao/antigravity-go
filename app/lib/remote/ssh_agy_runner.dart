@@ -607,6 +607,163 @@ class SshAgyRunner {
     }
   }
 
+  /// Headless Muse Code subscription turn over SSH (`muse exec --json`
+  /// on the remote workstation, billed to its signed-in Muse subscription).
+  Stream<AgyChatEvent> runMusePrompt({
+    required SshHostConfig host,
+    required String prompt,
+    required String workspacePath,
+    String? museSessionId,
+    String? modelId,
+    String? reasoningEffort,
+    String? approvalMode,
+    String? metaApiKey,
+    List<String> imageAttachments = const [],
+    String? turnId,
+    String? password,
+    String? privateKeyPem,
+    FutureOr<void> Function(String fingerprint)? onTrustFirstKey,
+    void Function(String museSessionId)? onSessionId,
+  }) async* {
+    final client = await connect(
+      host,
+      password: password,
+      privateKeyPem: privateKeyPem,
+      onTrustFirstKey: onTrustFirstKey,
+    );
+    final sessionKey = turnId ?? 'default';
+
+    try {
+      final prepared = await _prepareAttachments(client, imageAttachments);
+      final effectivePrompt = imageAttachments.isEmpty
+          ? prompt
+          : '$prompt\n\n[Uploaded remote attachments: ${prepared.remoteFilePaths.join(', ')}]';
+      // NOTE: `muse exec --image` needs local paths; remote uploads are
+      // referenced inline instead (same approach as agy remote attachments).
+
+      final cwd =
+          workspacePath.isEmpty ? host.defaultWorkspace : workspacePath;
+      final sessionId = (museSessionId != null && museSessionId.isNotEmpty)
+          ? museSessionId
+          : '${DateTime.now().millisecondsSinceEpoch}-${(turnId ?? 'ssh').hashCode.abs()}';
+      onSessionId?.call(sessionId);
+      final mode = approvalMode?.toLowerCase().trim() ?? '';
+      final readOnly =
+          mode == 'read-only' || mode == 'readonly' || mode == 'plan';
+      final autoApprove = mode == 'auto-approve' ||
+          mode == 'bypassapprovals' ||
+          mode == 'bypass' ||
+          mode == 'acceptedits' ||
+          mode == 'yolo';
+      final args = <String>[
+        _shellQuote(host.museBinary),
+        'exec',
+        '--json',
+        '--session-id',
+        _shellQuote(sessionId),
+        if (modelId != null && modelId.trim().isNotEmpty) ...[
+          '--model',
+          _shellQuote(modelId.trim()),
+        ],
+        if (reasoningEffort != null && reasoningEffort.trim().isNotEmpty) ...[
+          '--reasoning-effort',
+          _shellQuote(reasoningEffort.trim()),
+        ],
+        if (autoApprove) '--disable-approval',
+        if (readOnly) ...['--disable-write', '--disable-shell'],
+      ];
+      final cleanArgs = args;
+
+      final envPrefix = (metaApiKey != null && metaApiKey.trim().isNotEmpty)
+          ? 'META_API_KEY=${_shellQuote(metaApiKey.trim())} '
+          : '';
+      final cmd = cwd.trim().isNotEmpty
+          ? 'cd ${_shellQuote(cwd)} && $envPrefix${cleanArgs.join(' ')} \'${effectivePrompt.replaceAll("'", "'\\''")}\''
+          : '$envPrefix${cleanArgs.join(' ')} \'${effectivePrompt.replaceAll("'", "'\\''")}\'';
+      final session = await client.execute(cmd);
+      _activeSessions[sessionKey] = session;
+
+      final stdoutLines = session.stdout
+          .cast<List<int>>()
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter());
+
+      var yieldedTurnResult = false;
+      final stderrTail = <String>[];
+      final stderrSub = session.stderr.listen((chunk) {
+        final text = utf8.decode(chunk, allowMalformed: true);
+        for (final line in text.split('\n')) {
+          final t = line.trim();
+          if (t.isEmpty || t.startsWith('muse:')) continue;
+          stderrTail.add(t);
+          if (stderrTail.length > 8) stderrTail.removeAt(0);
+        }
+      });
+      await for (final line in stdoutLines) {
+        final evt = MuseExecParser.parseLine(line);
+        if (evt != null) {
+          if (evt is AgyTurnResultEvent) {
+            yieldedTurnResult = true;
+            yield AgyTurnResultEvent(
+              conversationId: sessionId,
+              status: evt.status,
+              response: evt.response,
+              durationSeconds: evt.durationSeconds,
+              numTurns: evt.numTurns,
+              usage: evt.usage,
+              error: evt.error,
+            );
+          } else {
+            if (evt is AgyErrorEvent) yieldedTurnResult = true;
+            yield evt;
+          }
+        }
+      }
+      await stderrSub.cancel();
+
+      final errText = stderrTail.join('\n');
+      await session.done;
+      final exitCode = session.exitCode ?? 0;
+
+      final lower = errText.toLowerCase();
+      if (lower.contains('not signed in') ||
+          lower.contains('not authenticated') ||
+          lower.contains('authentication required') ||
+          lower.contains('unauthorized')) {
+        yield AgyErrorEvent(message: errText, requiresAuth: true);
+      } else if (exitCode != 0 && !yieldedTurnResult) {
+        final exitEvt = MuseExecParser.exitEvent(exitCode, errText);
+        if (exitEvt != null) yield exitEvt;
+      }
+    } finally {
+      _activeSessions.remove(sessionKey);
+      client.close();
+    }
+  }
+
+  /// Probes `muse usage` on the remote workstation (tolerant, never throws).
+  Future<String> probeMuseUsage({
+    required SshHostConfig host,
+    String? password,
+    String? privateKeyPem,
+    FutureOr<void> Function(String fingerprint)? onTrustFirstKey,
+  }) async {
+    final client = await connect(
+      host,
+      password: password,
+      privateKeyPem: privateKeyPem,
+      onTrustFirstKey: onTrustFirstKey,
+    );
+    try {
+      final out = await client.run(
+        '${_shellQuote(host.museBinary)} usage 2>&1 || ${_shellQuote(host.museBinary)} --version 2>&1',
+      );
+      return utf8.decode(out, allowMalformed: true);
+    } finally {
+      client.close();
+    }
+  }
+
   Future<bool> respondToPermission({
     required String turnId,
     required Object requestId,

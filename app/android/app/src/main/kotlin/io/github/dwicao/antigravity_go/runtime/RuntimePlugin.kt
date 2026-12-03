@@ -155,6 +155,49 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
                 ctrl.logout()
                 null
             }
+            "museStatus" -> runAsync(result) { ctrl.museStatus() }
+            "museAuthStatus" -> {
+                val apiKey = call.argument<String>("metaApiKey")
+                runAsync(result) { ctrl.museCheckAuthStatus(apiKey) }
+            }
+            "museVerifyAuth" -> {
+                val apiKey = call.argument<String>("metaApiKey")
+                runAsync(result) { ctrl.museVerifyAuth(apiKey) }
+            }
+            "museProbeUsage" -> {
+                val apiKey = call.argument<String>("metaApiKey")
+                runAsync(result) { ctrl.museProbeUsage(apiKey) }
+            }
+            "museStartLogin" -> {
+                ctrl.museStartLogin()
+                result.success(null)
+            }
+            "museLogout" -> runAsync(result) {
+                ctrl.museLogout()
+                null
+            }
+            "museStartTurn" -> {
+                ctrl.startMuseTurn(
+                    turnId = call.argument<String>("turnId") ?: "",
+                    prompt = call.argument<String>("prompt") ?: "",
+                    cwd = call.argument<String>("cwd"),
+                    museSessionId = call.argument<String>("museSessionId"),
+                    model = call.argument<String>("model"),
+                    reasoningEffort = call.argument<String>("reasoningEffort"),
+                    approvalMode = call.argument<String>("approvalMode"),
+                    contributorMode = call.argument<Boolean>("contributorMode"),
+                    metaApiKey = call.argument<String>("metaApiKey"),
+                    attachments = call.argument<List<String>>("attachments") ?: emptyList(),
+                )
+                result.success(null)
+            }
+            "museCancelTurn" -> {
+                val turnId = call.argument<String>("turnId") ?: ""
+                runAsync(result) {
+                    ctrl.cancelMuseTurn(turnId)
+                    null
+                }
+            }
             "exportCredentials" -> {
                 val passphrase = call.argument<String>("passphrase") ?: ""
                 val apiKey = call.argument<String>("geminiApiKey")

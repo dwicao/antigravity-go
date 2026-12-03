@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../auth/muse_auth_service.dart';
+import '../remote/muse_runner.dart';
 import '../remote/openai_compat_runner.dart';
 import '../remote/ssh_agy_runner.dart';
 import '../runtime/runtime_bridge.dart';
@@ -20,6 +22,8 @@ import 'customizations_state.dart';
 import 'device_policy_state.dart';
 import 'harness_state.dart';
 import 'hosts_state.dart';
+import 'muse_auth_state.dart';
+import 'muse_backend_state.dart';
 import 'permissions_state.dart';
 import 'projects_state.dart';
 import 'rsi_loop_state.dart';
@@ -39,6 +43,7 @@ class _SessionTurnRuntime {
     required this.turnId,
     required this.isSsh,
     this.isCustomOpenAi = false,
+    this.isMuse = false,
   });
 
   StreamSubscription<AgyChatEvent>? sub;
@@ -51,6 +56,8 @@ class _SessionTurnRuntime {
   String turnId;
   bool isSsh;
   bool isCustomOpenAi;
+  bool isMuse;
+  String? museSessionId;
   DateTime? streamBurstStart;
   final List<({DateTime at, double tokens})> rateSamples = [];
   Timer? uiEmitTimer;
@@ -1078,34 +1085,52 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     final settings = ref.read(settingsProvider);
     final harness = ref.read(harnessProvider);
     final activeCustom = ref.read(activeCustomProviderProvider);
-    final turnRoute = activeCustom == null
-        ? HarnessTurnRouter.routeTurn(
-            prompt: prompt,
-            selectedModelId: settings.selectedModelId,
-            selectedEffort: settings.reasoningEffort,
-            speedTierName: settings.speedTier.name,
-            smartRoutingEnabled: harness.smartRoutingEnabled,
-            quotaSaverEnabled: harness.quotaSaverEnabled,
-            hasAttachments: attachments.isNotEmpty,
-            sessionToolCalls: sessionRoutingCtx.toolCalls,
-            sessionChangedFiles: sessionRoutingCtx.changedFiles,
-            sessionHasRecentFailure: sessionRoutingCtx.hasRecentFailure,
-            previousTurnEffort: sessionRoutingCtx.previousEffort,
-            forceEscalate: forceEscalate,
-            explicitEffortOverride: effectiveEffortOverride,
-            categoryProfile: harness.effortProfile,
-          )
-        : (
+    final museBackend = ref.read(museBackendProvider);
+    final hosts = ref.read(hostsProvider);
+    final sshHost = hosts.activeSshHost;
+    // Muse Code subscription backend: dedicated muse-spark models + `muse exec`
+    // turns billed to the Muse subscription instead of Antigravity usage.
+    // SSH hosts run the turn remotely (`muse` on the workstation);
+    // otherwise the on-device `muse` binary is used. External /v1 providers
+    // keep their existing path.
+    final useMuseBackend = museBackend.isMuse && activeCustom == null;
+    final museModelId = museBackend.museModelId;
+    final museEffortCli = museBackend.museEffort.cliValue;
+    final turnRoute = activeCustom != null
+        ? (
             modelId: activeCustom.modelId,
             effort: '',
             skipRepoMap: attachments.isEmpty &&
                 HarnessTurnRouter.shouldSkipRepoMap(prompt),
             downgraded: false,
-          );
-    final activeModelId = turnRoute.modelId;
-    final activeEffort = turnRoute.effort;
-    final hosts = ref.read(hostsProvider);
-    final sshHost = hosts.activeSshHost;
+          )
+        : useMuseBackend
+            ? (
+                modelId: museModelId,
+                effort: museEffortCli,
+                skipRepoMap: attachments.isEmpty &&
+                    HarnessTurnRouter.shouldSkipRepoMap(prompt),
+                downgraded: false,
+              )
+            : HarnessTurnRouter.routeTurn(
+                prompt: prompt,
+                selectedModelId: settings.selectedModelId,
+                selectedEffort: settings.reasoningEffort,
+                speedTierName: settings.speedTier.name,
+                smartRoutingEnabled: harness.smartRoutingEnabled,
+                quotaSaverEnabled: harness.quotaSaverEnabled,
+                hasAttachments: attachments.isNotEmpty,
+                sessionToolCalls: sessionRoutingCtx.toolCalls,
+                sessionChangedFiles: sessionRoutingCtx.changedFiles,
+                sessionHasRecentFailure: sessionRoutingCtx.hasRecentFailure,
+                previousTurnEffort: sessionRoutingCtx.previousEffort,
+                forceEscalate: forceEscalate,
+                explicitEffortOverride: effectiveEffortOverride,
+                categoryProfile: harness.effortProfile,
+              );
+    final activeModelId =
+        useMuseBackend ? museModelId : turnRoute.modelId;
+    final activeEffort = useMuseBackend ? museEffortCli : turnRoute.effort;
     final textAttachments =
         attachments.where((p) => !ChatTurnHelpers.isImagePath(p)).toList();
     final attachmentNote = textAttachments.isEmpty
@@ -1170,6 +1195,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       turnId: turnId,
       isSsh: activeCustom == null && sshHost != null,
       isCustomOpenAi: activeCustom != null,
+      isMuse: useMuseBackend,
     );
     final varStore = _varStoreForSession(
       session.id,
@@ -1412,7 +1438,138 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     final Stream<AgyChatEvent> stream;
     AgyPromptRequest? localRequest;
     try {
-      if (effectiveOpenAiProfile != null) {
+      if (useMuseBackend) {
+        // Muse Code subscription backend: `muse exec --json` streaming.
+        // No checkpoint (git ops are the agent's own), no ACP permissions —
+        // approval mode maps to exec flags at spawn time.
+        rt.isCustomOpenAi = false;
+        rt.isMuse = true;
+        rt.textExpander = harness.toolVariablesEnabled
+            ? StreamingVariableExpander(varStore)
+            : null;
+        final museAuthSvc = ref.read(museAuthServiceProvider);
+        final metaKey = await museAuthSvc.readMetaApiKey();
+        if (!ref.mounted || _sessionTurnTokens[session.id] != streamToken) {
+          return;
+        }
+        final prevMuseSession = session.remoteConversationId != null &&
+                session.remoteConversationId!.startsWith('muse:')
+            ? session.remoteConversationId!.substring('muse:'.length)
+            : null;
+        final museApproval =
+            skipPerms ? 'auto-approve' : settings.executionMode;
+        if (sshHost != null) {
+          // Remote workstation: drive its signed-in `muse` CLI over SSH.
+          final creds = await ref
+              .read(hostsProvider.notifier)
+              .readCredentials(sshHost.id);
+          if (!ref.mounted || _sessionTurnTokens[session.id] != streamToken) {
+            return;
+          }
+          Future<void> saveFp(String fp) => ref
+              .read(hostsProvider.notifier)
+              .saveHostFingerprint(sshHost.id, fp);
+          if (harness.autoCheckpointEnabled) {
+            _attachCheckpointAsync(
+              sessionId: session.id,
+              userMsgId: userMsgId,
+              streamToken: streamToken,
+              createFn: () => SshAgyRunner.instance.createCheckpoint(
+                host: sshHost,
+                cwd: effectiveWorkspace,
+                password: creds.$1,
+                privateKeyPem: creds.$2,
+                onTrustFirstKey: saveFp,
+              ),
+            );
+          }
+          rt.isSsh = true;
+          stream = SshAgyRunner.instance.runMusePrompt(
+            host: sshHost,
+            prompt: requestPrompt,
+            workspacePath: effectiveWorkspace,
+            museSessionId: prevMuseSession,
+            modelId: museModelId,
+            reasoningEffort: museEffortCli,
+            approvalMode: museApproval,
+            metaApiKey: metaKey,
+            turnId: turnId,
+            password: creds.$1,
+            privateKeyPem: creds.$2,
+            onTrustFirstKey: saveFp,
+            onSessionId: (sid) {
+              rt.museSessionId = sid;
+              if (!ref.mounted) return;
+              final latest = _latestSession(session);
+              if (latest.remoteConversationId != 'muse:$sid') {
+                ref.read(sessionsProvider.notifier).updateSession(
+                      latest.copyWith(
+                        remoteConversationId: 'muse:$sid',
+                        updatedAt: DateTime.now(),
+                      ),
+                    );
+              }
+            },
+          );
+        } else {
+        final museStatus = await museAuthSvc.museStatus();
+        if (!ref.mounted || _sessionTurnTokens[session.id] != streamToken) {
+          return;
+        }
+        if (museStatus['installed'] != true) {
+          _finishAssistantMessage(
+            session: session,
+            assistantId: assistantId,
+            text: 'Muse Code CLI (`muse`) is not installed yet.\n\n'
+                'Install it with `curl -fsSL https://dev.meta.ai/install.sh | bash` '
+                'on your machine, or switch Agent Backend back to Antigravity in Settings.',
+          );
+          return;
+        }
+        if (harness.autoCheckpointEnabled && runtime.status.isReady) {
+          _attachCheckpointAsync(
+            sessionId: session.id,
+            userMsgId: userMsgId,
+            streamToken: streamToken,
+            createFn: () => RuntimeBridge.instance.createCheckpoint(
+              cwd: effectiveWorkspace.isEmpty ? null : effectiveWorkspace,
+            ),
+          );
+        }
+        final museRequest = MusePromptRequest(
+          prompt: requestPrompt,
+          workspacePath: effectiveWorkspace,
+          museSessionId: prevMuseSession,
+          modelId: museModelId,
+          reasoningEffort: museEffortCli,
+          // Turbo (skip permissions) preset maps to `muse --disable-approval`;
+          // Plan mode maps to read-only flags; otherwise on-request default.
+          approvalMode: museApproval,
+          metaApiKey: metaKey,
+          attachments: attachments
+              .where((p) => ChatTurnHelpers.isImagePath(p))
+              .toList(),
+        );
+        stream = MuseRunner.instance.runPrompt(
+          museRequest,
+          turnId,
+          onSessionId: (sid) {
+            rt.museSessionId = sid;
+            if (!ref.mounted) return;
+            final latest = _latestSession(session);
+            final cur = latest.remoteConversationId;
+            if (cur != 'muse:$sid') {
+              ref.read(sessionsProvider.notifier).updateSession(
+                    latest.copyWith(
+                      remoteConversationId: 'muse:$sid',
+                      updatedAt: DateTime.now(),
+                    ),
+                  );
+            }
+          },
+        );
+        }
+      } else if (effectiveOpenAiProfile != null) {
         final systemCustomizations = runtime.status.safeMode
             ? ''
             : [
@@ -1724,8 +1881,11 @@ class ChatNotifier extends Notifier<ChatThreadState> {
 
     switch (evt) {
       case AgyInitEvent():
-        if (rt?.isCustomOpenAi != true) {
+        if (rt?.isCustomOpenAi != true && rt?.isMuse != true) {
           ref.read(authProvider.notifier).markAuthenticatedFromTurn();
+        }
+        if (rt?.isMuse == true) {
+          ref.read(museAuthProvider.notifier).markAuthenticatedFromTurn();
         }
         if (evt.model != null && evt.model!.isNotEmpty) {
           _turnModelId[assistantId] = evt.model!;
@@ -2020,9 +2180,20 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         final statusUpper = evt.status.toUpperCase();
         final errText = evt.error?.trim() ?? '';
         final hasErrorResult = statusUpper == 'ERROR' || errText.isNotEmpty;
+        final isMuseTurn = rt?.isMuse == true;
         if (statusUpper == 'SUCCESS' && errText.isEmpty) {
-          ref.read(authProvider.notifier).markAuthenticatedFromTurn();
+          if (isMuseTurn) {
+            ref.read(museAuthProvider.notifier).markAuthenticatedFromTurn();
+          } else if (rt?.isCustomOpenAi != true) {
+            ref.read(authProvider.notifier).markAuthenticatedFromTurn();
+          }
         }
+        // Muse session continuity: prefer the explicit backing session id
+        // captured at spawn time; fall back to the result conversation id.
+        final museSid = isMuseTurn
+            ? (rt?.museSessionId ??
+                (evt.conversationId.isNotEmpty ? evt.conversationId : null))
+            : null;
         var finalText = current.text.isEmpty
             ? (rt?.textExpander != null
                 ? _varStoreForSession(
@@ -2057,7 +2228,10 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             ? current.changedFiles
             : extractChangedFilesFromTools(finalizedTools);
         final resolvedModelId = _turnModelId[assistantId] ?? current.modelId;
-        final isAgenticTurn = !hasErrorResult &&
+        // Muse subscription turns bill to the Meta plan, not Antigravity
+        // quotas — never stamp Antigravity quota snapshots on them.
+        final isAgenticTurn = !isMuseTurn &&
+            !hasErrorResult &&
             ChatTurnHelpers.isAgenticCodingTurn(
               prompt: _turnPromptText[assistantId] ?? '',
               hasTools: finalizedTools.isNotEmpty,
@@ -2104,6 +2278,15 @@ class ChatNotifier extends Notifier<ChatThreadState> {
               tempRemoteId: evt.conversationId,
             );
           }
+        } else if (isMuseTurn && museSid != null && museSid.isNotEmpty) {
+          final latest = _latestSession(session);
+          ref.read(sessionsProvider.notifier).updateSession(
+                latest.copyWith(
+                  remoteConversationId: 'muse:$museSid',
+                  updatedAt: DateTime.now(),
+                  lastPreview: resolvedText,
+                ),
+              );
         } else if (evt.conversationId.isNotEmpty) {
           final latest = _latestSession(session);
           ref.read(sessionsProvider.notifier).updateSession(
@@ -2126,7 +2309,11 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       case AgyErrorEvent():
         _pendingPermissionsBySession.remove(session.id);
         if (evt.requiresAuth) {
-          ref.read(authProvider.notifier).refresh();
+          if (rt?.isMuse == true) {
+            ref.read(museAuthProvider.notifier).refresh();
+          } else {
+            ref.read(authProvider.notifier).refresh();
+          }
         } else if (rt != null &&
             !rt.receivedTurnContent &&
             !rt.usedFallbackForTurn &&
@@ -2568,6 +2755,12 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         await RuntimeBridge.instance.cancelTurn(turnId);
       } catch (_) {}
       try {
+        await RuntimeBridge.instance.cancelMuseTurn(turnId);
+      } catch (_) {}
+      try {
+        await MuseRunner.instance.cancelActive(turnId: turnId);
+      } catch (_) {}
+      try {
         await SshAgyRunner.instance.cancelActive(turnId: turnId);
       } catch (_) {}
       try {
@@ -2642,12 +2835,13 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         (nativeTaskId != null && nativeTaskId.startsWith('subagent:'))) {
       final sid = sessionId ?? _loadedSessionId;
       if (sid != null) {
+        final wasMuse = _sessionRuntimes[sid]?.isMuse == true;
         final rtTurn = _sessionRuntimes[sid]?.turnId;
         await stopStreaming(sessionId: sid);
         if (rtTurn != null) {
           await ref
               .read(runtimeProvider.notifier)
-              .cancelBackgroundTask('turn:$rtTurn');
+              .cancelBackgroundTask('${wasMuse ? 'muse' : 'turn'}:$rtTurn');
         }
         dismissSubagents(sessionId: sid);
       } else {
@@ -2663,12 +2857,13 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       return;
     }
     if (kindName == 'session' && sessionId != null) {
+      final wasMuse = _sessionRuntimes[sessionId]?.isMuse == true;
       await stopStreaming(sessionId: sessionId);
       final rtTurn = _sessionRuntimes[sessionId]?.turnId;
       if (rtTurn != null) {
         await ref
             .read(runtimeProvider.notifier)
-            .cancelBackgroundTask('turn:$rtTurn');
+            .cancelBackgroundTask('${wasMuse ? 'muse' : 'turn'}:$rtTurn');
       }
       return;
     }
@@ -3020,7 +3215,11 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     final settings = ref.read(settingsProvider);
     final harness = ref.read(harnessProvider);
     final activeCustom = ref.read(activeCustomProviderProvider);
+    final museBackend = ref.read(museBackendProvider);
+    final useMuseBackend =
+        museBackend.isMuse && activeCustom == null && sshHost == null;
     final compactRoute = (activeCustom == null &&
+            !useMuseBackend &&
             sshHost == null &&
             (harness.smartRoutingEnabled || harness.quotaSaverEnabled))
         ? HarnessTurnRouter.resolveCompactionRoute(
@@ -3028,13 +3227,18 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             categoryProfile: harness.effortProfile,
           )
         : null;
-    final activeModelId =
-        activeCustom?.modelId ?? compactRoute?.modelId ?? settings.selectedModelId;
-    final activeEffort = activeCustom != null
-        ? ''
-        : (compactRoute?.effort ?? settings.reasoningEffort);
+    final activeModelId = useMuseBackend
+        ? museBackend.museModelId
+        : (activeCustom?.modelId ??
+            compactRoute?.modelId ??
+            settings.selectedModelId);
+    final activeEffort = useMuseBackend
+        ? museBackend.museEffort.cliValue
+        : (activeCustom != null
+            ? ''
+            : (compactRoute?.effort ?? settings.reasoningEffort));
 
-    if (activeCustom == null && sshHost == null && !runtime.status.isReady) {
+    if (activeCustom == null && !useMuseBackend && sshHost == null && !runtime.status.isReady) {
       final fallback = HarnessContextMonitor.buildFallbackCompactionSummary(
         turns,
         compactedMessages: compactCount,
@@ -3091,6 +3295,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       turnId: turnId,
       isSsh: activeCustom == null && sshHost != null,
       isCustomOpenAi: activeCustom != null,
+      isMuse: useMuseBackend,
     );
     _sessionRuntimes.remove(resetSession.id)?.dispose();
     _sessionRuntimes[resetSession.id] = rt;
@@ -3122,7 +3327,54 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     );
 
     final Stream<AgyChatEvent> stream;
-    if (activeCustom != null) {
+    if (useMuseBackend) {
+      rt.isMuse = true;
+      final museAuthSvc = ref.read(museAuthServiceProvider);
+      final metaKey = await museAuthSvc.readMetaApiKey();
+      if (!ref.mounted || _sessionTurnTokens[resetSession.id] != streamToken) {
+        return (ok: false, message: 'Cancelled');
+      }
+      if (sshHost != null) {
+        final (pwd, key) =
+            await ref.read(hostsProvider.notifier).readCredentials(sshHost.id);
+        if (!ref.mounted ||
+            _sessionTurnTokens[resetSession.id] != streamToken) {
+          return (ok: false, message: 'Cancelled');
+        }
+        Future<void> saveFp(String fp) => ref
+            .read(hostsProvider.notifier)
+            .saveHostFingerprint(sshHost.id, fp);
+        rt.isSsh = true;
+        stream = SshAgyRunner.instance.runMusePrompt(
+          host: sshHost,
+          prompt: compactPrompt,
+          workspacePath: effectiveWorkspace,
+          modelId: museBackend.museModelId,
+          reasoningEffort: museBackend.museEffort.cliValue,
+          approvalMode: 'plan',
+          metaApiKey: metaKey,
+          turnId: turnId,
+          password: pwd,
+          privateKeyPem: key,
+          onTrustFirstKey: saveFp,
+          onSessionId: (sid) => rt.museSessionId = sid,
+        );
+      } else {
+        stream = MuseRunner.instance.runPrompt(
+          MusePromptRequest(
+            prompt: compactPrompt,
+            workspacePath: effectiveWorkspace,
+            modelId: museBackend.museModelId,
+            reasoningEffort: museBackend.museEffort.cliValue,
+            approvalMode: 'plan',
+            metaApiKey: metaKey,
+          ),
+          turnId,
+          onSessionId: (sid) => rt.museSessionId = sid,
+        );
+      }
+      rt.activeLocalRequest = null;
+    } else if (activeCustom != null) {
       final customKey = await ref
           .read(customProvidersProvider.notifier)
           .readApiKey(activeCustom.id);

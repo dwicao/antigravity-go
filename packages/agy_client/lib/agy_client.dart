@@ -22,6 +22,8 @@ export 'src/protocol/dextop_gemini_protocol.dart';
 export 'src/protocol/openai_sse_parser.dart';
 export 'src/protocol/stream_json_parser.dart';
 export 'src/protocol/usage_output_parser.dart';
+export 'src/models/muse_backend.dart';
+export 'src/protocol/muse_exec_parser.dart';
 export 'src/transport/agy_transport.dart';
 export 'src/usage/model_pricing.dart';
 export 'src/usage/usage_ledger.dart';

@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../state/auth_state.dart';
+import '../../state/muse_auth_state.dart';
+import '../../state/muse_backend_state.dart';
 import '../../state/performance_state.dart';
 import '../../state/permissions_state.dart';
 import '../../state/phone_state.dart';
@@ -14,6 +16,7 @@ import '../../state/settings_state.dart';
 import '../../state/update_state.dart';
 import '../../theme/app_theme.dart';
 import '../auth/google_login_sheet.dart';
+import '../auth/muse_login_sheet.dart';
 import '../backup/chat_backup_page.dart';
 import '../cli/cli_manager_page.dart';
 import '../phone/phone_control_page.dart';
@@ -191,6 +194,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final settings = ref.watch(settingsProvider);
     final perf = ref.watch(performanceProvider);
     final auth = ref.watch(authProvider);
+    final museAuth = ref.watch(museAuthProvider);
+    final museBackend = ref.watch(museBackendProvider);
     final perms = ref.watch(permissionsProvider);
     final update = ref.watch(appUpdateProvider);
     final theme = Theme.of(context);
@@ -290,6 +295,125 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ? '${auth.method.label} · ${auth.planTier.label} · Export / Import'
                     : 'Connect Google / Enterprise, or Import credentials backup',
                 onTap: () => GoogleLoginSheet.show(context),
+              ),
+            ),
+            _section(
+              'muse meta subscription everyday plan sign in login usage model spark agent backend',
+              Column(
+                children: [
+                  _tile(
+                    theme,
+                    icon: museAuth.isAuthenticated
+                        ? Icons.verified_user
+                        : Icons.auto_awesome_outlined,
+                    iconColor:
+                        museAuth.isAuthenticated ? Colors.green : null,
+                    title: museAuth.isAuthenticated
+                        ? (museAuth.email ??
+                            museAuth.displayName ??
+                            'Muse Subscribed')
+                        : 'Muse Code Subscription (Meta)',
+                    subtitle: museAuth.isAuthenticated
+                        ? '${museAuth.planTier.label} · ${MuseModelCatalog.resolve(museBackend.museModelId).displayName}'
+                        : 'Everyday Plan+ via `muse login` · subscription usage',
+                    onTap: () => MuseLoginSheet.show(context),
+                  ),
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'AI Agent Backend',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            SegmentedButton<AgentBackend>(
+                              style: _compactSegStyle,
+                              segments: const [
+                                ButtonSegment(
+                                  value: AgentBackend.antigravity,
+                                  label: Text('Antigravity'),
+                                ),
+                                ButtonSegment(
+                                  value: AgentBackend.muse,
+                                  label: Text('Muse'),
+                                ),
+                              ],
+                              selected: {museBackend.backend},
+                              onSelectionChanged: (s) => ref
+                                  .read(museBackendProvider.notifier)
+                                  .setBackend(s.first),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          museBackend.isMuse
+                              ? 'Agent turns run `muse exec` on your subscription — no Antigravity API usage.'
+                              : 'Agent turns run the Google Antigravity CLI (`agy`).',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 11.5,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (museBackend.isMuse) ...[
+                          const SizedBox(height: 6),
+                          DropdownButtonFormField<String>(
+                            value: museBackend.museModelId,
+                            decoration: const InputDecoration(
+                              labelText: 'Muse model',
+                              isDense: true,
+                            ),
+                            items: [
+                              for (final m in MuseModelCatalog.builtIn)
+                                DropdownMenuItem(
+                                  value: m.id,
+                                  child: Text(m.displayName),
+                                ),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) {
+                                ref
+                                    .read(museBackendProvider.notifier)
+                                    .setModel(v);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 6),
+                          DropdownButtonFormField<MuseEffort>(
+                            value: museBackend.museEffort,
+                            decoration: const InputDecoration(
+                              labelText: 'Reasoning effort',
+                              isDense: true,
+                            ),
+                            items: [
+                              for (final e in MuseEffort.values)
+                                DropdownMenuItem(
+                                  value: e,
+                                  child: Text(e.label),
+                                ),
+                            ],
+                            onChanged: (v) {
+                              if (v != null) {
+                                ref
+                                    .read(museBackendProvider.notifier)
+                                    .setEffort(v);
+                              }
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             _section(

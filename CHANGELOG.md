@@ -2,6 +2,17 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.73] - 2026-12-03
+
+### Added (Muse Code Subscription Backend — Everyday Plan+ via `muse` CLI)
+- **New Agent Backend: Muse Code subscription (`MuseRunner`, `MuseRuntime`, `ChatNotifier`):**
+  - Added an **AI Agent Backend switcher** (Antigravity / Muse) in Settings plus `muse-spark` models (`1.3`, `1.3-contributor`, `1.2`, `1.2-contributor`, `1.1`) in the composer model pill and model picker, with per-backend reasoning effort (`none`–`ultra`).
+  - Muse turns run headless `muse exec --json` with `--session-id` resume: full streaming text, tool-call timelines, and turn metrics reuse the existing chat UI; Turbo preset maps to `--disable-approval`, Plan mode to read-only flags.
+  - Works **on-device** when a `muse` binary is present (`runtime/bin/muse`, incl. `muse login` browser/device flow and `META_API_KEY` override) and over **SSH Remote Hosts** (new per-host `muse` binary path; drives the workstation's signed-in CLI, e.g. after `muse login` on your PC/Mac).
+  - `muse usage` quota probing is wired into the Usage Limits page as a synthetic Muse Subscription entry (5-hour / weekly remaining + raw output), and Muse turns never stamp Antigravity quota snapshots.
+  - Subscription auth state, backend choice, model, and effort persist across restarts; git checkpoints (Rewind) and background-task cancellation work for Muse turns on both transports.
+  - New `muse-spark-code-acp`-compatible JSONL envelope parser (`MuseExecParser`), `MuseModelCatalog` / `MuseAuthStatus` models, and unit tests (Dart + Kotlin).
+
 ## [1.0.72] - 2026-12-03
 
 ### Added & Fixed (Enforced `AGENTS.md` / `SKILL.md` Obedience, UI Indicators & Load `SKILL.md`)

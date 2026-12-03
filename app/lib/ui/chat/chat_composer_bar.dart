@@ -7,6 +7,7 @@ import '../../state/custom_providers_state.dart';
 import '../../state/customizations_state.dart';
 import '../../state/harness_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/muse_backend_state.dart';
 import '../../state/projects_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
@@ -141,7 +142,9 @@ class ChatComposerBar extends ConsumerWidget {
     final hosts = ref.watch(hostsProvider);
     final customState = ref.watch(customProvidersProvider);
     final activeCustom = customState.activeProfile;
+    final museBackend = ref.watch(museBackendProvider);
     final activeModel = AgyModelCatalog.resolve(settings.selectedModelId);
+    final activeMuseModel = MuseModelCatalog.resolve(museBackend.museModelId);
     final allowSshSandbox = hosts.activeSshHost != null;
     final activeComposerMode = AgentComposerMode.resolve(
       preset: settings.permissionPreset,
@@ -381,15 +384,38 @@ class ChatComposerBar extends ConsumerWidget {
               child: Row(
                 children: [
                   ChatPickerPill<String>(
-                    icon: activeCustom != null ? Icons.hub_outlined : Icons.auto_awesome,
+                    icon: activeCustom != null
+                        ? Icons.hub_outlined
+                        : museBackend.isMuse
+                            ? Icons.auto_awesome_outlined
+                            : Icons.auto_awesome,
                     label: activeCustom != null
                         ? '${activeCustom.name} (${activeCustom.modelId})'
-                        : activeModel.displayName,
+                        : museBackend.isMuse
+                            ? activeMuseModel.displayName
+                            : activeModel.displayName,
                     items: [
                       for (final m in AgyModelCatalog.builtIn)
                         PopupMenuItem(
                           value: 'builtin:${m.id}',
                           child: Text(m.displayName),
+                        ),
+                      const PopupMenuDivider(),
+                      for (final m in MuseModelCatalog.builtIn)
+                        PopupMenuItem(
+                          value: 'muse:${m.id}',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.auto_awesome_outlined, size: 15),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  '${m.displayName} · Muse',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       if (customState.profiles.isNotEmpty) const PopupMenuDivider(),
                       for (final p in customState.profiles)
@@ -436,12 +462,32 @@ class ChatComposerBar extends ConsumerWidget {
                             .read(customProvidersProvider.notifier)
                             .selectProvider(null);
                         await ref
+                            .read(museBackendProvider.notifier)
+                            .setBackend(AgentBackend.antigravity);
+                        await ref
                             .read(settingsProvider.notifier)
                             .setModel(v.substring(8));
+                      } else if (v.startsWith('muse:')) {
+                        await ref
+                            .read(customProvidersProvider.notifier)
+                            .selectProvider(null);
+                        await ref
+                            .read(museBackendProvider.notifier)
+                            .setBackend(AgentBackend.muse);
+                        await ref
+                            .read(museBackendProvider.notifier)
+                            .setModel(v.substring(5));
+                        await ref.read(chatProvider.notifier).appendSystemFeedback(
+                              'Switched to **Muse Code subscription** backend '
+                              '(${MuseModelCatalog.resolve(v.substring(5)).displayName}). '
+                              'Turns use your Muse usage, not the Antigravity API.',
+                            );
                       }
                     },
                   ),
-                  if (activeCustom == null && activeModel.supportsEffort) ...[
+                  if (activeCustom == null &&
+                      !museBackend.isMuse &&
+                      activeModel.supportsEffort) ...[
                     const SizedBox(width: 6),
                     ValueListenableBuilder<TextEditingValue>(
                       valueListenable: inputController,

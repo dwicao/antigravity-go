@@ -74,6 +74,8 @@ class RuntimeController private constructor(private val appContext: Context) {
     val workspaceDir: File get() = File(runtimeDir, "workspace")
     val settingsFile: File get() = File(homeDir, ".gemini/antigravity-cli/settings.json")
     val authMarkerFile: File get() = File(homeDir, ".gemini/antigravity-go-auth.json")
+    val museBinaryFile: File get() = File(runtimeDir, "bin/muse")
+    val museAuthMarkerFile: File get() = File(homeDir, ".config/antigravity-go-muse-auth.json")
 
     private val acpManager = AcpSessionManager(
         executor = executor,
@@ -146,6 +148,11 @@ class RuntimeController private constructor(private val appContext: Context) {
 
     private val turnStartedAt = ConcurrentHashMap<String, Long>()
     private val turnReceivedOutput = ConcurrentHashMap<String, Boolean>()
+    private val museTurns = ConcurrentHashMap<String, MuseTurnStream>()
+    private val museTurnMeta = ConcurrentHashMap<String, Pair<String, Long>>()
+
+    @Volatile
+    private var museLoginProcess: Process? = null
 
     @Volatile
     private var phoneContextBound: Boolean = false
@@ -269,6 +276,8 @@ class RuntimeController private constructor(private val appContext: Context) {
             "turn_exit" -> {
                 val exitCode = (payload["exitCode"] as? Number)?.toInt() ?: 0
                 if (turnId != null) {
+                    museTurns.remove(turnId)
+                    museTurnMeta.remove(turnId)
                     onTurnFinished(turnId, exitCode)
                 }
             }
@@ -347,6 +356,20 @@ class RuntimeController private constructor(private val appContext: Context) {
                 )
             }
         }
+        for ((turnId, meta) in museTurnMeta) {
+            if (museTurns.containsKey(turnId)) {
+                tasks.add(
+                    mapOf(
+                        "id" to "muse:$turnId",
+                        "turnId" to turnId,
+                        "kind" to "muse-turn",
+                        "title" to "Muse · ${meta.first.take(8)}",
+                        "status" to "running",
+                        "startedAtMs" to meta.second,
+                    )
+                )
+            }
+        }
         tasks.sortBy { (it["startedAtMs"] as? Long) ?: 0L }
         return tasks
     }
@@ -374,6 +397,10 @@ class RuntimeController private constructor(private val appContext: Context) {
             cancelTurn(taskId.removePrefix("turn:"))
             return true
         }
+        if (taskId.startsWith("muse:")) {
+            cancelMuseTurn(taskId.removePrefix("muse:"))
+            return true
+        }
         if (acpManager.cancelTerminal(taskId)) return true
         if (activeTurns.containsKey(taskId)) {
             cancelTurn(taskId)
@@ -392,6 +419,12 @@ class RuntimeController private constructor(private val appContext: Context) {
                 runCatching { proc.destroyForcibly() }
                 emit(mapOf("kind" to "turn_exit", "turnId" to tid, "exitCode" to 137))
             }
+        }
+        for (tid in museTurns.keys.toList()) {
+            museTurns.remove(tid)?.cancel()
+            museTurnMeta.remove(tid)
+            count++
+            emit(mapOf("kind" to "turn_exit", "turnId" to tid, "exitCode" to 137))
         }
         emitBackgroundTasks()
         return count
@@ -491,6 +524,13 @@ class RuntimeController private constructor(private val appContext: Context) {
         runCatching { loginProcess?.destroyForcibly() }
         loginProcess = null
         loginWriter = null
+        runCatching { museLoginProcess?.destroyForcibly() }
+        museLoginProcess = null
+        for ((_, stream) in museTurns) {
+            runCatching { stream.cancel() }
+        }
+        museTurns.clear()
+        museTurnMeta.clear()
         for ((_, proc) in activeTurns) {
             runCatching { proc.destroyForcibly() }
         }
@@ -1977,6 +2017,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         acpManager.cancel(turnId)
         activeTurns.remove(turnId)?.destroyForcibly()
         nonAcpTurnMeta.remove(turnId)
+        museTurns.remove(turnId)?.cancel()
+        museTurnMeta.remove(turnId)
         emitBackgroundTasks()
     }
 
@@ -2007,4 +2049,227 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
     fun readHarnessFiles(cwd: String?): Map<String, Any?> = workspaceOps.readHarnessFiles(cwd)
     fun writeHarnessFile(cwd: String?, relativeName: String, content: String): Boolean =
         workspaceOps.writeHarnessFile(cwd, relativeName, content)
+
+    // ------------------------------------------------------------------
+    // Muse Code (`muse`) subscription backend
+    // ------------------------------------------------------------------
+
+    private fun writeMuseAuthMarker(authenticated: Boolean, email: String? = null, method: String = "muse-subscription") {
+        museAuthMarkerFile.parentFile?.mkdirs()
+        if (!authenticated) {
+            museAuthMarkerFile.delete()
+            return
+        }
+        val obj = JSONObject()
+            .put("isAuthenticated", true)
+            .put("method", method)
+            .put("updatedAt", System.currentTimeMillis())
+        if (!email.isNullOrBlank()) obj.put("email", email)
+        museAuthMarkerFile.writeText(obj.toString(2))
+    }
+
+    fun museStatus(): Map<String, Any?> {
+        val bin = museBinaryFile
+        val installed = MuseRuntime.isInstalled(binDir)
+        val env = buildEnv()
+        val version = if (installed) MuseRuntime.version(bin, homeDir, env) else null
+        return mapOf(
+            "installed" to installed,
+            "binaryPath" to if (bin.exists()) bin.absolutePath else null,
+            "museVersion" to version,
+            "workspaceRoot" to workspaceDir.absolutePath,
+        )
+    }
+
+    fun museCheckAuthStatus(metaApiKey: String? = null): Map<String, Any?> {
+        val env = buildEnv()
+        val res = MuseRuntime.checkAuthStatus(homeDir, env, metaApiKey).toMutableMap()
+        if (res["isAuthenticated"] != true && museAuthMarkerFile.exists()) {
+            runCatching {
+                val marker = JSONObject(museAuthMarkerFile.readText())
+                if (marker.optBoolean("isAuthenticated", false)) {
+                    res["isAuthenticated"] = true
+                    res["email"] = res["email"]
+                        ?: marker.optString("email").takeIf { it.isNotBlank() }
+                    res["method"] = res["method"] ?: marker.optString("method").takeIf { it.isNotBlank() }
+                        ?: "muse-subscription"
+                }
+            }
+        }
+        val bin = museBinaryFile
+        if (bin.canExecute()) {
+            res["cliVersion"] = MuseRuntime.version(bin, homeDir, env)
+        }
+        return res
+    }
+
+    fun museVerifyAuth(metaApiKey: String? = null): Map<String, Any?> {
+        val env = buildEnv()
+        val bin = museBinaryFile
+        val verified = MuseRuntime.verifyAuth(bin, workspaceDir, env, metaApiKey).toMutableMap()
+        if (bin.canExecute()) {
+            verified["cliVersion"] = MuseRuntime.version(bin, homeDir, env)
+        }
+        if (verified["isAuthenticated"] == true) {
+            writeMuseAuthMarker(
+                true,
+                email = verified["email"] as? String,
+                method = (verified["method"] as? String) ?: "muse-subscription",
+            )
+        }
+        return verified
+    }
+
+    fun museProbeUsage(metaApiKey: String? = null): Map<String, Any?> {
+        val env = buildEnv()
+        val raw = MuseRuntime.probeUsage(museBinaryFile, workspaceDir, env, metaApiKey)
+        val parsed = MuseRuntime.parseUsageToMap(raw)
+        return mapOf(
+            "fiveHourPct" to parsed["fiveHourPct"],
+            "weeklyPct" to parsed["weeklyPct"],
+            "rawOutput" to raw,
+        )
+    }
+
+    fun museStartLogin() {
+        val bin = museBinaryFile
+        if (!bin.canExecute()) {
+            emit(mapOf("kind" to "muse_auth_error", "logLine" to "muse binary is not installed"))
+            return
+        }
+        executor.submit {
+            try {
+                museLoginProcess?.destroyForcibly()
+                log("Starting Muse Code subscription login via `muse login`…")
+                val pb = ProcessBuilder(listOf(bin.absolutePath, "login"))
+                pb.directory(workspaceDir)
+                val env = buildEnv()
+                pb.environment().putAll(env)
+                pb.redirectErrorStream(true)
+                val proc = pb.start()
+                museLoginProcess = proc
+                val reader = BufferedReader(InputStreamReader(proc.inputStream))
+                // Meta device flow prints a verification URI + user code; also
+                // surface OAuth/browser approval URLs when present.
+                val urlRegex = Regex("https://[^\\s\\)\\]>\"']+")
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val l = line ?: continue
+                    log("[muse-auth] $l")
+                    urlRegex.find(l)?.value?.let { url ->
+                        emit(mapOf("kind" to "muse_auth_url", "logLine" to url))
+                    }
+                }
+                val code = proc.waitFor()
+                if (code == 0) {
+                    val status = museVerifyAuth()
+                    if (status["isAuthenticated"] == true) {
+                        writeMuseAuthMarker(true, email = status["email"] as? String)
+                        emit(mapOf("kind" to "muse_auth_completed"))
+                    } else {
+                        emit(mapOf("kind" to "muse_auth_completed"))
+                    }
+                } else {
+                    emit(mapOf("kind" to "muse_auth_error", "logLine" to "muse login exited with code $code"))
+                }
+            } catch (t: Throwable) {
+                emit(mapOf("kind" to "muse_auth_error", "logLine" to (t.message ?: t.toString())))
+            } finally {
+                museLoginProcess = null
+            }
+        }
+    }
+
+    fun museLogout() {
+        museTurns.keys.toList().forEach { cancelMuseTurn(it) }
+        runCatching { museLoginProcess?.destroyForcibly() }
+        museLoginProcess = null
+        val bin = museBinaryFile
+        if (bin.canExecute()) {
+            runCatching {
+                val pb = ProcessBuilder(listOf(bin.absolutePath, "logout"))
+                pb.directory(workspaceDir)
+                pb.environment().putAll(buildEnv())
+                pb.redirectErrorStream(true)
+                val proc = pb.start()
+                proc.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)
+            }
+        }
+        writeMuseAuthMarker(false)
+        log("Signed out of Muse Code subscription (local CLI session cleared)")
+    }
+
+    fun startMuseTurn(
+        turnId: String,
+        prompt: String,
+        cwd: String?,
+        museSessionId: String?,
+        model: String?,
+        reasoningEffort: String?,
+        approvalMode: String?,
+        contributorMode: Boolean? = null,
+        metaApiKey: String? = null,
+        attachments: List<String> = emptyList(),
+    ) {
+        val bin = museBinaryFile
+        if (!bin.canExecute()) {
+            emit(mapOf("kind" to "turn_exit", "turnId" to turnId, "exitCode" to 127))
+            return
+        }
+        cancelledTurns.remove(turnId)
+        turnStartedAt[turnId] = System.currentTimeMillis()
+        turnReceivedOutput[turnId] = false
+        val effectiveCwd = if (!cwd.isNullOrBlank()) File(cwd) else workspaceDir
+        if (!effectiveCwd.exists()) runCatching { effectiveCwd.mkdirs() }
+        val env = buildEnv()
+        if (!metaApiKey.isNullOrBlank()) {
+            // pay-as-you-go override; subscription flow ignores this.
+        }
+        val fullEnv = if (!metaApiKey.isNullOrBlank()) {
+            env + mapOf("META_API_KEY" to metaApiKey)
+        } else {
+            env
+        }
+        val sessionId = museSessionId?.takeIf { it.isNotBlank() } ?: MuseRuntime.newSessionId()
+        val cmd = MuseRuntime.buildExecCommand(
+            binaryPath = bin.absolutePath,
+            prompt = prompt,
+            sessionId = sessionId,
+            model = model,
+            reasoningEffort = reasoningEffort,
+            approvalMode = approvalMode,
+            contributorMode = contributorMode,
+            imagePaths = attachments,
+        )
+        museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
+        emitBackgroundTasks()
+        val stream = MuseTurnStream { payload -> handleAcpOrProcessEvent(payload) }
+        museTurns[turnId] = stream
+        stream.start(
+            turnId = turnId,
+            binaryPath = bin.absolutePath,
+            cwd = effectiveCwd,
+            env = fullEnv,
+            args = cmd,
+        )
+        // Report the backing muse session id so Dart can resume it next turn.
+        emit(
+            mapOf(
+                "kind" to "turn_stdout",
+                "turnId" to turnId,
+                "stdoutLine" to "",
+                "museExec" to true,
+                "sessionId" to sessionId,
+            ),
+        )
+    }
+
+    fun cancelMuseTurn(turnId: String) {
+        cancelledTurns.add(turnId)
+        museTurns.remove(turnId)?.cancel()
+        museTurnMeta.remove(turnId)
+        turnStartedAt.remove(turnId)
+        emit(mapOf("kind" to "turn_exit", "turnId" to turnId, "exitCode" to 137))
+        emitBackgroundTasks()
+    }
 }

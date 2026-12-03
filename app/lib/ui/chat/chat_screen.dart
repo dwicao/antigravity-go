@@ -25,6 +25,8 @@ import '../../state/device_policy_state.dart';
 import '../../state/draft_store.dart';
 import '../../state/harness_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/muse_auth_state.dart';
+import '../../state/muse_backend_state.dart';
 import '../../state/permissions_state.dart';
 import '../../state/projects_state.dart';
 import '../../state/rsi_loop_state.dart';
@@ -35,6 +37,7 @@ import '../../state/share_inbox_state.dart';
 import '../../state/side_panel_state.dart';
 import '../../theme/app_theme.dart';
 import '../auth/google_login_sheet.dart';
+import '../auth/muse_login_sheet.dart';
 import '../cli/cli_manager_page.dart';
 import '../harness/harness_page.dart';
 import '../settings/settings_page.dart';
@@ -1115,6 +1118,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           )),
     );
     final activeCustom = ref.watch(activeCustomProviderProvider);
+    final museBackend = ref.watch(
+      museBackendProvider.select((b) => (
+            isMuse: b.isMuse,
+            museModelId: b.museModelId,
+          )),
+    );
+    final museAuth = ref.watch(
+      museAuthProvider.select((a) => (
+            initialized: a.initialized,
+            isAuthenticated: a.isAuthenticated,
+            email: a.email,
+          )),
+    );
     final isDexMode =
         ref.watch(permissionsProvider.select((p) => p.isDexMode));
     final showSidePanel =
@@ -1223,7 +1239,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     final activeModel = AgyModelCatalog.resolve(settings.selectedModelId);
+    final activeMuseModel =
+        MuseModelCatalog.resolve(museBackend.museModelId);
     final hostLabel = hosts.activeSshHostName ?? 'On Device';
+    final backendSubtitle = activeCustom != null
+        ? 'Custom /v1 · ${activeCustom.name}'
+        : museBackend.isMuse
+            ? 'Muse · ${activeMuseModel.displayName}'
+            : '$hostLabel · ${activeModel.displayName}';
     final isNarrow = MediaQuery.sizeOf(context).width < 520;
 
     Widget wrapCentered(Widget child) {
@@ -1267,9 +1290,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                     ),
                     Text(
-                      activeCustom != null
-                          ? 'Custom /v1 · ${activeCustom.name}'
-                          : '$hostLabel · ${activeModel.displayName}',
+                      backendSubtitle,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontSize: 11.5,
@@ -1336,15 +1357,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 icon: const Icon(Icons.speed_rounded),
               ),
               IconButton(
-                tooltip: auth.isAuthenticated
-                    ? (auth.email ?? 'Google Account')
-                    : 'Sign in with Google',
-                onPressed: () => GoogleLoginSheet.show(context),
+                tooltip: museBackend.isMuse
+                    ? (museAuth.isAuthenticated
+                        ? (museAuth.email ?? 'Muse Subscription')
+                        : 'Sign in with Meta (Muse)')
+                    : (auth.isAuthenticated
+                        ? (auth.email ?? 'Google Account')
+                        : 'Sign in with Google'),
+                onPressed: () => museBackend.isMuse
+                    ? MuseLoginSheet.show(context)
+                    : GoogleLoginSheet.show(context),
                 icon: Icon(
-                  auth.isAuthenticated
+                  (museBackend.isMuse
+                          ? museAuth.isAuthenticated
+                          : auth.isAuthenticated)
                       ? Icons.verified_user
                       : Icons.account_circle_outlined,
-                  color: auth.isAuthenticated ? Colors.green : null,
+                  color: (museBackend.isMuse
+                              ? museAuth.isAuthenticated
+                              : auth.isAuthenticated)
+                      ? Colors.green
+                      : null,
                 ),
               ),
               if (chat.messages.isNotEmpty)
@@ -1381,7 +1414,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             builder: (_) => const HarnessPage()),
                       );
                     case 'account':
-                      GoogleLoginSheet.show(context);
+                      museBackend.isMuse
+                          ? MuseLoginSheet.show(context)
+                          : GoogleLoginSheet.show(context);
                     case 'cli':
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -1429,12 +1464,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: ListTile(
                       dense: true,
                       leading: Icon(
-                        auth.isAuthenticated
+                        (museBackend.isMuse
+                                ? museAuth.isAuthenticated
+                                : auth.isAuthenticated)
                             ? Icons.verified_user
                             : Icons.account_circle_outlined,
                       ),
                       title: Text(
-                        auth.isAuthenticated ? 'Google Account' : 'Sign in',
+                        museBackend.isMuse
+                            ? (museAuth.isAuthenticated
+                                ? 'Muse Account'
+                                : 'Muse Sign in')
+                            : (auth.isAuthenticated
+                                ? 'Google Account'
+                                : 'Sign in'),
                       ),
                     ),
                   ),
@@ -1492,20 +1535,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           color: theme.colorScheme.outlineVariant.withOpacity(0.45),
         ),
         if (activeCustom == null &&
-            ((auth.initialized && !auth.isAuthenticated) ||
-                (runtime.initialized &&
-                    !runtime.isReady &&
-                    hosts.isLocalActive)))
+            (museBackend.isMuse
+                ? (museAuth.initialized && !museAuth.isAuthenticated)
+                : ((auth.initialized && !auth.isAuthenticated) ||
+                    (runtime.initialized &&
+                        !runtime.isReady &&
+                        hosts.isLocalActive))))
           wrapCentered(
-            ChatOnboardingBanner(
-              isAuthenticated: auth.isAuthenticated,
-              runtimeReady: runtime.isReady,
-              runtimeBusy: runtime.busy,
-              isLocal: hosts.isLocalActive,
-              onSignIn: () => GoogleLoginSheet.show(context),
-              onInstallRuntime: () =>
-                  ref.read(runtimeProvider.notifier).installAndStart(),
-            ),
+            museBackend.isMuse
+                ? ChatOnboardingBanner(
+                    isAuthenticated: museAuth.isAuthenticated,
+                    runtimeReady: museAuth.isAuthenticated,
+                    runtimeBusy: false,
+                    isLocal: false,
+                    onSignIn: () => MuseLoginSheet.show(context),
+                    onInstallRuntime: () =>
+                        MuseLoginSheet.show(context),
+                    signInMessage:
+                        'Sign in with your Meta account (Muse Code Everyday Plan or higher) to run agents on subscription usage.',
+                    signInActionLabel: 'Muse Sign-In',
+                  )
+                : ChatOnboardingBanner(
+                    isAuthenticated: auth.isAuthenticated,
+                    runtimeReady: runtime.isReady,
+                    runtimeBusy: runtime.busy,
+                    isLocal: hosts.isLocalActive,
+                    onSignIn: () => GoogleLoginSheet.show(context),
+                    onInstallRuntime: () => ref
+                        .read(runtimeProvider.notifier)
+                        .installAndStart(),
+                  ),
           ),
         Expanded(
           child: Stack(

@@ -325,6 +325,104 @@ class RuntimeBridge {
     });
   }
 
+  // ------------------------------------------------------------------
+  // Muse Code (`muse`) subscription backend
+  // ------------------------------------------------------------------
+
+  Future<Map<String, dynamic>> museStatus() async {
+    try {
+      final raw =
+          await _method.invokeMethod<Map<Object?, Object?>>('museStatus');
+      if (raw == null) return const {'installed': false};
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    } on MissingPluginException {
+      return const {'installed': false};
+    }
+  }
+
+  Future<Map<String, dynamic>> museCheckAuthStatus({String? metaApiKey}) async {
+    try {
+      final raw = await _method
+          .invokeMethod<Map<Object?, Object?>>('museAuthStatus', {
+        'metaApiKey': ?metaApiKey,
+      });
+      if (raw == null) return const {'isAuthenticated': false};
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    } on MissingPluginException {
+      return const {'isAuthenticated': false};
+    }
+  }
+
+  Future<Map<String, dynamic>> museVerifyAuth({String? metaApiKey}) async {
+    try {
+      final raw = await _method
+          .invokeMethod<Map<Object?, Object?>>('museVerifyAuth', {
+        'metaApiKey': ?metaApiKey,
+      });
+      if (raw == null) return const {'isAuthenticated': false};
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    } on MissingPluginException {
+      return const {'isAuthenticated': false};
+    }
+  }
+
+  Future<Map<String, dynamic>> museProbeUsage({String? metaApiKey}) async {
+    try {
+      final raw =
+          await _method.invokeMethod<Map<Object?, Object?>>('museProbeUsage', {
+        'metaApiKey': ?metaApiKey,
+      });
+      if (raw == null) return const {};
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
+  Future<void> museStartLogin() async {
+    await _method.invokeMethod<void>('museStartLogin');
+  }
+
+  Future<void> museLogout() async {
+    await _method.invokeMethod<void>('museLogout');
+  }
+
+  /// Starts a headless `muse exec --json` turn; stdout JSONL lines arrive
+  /// as `turn_stdout` events decoded by `MuseExecParser`.
+  Future<void> startMuseTurn({
+    required String turnId,
+    required String prompt,
+    String? cwd,
+    String? museSessionId,
+    String? model,
+    String? reasoningEffort,
+    String? approvalMode,
+    bool? contributorMode,
+    String? metaApiKey,
+    List<String> attachments = const [],
+  }) async {
+    await _method.invokeMethod<void>('museStartTurn', {
+      'turnId': turnId,
+      'prompt': prompt,
+      'cwd': ?cwd,
+      'museSessionId': ?museSessionId,
+      'model': ?model,
+      'reasoningEffort': ?reasoningEffort,
+      'approvalMode': ?approvalMode,
+      'contributorMode': ?contributorMode,
+      'metaApiKey': ?metaApiKey,
+      if (attachments.isNotEmpty) 'attachments': attachments,
+    });
+  }
+
+  Future<void> cancelMuseTurn(String turnId) async {
+    try {
+      await _method.invokeMethod<void>('museCancelTurn', {'turnId': turnId});
+    } on MissingPluginException {
+      // No-op in tests.
+    }
+  }
+
   Future<void> submitLoginCode(String code) async {
     await _method.invokeMethod<void>('submitLoginCode', {'code': code});
   }

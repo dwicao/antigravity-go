@@ -5,10 +5,13 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../auth/muse_auth_service.dart';
 import '../remote/ssh_agy_runner.dart';
 import '../runtime/runtime_bridge.dart';
 import 'auth_state.dart';
 import 'hosts_state.dart';
+import 'muse_auth_state.dart';
+import 'muse_backend_state.dart';
 import 'settings_state.dart';
 
 final usageProvider =
@@ -237,6 +240,14 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
   Future<void> _performProbe() async {
     _lastProbeError = null;
     try {
+      // Muse Code subscription backend: `muse usage` instead of agy probes.
+      // Stored as a single synthetic quota entry (remaining % + raw text).
+      if (ref.read(museBackendProvider).isMuse) {
+        await _performMuseProbe();
+        if (!ref.mounted) return;
+        _emit();
+        return;
+      }
       String combined = '';
       List<Map<String, dynamic>> multiAccountRaw = const [];
       final sshHost = ref.read(hostsProvider).activeSshHost;
@@ -299,6 +310,68 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
     }
     if (!ref.mounted) return;
     _emit();
+  }
+
+  Future<void> _performMuseProbe() async {
+    try {
+      final svc = ref.read(museAuthServiceProvider);
+      final sshHost = ref.read(hostsProvider).activeSshHost;
+      final Map<String, dynamic> res;
+      if (sshHost != null) {
+        final creds =
+            await ref.read(hostsProvider.notifier).readCredentials(sshHost.id);
+        final raw = await SshAgyRunner.instance.probeMuseUsage(
+          host: sshHost,
+          password: creds.$1,
+          privateKeyPem: creds.$2,
+        );
+        res = {'rawOutput': raw};
+      } else {
+        res = await svc.probeUsage();
+      }
+      final raw = res['rawOutput']?.toString() ?? '';
+      final museQuota = MuseExecParser.parseUsageOutput(raw);
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty && !museQuota.hasData) {
+        final authed = await svc.loadStatus();
+        _lastProbeError = authed.isAuthenticated
+            ? 'No output from `muse usage` yet. Make sure the Muse CLI is installed and signed in.'
+            : 'Muse backend is not signed in. Open Settings → Muse Code Subscription → Sign in with Meta Account.';
+        _accountReports = const [];
+      } else {
+        double? remaining(double? used) =>
+            used == null ? null : (100.0 - used).clamp(0.0, 100.0);
+        final entry = ModelQuotaEntry(
+          id: 'muse-subscription',
+          label: 'Muse Subscription',
+          group: QuotaGroup.gemini,
+          fiveHourRemainingPct: remaining(museQuota.fiveHourPct),
+          weeklyRemainingPct: remaining(museQuota.weeklyPct),
+          fiveHourResetText: museQuota.fiveHourReset,
+          weeklyResetText: museQuota.weeklyReset,
+          statusNote: 'Everyday+ plan allowance via `muse usage`',
+        );
+        _lastRawOutput = trimmed.isNotEmpty ? trimmed : null;
+        _lastLiveProbe = ParsedUsageReport(
+          entries: [entry],
+          overallFiveHourRemainingPct: remaining(museQuota.fiveHourPct),
+          overallWeeklyRemainingPct: remaining(museQuota.weeklyPct),
+          overallFiveHourResetText: museQuota.fiveHourReset,
+          overallWeeklyResetText: museQuota.weeklyReset,
+        );
+        _accountReports = const [];
+        _lastProbeAt = DateTime.now();
+        await _saveProbeCache(trimmed, _lastProbeAt!);
+        final museAuth = await svc.loadStatus();
+        if (museAuth.isAuthenticated) {
+          ref.read(museAuthProvider.notifier).markAuthenticatedFromTurn(
+                email: museAuth.email,
+              );
+        }
+      }
+    } catch (e) {
+      _lastProbeError = e.toString();
+    }
   }
 
   @visibleForTesting

@@ -22,6 +22,11 @@ Inspired by [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) and powered by the o
 - **Auto-Start Foreground Service (`AgyService`):** Automatically starts the local runtime when opening or resuming the app (respecting explicit manual stops), holding a partial wake lock, monitoring network transitions, and showing live turn status notifications.
 - **Bundled POSIX Toolchain:** Ships static `bash`, `busybox` (with `SYS_faccessat2` seccomp compatibility for Android 13 and older), `pty-host`, and helper shims (`torch`, `agy-notify`, `agy-fix-paths`, `xdg-open`, `open`, `cs`), plus Safe Mode and a Shell & Storage Self-Test.
 
+### Agent Backends: Antigravity or Muse Code Subscription
+- **Backend switcher (Settings → Muse Code Subscription, or composer model pill):** run the same AI Agent chat on your **Muse Code subscription** (Everyday Usage plan or higher) instead of Antigravity API usage — pick a `muse-spark` model (`1.3` / `1.3-contributor` / `1.2` / `1.2-contributor` / `1.1`) and chat as usual.
+- **Sign in once, billed to the plan:** `muse login` browser/device flow (Meta account) or a `META_API_KEY` override, with `muse usage` quotas shown in Usage Limits. Subscription turns never touch Antigravity quotas.
+- **Two transports:** on-device `muse` binary (`runtime/bin/muse`) with headless `muse exec --json` streaming + `--session-id` thread resume, or any **SSH Remote Host** (set its `muse` binary path) driving the workstation's already-signed-in CLI.
+
 ### AI Agent Chat, Subagents & Harness Engineering
 - **Rich Streaming Chat:** Streaming Markdown, syntax-highlighted code blocks with one-tap **Save** to workspace or Downloads, collapsible reasoning thoughts, chronological `MilestoneStackCard` timelines, minimal Myers unified diff `ChangeCard`s, and per-reply cache-hit, USD cost & token metrics.
 - **Focused Navigation & Input:** Pinned bottom streaming status bar (`mm:ss` stopwatch, `tok/s`, rounds/tools/tokens/cache hit %), automatic bottom-follow scrolling with **Jump to latest**, viewport-aware **Previous / Next User Turn (`↑` / `↓`)**, **Quote in Reply**, Gboard/clipboard image paste, file attachments, and voice dictation.

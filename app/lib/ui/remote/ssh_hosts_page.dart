@@ -147,6 +147,8 @@ class SshHostsPage extends ConsumerWidget {
     final dirCtrl =
         TextEditingController(text: existing?.defaultWorkspace ?? '~');
     final agyCtrl = TextEditingController(text: existing?.agyBinary ?? 'agy');
+    final museCtrl =
+        TextEditingController(text: existing?.museBinary ?? 'muse');
     final pwdCtrl = TextEditingController();
     final keyCtrl = TextEditingController();
     var clearFingerprint = false;
@@ -200,6 +202,13 @@ class SshHostsPage extends ConsumerWidget {
                   controller: agyCtrl,
                   decoration:
                       const InputDecoration(labelText: 'agy Binary Path'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: museCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'muse Binary Path (Muse backend)',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -272,6 +281,9 @@ class SshHostsPage extends ConsumerWidget {
               agyBinary: agyCtrl.text.trim().isEmpty
                   ? 'agy'
                   : agyCtrl.text.trim(),
+              museBinary: museCtrl.text.trim().isEmpty
+                  ? 'muse'
+                  : museCtrl.text.trim(),
               usePrivateKey: keyCtrl.text.trim().isNotEmpty ||
                   (existing?.usePrivateKey ?? false),
               hostKeyFingerprint:
@@ -288,6 +300,7 @@ class SshHostsPage extends ConsumerWidget {
     userCtrl.dispose();
     dirCtrl.dispose();
     agyCtrl.dispose();
+    museCtrl.dispose();
     pwdCtrl.dispose();
     keyCtrl.dispose();
   }

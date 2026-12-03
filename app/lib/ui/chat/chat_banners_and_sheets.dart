@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/chat_state.dart';
 import '../../state/custom_providers_state.dart';
+import '../../state/muse_backend_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
 import '../remote/custom_providers_page.dart';
@@ -17,6 +18,8 @@ class ChatOnboardingBanner extends StatelessWidget {
     required this.isLocal,
     required this.onSignIn,
     required this.onInstallRuntime,
+    this.signInMessage,
+    this.signInActionLabel,
   });
 
   final bool isAuthenticated;
@@ -25,6 +28,10 @@ class ChatOnboardingBanner extends StatelessWidget {
   final bool isLocal;
   final VoidCallback onSignIn;
   final VoidCallback onInstallRuntime;
+
+  /// Optional Muse-backend overrides for the sign-in prompt.
+  final String? signInMessage;
+  final String? signInActionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +44,8 @@ class ChatOnboardingBanner extends StatelessWidget {
     final msg = Text(
       !runtimeReady && isLocal
           ? 'Install the on-device `agy` harness to run Antigravity agents on Android.'
-          : 'Sign in with your Google Account to run Antigravity AI agents & view quotas.',
+          : (signInMessage ??
+              'Sign in with your Google Account to run Antigravity AI agents & view quotas.'),
       style: theme.textTheme.bodySmall,
       maxLines: isCompact ? 3 : null,
       overflow: isCompact ? TextOverflow.ellipsis : null,
@@ -50,7 +58,7 @@ class ChatOnboardingBanner extends StatelessWidget {
         : (!isAuthenticated)
             ? FilledButton.tonal(
                 onPressed: onSignIn,
-                child: const Text('Google Sign-In'),
+                child: Text(signInActionLabel ?? 'Google Sign-In'),
               )
             : null;
 
@@ -189,6 +197,7 @@ Future<void> showChatModelPickerSheet(
 ) async {
   final currentId = ref.read(settingsProvider).selectedModelId;
   final customState = ref.read(customProvidersProvider);
+  final museBackend = ref.read(museBackendProvider);
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -208,7 +217,9 @@ Future<void> showChatModelPickerSheet(
             ListTile(
               dense: true,
               leading: Icon(
-                customState.activeProviderId == null && m.id == currentId
+                !museBackend.isMuse &&
+                        customState.activeProviderId == null &&
+                        m.id == currentId
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
               ),
@@ -219,9 +230,50 @@ Future<void> showChatModelPickerSheet(
                 await ref
                     .read(customProvidersProvider.notifier)
                     .selectProvider(null);
+                await ref
+                    .read(museBackendProvider.notifier)
+                    .setBackend(AgentBackend.antigravity);
                 await ref.read(settingsProvider.notifier).setModel(m.id);
                 await ref.read(chatProvider.notifier).appendSystemFeedback(
                       'Switched active model to **${m.displayName}**.',
+                    );
+              },
+            ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              'Muse Code Subscription (Everyday Plan+)',
+              style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          for (final m in MuseModelCatalog.builtIn)
+            ListTile(
+              dense: true,
+              leading: Icon(
+                museBackend.isMuse &&
+                        customState.activeProviderId == null &&
+                        m.id == museBackend.museModelId
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+              ),
+              title: Text(m.displayName),
+              subtitle: Text('${m.id} · uses Muse subscription usage'),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await ref
+                    .read(customProvidersProvider.notifier)
+                    .selectProvider(null);
+                await ref
+                    .read(museBackendProvider.notifier)
+                    .setBackend(AgentBackend.muse);
+                await ref
+                    .read(museBackendProvider.notifier)
+                    .setModel(m.id);
+                await ref.read(chatProvider.notifier).appendSystemFeedback(
+                      'Switched to **Muse Code subscription** backend (${m.displayName}).',
                     );
               },
             ),

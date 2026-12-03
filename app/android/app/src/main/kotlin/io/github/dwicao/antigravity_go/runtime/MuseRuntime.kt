@@ -1,0 +1,398 @@
+package io.github.dwicao.antigravity_go.runtime
+
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+
+/**
+ * Native Muse Code (`muse`) subscription backend.
+ *
+ * Mirrors the `agy` runtime shape but speaks the Muse CLI contract
+ * (https://dev.meta.ai/docs/muse-code):
+ * - auth: `muse login` (browser OAuth, subscription) / `muse logout` /
+ *   `META_API_KEY` or `muse auth set` key (pay-as-you-go)
+ * - agent turns: `muse exec --json [--session-id <uuid>] [--model ...]
+ *   [--reasoning-effort ...] [--disable-approval | --read-only flags...] <prompt>`
+ *   with JSONL event envelopes on stdout
+ * - quotas: `muse usage`
+ *
+ * Credentials live in the same app-private HOME as `agy`
+ * (`XDG_CONFIG_HOME=$HOME/.config/muse/auth.json`), so the Android
+ * credential model (vault export/import, multi-account) can be reused later.
+ */
+object MuseRuntime {
+    const val BINARY_NAME = "muse"
+    private const val MIN_BINARY_SIZE = 256L
+
+    private val executor = Executors.newCachedThreadPool()
+    private val emailRegex = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+
+    data class MuseStatus(
+        val installed: Boolean,
+        val binaryPath: String?,
+        val version: String?,
+        val workspaceRoot: String?,
+    )
+
+    fun binaryFile(binDir: File): File = File(binDir, BINARY_NAME)
+
+    fun isInstalled(binDir: File): Boolean {
+        val bin = binaryFile(binDir)
+        return bin.exists() && bin.canExecute() && bin.length() > MIN_BINARY_SIZE
+    }
+
+    /** `muse --version` (short timeout, never throws). */
+    fun version(binary: File, homeDir: File, env: Map<String, String>): String? {
+        if (!binary.canExecute()) return null
+        return runCatching {
+            val pb = ProcessBuilder(listOf(binary.absolutePath, "--version"))
+            pb.environment().putAll(env)
+            pb.redirectErrorStream(true)
+            val proc = pb.start()
+            val out = StringBuilder()
+            BufferedReader(InputStreamReader(proc.inputStream)).use { r ->
+                val buf = CharArray(1024)
+                while (out.length < 2048) {
+                    val n = r.read(buf)
+                    if (n < 0) break
+                    out.append(buf, 0, n)
+                }
+            }
+            if (!proc.waitFor(10, TimeUnit.SECONDS)) {
+                proc.destroyForcibly()
+                return null
+            }
+            Regex("(\\d+\\.\\d+\\.\\d+)").find(out.toString())?.groupValues?.getOrNull(1)
+                ?: out.toString().trim().takeIf { it.isNotEmpty() }
+        }.getOrNull()
+    }
+
+    /**
+     * Checks Muse subscription auth state without leaking secrets.
+     *
+     * Detection order mirrors `muse` env precedence:
+     * 1. `META_API_KEY` in env (pay-as-you-go) → method `meta-api-key`
+     * 2. `$HOME/.config/muse/auth.json` browser session → method `muse-subscription`
+     */
+    fun checkAuthStatus(
+        homeDir: File,
+        env: Map<String, String>,
+        metaApiKey: String? = null,
+    ): Map<String, Any?> {
+        val envKey = env["META_API_KEY"]?.trim().orEmpty()
+        val storedKey = metaApiKey?.trim().orEmpty()
+        if (envKey.isNotEmpty() || storedKey.isNotEmpty()) {
+            return mapOf(
+                "isAuthenticated" to true,
+                "email" to null,
+                "method" to "meta-api-key",
+                "planTier" to "payg",
+                "cliVersion" to null,
+            )
+        }
+        val configHome = env["XDG_CONFIG_HOME"] ?: File(homeDir, ".config").absolutePath
+        var foundEmail: String? = null
+        var hasSession = false
+        val candidates = listOf(
+            File(configHome, "muse/auth.json"),
+            File(homeDir, ".config/muse/auth.json"),
+        )
+        for (f in candidates.distinctBy { it.absolutePath }) {
+            if (!f.exists() || f.length() <= 2 || f.length() > 512 * 1024) continue
+            hasSession = true
+            if (foundEmail == null) {
+                runCatching {
+                    val m = emailRegex.find(f.readText())
+                    if (m != null && !m.value.endsWith(".example.com")) {
+                        foundEmail = m.value
+                    }
+                }
+            }
+        }
+        return mapOf(
+            "isAuthenticated" to hasSession,
+            "email" to foundEmail,
+            "method" to "muse-subscription",
+            "planTier" to if (hasSession) "everyday" else "unknown",
+            "cliVersion" to null,
+        )
+    }
+
+    /**
+     * Verifies auth by running `muse usage` (subscription allowance probe).
+     * Returns true when the CLI answers without auth errors.
+     */
+    fun verifyAuth(
+        binary: File,
+        workspaceDir: File,
+        env: Map<String, String>,
+        metaApiKey: String? = null,
+    ): Map<String, Any?> {
+        val current = checkAuthStatus(
+            homeDir = File(env["HOME"] ?: workspaceDir.absolutePath).let {
+                // HOME is runtime/home; env already built by controller.
+                it
+            },
+            env = env,
+            metaApiKey = metaApiKey,
+        )
+        if (!binary.canExecute()) return current
+        val extra = mutableMapOf<String, String>()
+        if (!metaApiKey.isNullOrBlank()) extra["META_API_KEY"] = metaApiKey
+        val (code, out) = runCaptured(
+            args = listOf(binary.absolutePath, "usage"),
+            cwd = workspaceDir,
+            env = env + extra,
+            timeoutSeconds = 15,
+        )
+        val lower = out.lowercase()
+        val authed = code == 0 &&
+            !lower.contains("not signed in") &&
+            !lower.contains("not authenticated") &&
+            !lower.contains("log in") &&
+            !lower.contains("unauthorized") &&
+            !lower.contains("401")
+        if (!authed) return current
+        val email = emailRegex.find(out)?.value
+            ?.takeIf { !it.endsWith(".example.com") }
+            ?: current["email"] as? String
+        return mapOf(
+            "isAuthenticated" to true,
+            "email" to email,
+            "method" to (current["method"] ?: "muse-subscription"),
+            "planTier" to (current["planTier"] ?: "everyday"),
+            "cliVersion" to (current["cliVersion"]),
+        )
+    }
+
+    fun probeUsage(
+        binary: File,
+        workspaceDir: File,
+        env: Map<String, String>,
+        metaApiKey: String? = null,
+    ): String {
+        if (!binary.canExecute()) return ""
+        val extra = mutableMapOf<String, String>()
+        if (!metaApiKey.isNullOrBlank()) extra["META_API_KEY"] = metaApiKey
+        val (_, out) = runCaptured(
+            args = listOf(binary.absolutePath, "usage"),
+            cwd = workspaceDir,
+            env = env + extra,
+            timeoutSeconds = 15,
+        )
+        return out.trim()
+    }
+
+    fun buildExecCommand(
+        binaryPath: String,
+        prompt: String,
+        sessionId: String? = null,
+        model: String? = null,
+        reasoningEffort: String? = null,
+        approvalMode: String? = null,
+        contributorMode: Boolean? = null,
+        imagePaths: List<String> = emptyList(),
+    ): List<String> {
+        val cmd = mutableListOf(binaryPath, "exec", "--json")
+        if (!sessionId.isNullOrBlank()) cmd.addAll(listOf("--session-id", sessionId))
+        if (!model.isNullOrBlank()) cmd.addAll(listOf("--model", model))
+        if (!reasoningEffort.isNullOrBlank()) {
+            cmd.addAll(listOf("--reasoning-effort", reasoningEffort))
+        }
+        // Approval modes mirror `muse --approval-mode` (default on-request,
+        // bypass/auto-approve, read-only, plan). Exec backend flags per docs:
+        when (approvalMode?.lowercase()?.trim()) {
+            "auto-approve", "bypassapprovals", "bypass", "acceptEdits", "yolo" ->
+                cmd.add("--disable-approval")
+            "read-only", "readonly", "plan" -> {
+                cmd.add("--disable-write")
+                cmd.add("--disable-shell")
+            }
+            else -> Unit
+        }
+        if (contributorMode != null) {
+            cmd.add(if (contributorMode) "--contributor-mode" else "--no-contributor-mode")
+        }
+        for (img in imagePaths) {
+            if (img.isNotBlank()) cmd.addAll(listOf("--image", img))
+        }
+        cmd.add(prompt)
+        return cmd
+    }
+
+    fun newSessionId(): String = UUID.randomUUID().toString()
+
+    private fun runCaptured(
+        args: List<String>,
+        cwd: File,
+        env: Map<String, String>,
+        timeoutSeconds: Long,
+    ): Pair<Int, String> {
+        if (args.isEmpty()) return 1 to ""
+        return try {
+            val pb = ProcessBuilder(args)
+            pb.directory(if (cwd.exists()) cwd else null)
+            pb.environment().putAll(env)
+            pb.redirectErrorStream(true)
+            val proc = pb.start()
+            val future = executor.submit<String> {
+                proc.inputStream.bufferedReader().use { br ->
+                    val sb = StringBuilder()
+                    val chunk = CharArray(8192)
+                    while (sb.length < 256 * 1024) {
+                        val n = br.read(chunk)
+                        if (n <= 0) break
+                        sb.append(chunk, 0, minOf(n, 256 * 1024 - sb.length))
+                    }
+                    sb.toString()
+                }
+            }
+            val finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+            val code = if (finished) proc.exitValue() else {
+                proc.destroyForcibly()
+                124
+            }
+            val out = runCatching { future.get(2, TimeUnit.SECONDS) }.getOrDefault("")
+            code to out
+        } catch (t: Throwable) {
+            127 to (t.message ?: t.toString())
+        }
+    }
+
+    /** Parses `muse usage` output into quota fields (tolerant, never throws). */
+    fun parseUsageToMap(raw: String): Map<String, Any?> {
+        val text = raw.trim()
+        if (text.isEmpty()) return mapOf("rawOutput" to "")
+        var fiveHour: Double? = null
+        var weekly: Double? = null
+        val pctRe = Regex("(\\d+(?:\\.\\d+)?)\\s*%")
+        var sawWeekly = false
+        for (line in text.split("\n")) {
+            val lower = line.lowercase()
+            val isFive = lower.contains("5-hour") || lower.contains("5 hour") || lower.contains("five-hour")
+            val isWeekly = lower.contains("week")
+            if (isWeekly) sawWeekly = true
+            val m = pctRe.find(line) ?: continue
+            val v = m.groupValues.getOrNull(1)?.toDoubleOrNull() ?: continue
+            if (isFive && fiveHour == null) fiveHour = v
+            else if (isWeekly && weekly == null) weekly = v
+            else if (fiveHour == null && !sawWeekly) fiveHour = v
+            else if (weekly == null) weekly = v
+        }
+        if (fiveHour == null && weekly == null) {
+            val all = pctRe.findAll(text).toList()
+            if (all.isNotEmpty()) fiveHour = all.first().groupValues.getOrNull(1)?.toDoubleOrNull()
+            if (all.size > 1) weekly = all[1].groupValues.getOrNull(1)?.toDoubleOrNull()
+        }
+        return mapOf(
+            "fiveHourPct" to fiveHour,
+            "weeklyPct" to weekly,
+            "rawOutput" to text,
+        )
+    }
+}
+
+/**
+ * Streams a headless `muse exec --json` turn, forwarding stdout JSONL lines
+ * as `turn_stdout` events so the existing Dart `MuseExecParser` decodes them.
+ */
+class MuseTurnStream(
+    private val emit: (Map<String, Any?>) -> Unit,
+) {
+    @Volatile
+    private var proc: Process? = null
+    private val executor = Executors.newCachedThreadPool()
+
+    fun start(
+        turnId: String,
+        binaryPath: String,
+        cwd: File,
+        env: Map<String, String>,
+        args: List<String>,
+    ) {
+        executor.submit {
+            try {
+                val pb = ProcessBuilder(args)
+                pb.directory(if (cwd.exists()) cwd else null)
+                pb.environment().putAll(env)
+                // Keep stdout clean JSONL: merge ONLY glog-style noise filtering
+                // on stderr; stdout lines pass through untouched.
+                pb.redirectErrorStream(false)
+                val p = pb.start()
+                proc = p
+
+                val errFuture = executor.submit {
+                    try {
+                        java.io.BufferedReader(java.io.InputStreamReader(p.errorStream)).use { r ->
+                            var line: String?
+                            while (r.readLine().also { line = it } != null) {
+                                val raw = line ?: continue
+                                if (isBootstrapNoise(raw)) continue
+                                emit(
+                                    mapOf(
+                                        "kind" to "turn_stderr",
+                                        "turnId" to turnId,
+                                        "stderrLine" to raw,
+                                    ),
+                                )
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }
+
+                try {
+                    java.io.BufferedReader(java.io.InputStreamReader(p.inputStream)).use { r ->
+                        var line: String?
+                        while (r.readLine().also { line = it } != null) {
+                            emit(
+                                mapOf(
+                                    "kind" to "turn_stdout",
+                                    "turnId" to turnId,
+                                    "stdoutLine" to (line ?: ""),
+                                    "museExec" to true,
+                                ),
+                            )
+                        }
+                    }
+                } catch (_: Throwable) {}
+
+                runCatching { errFuture.get(5, TimeUnit.SECONDS) }
+                val code = try {
+                    p.waitFor()
+                } catch (_: Throwable) {
+                    137
+                }
+                emit(mapOf("kind" to "turn_exit", "turnId" to turnId, "exitCode" to code))
+            } catch (t: Throwable) {
+                emit(
+                    mapOf(
+                        "kind" to "turn_stderr",
+                        "turnId" to turnId,
+                        "stderrLine" to (t.message ?: t.toString()),
+                    ),
+                )
+                emit(mapOf("kind" to "turn_exit", "turnId" to turnId, "exitCode" to 1))
+            } finally {
+                proc = null
+            }
+        }
+    }
+
+    fun cancel() {
+        runCatching { proc?.destroyForcibly() }
+        proc = null
+    }
+
+    private fun isBootstrapNoise(line: String): Boolean {
+        val t = line.trim()
+        if (t.isEmpty()) return true
+        // `muse:` startup preamble goes to stderr per adapter research.
+        if (t.startsWith("muse:")) return true
+        if (t.startsWith("ERROR: logging before")) return true
+        return false
+    }
+}

@@ -7,6 +7,7 @@ class SshHostConfig {
     required this.username,
     this.defaultWorkspace = '~',
     this.agyBinary = 'agy',
+    this.museBinary = 'muse',
     this.usePrivateKey = false,
     this.hostKeyFingerprint,
   });
@@ -18,6 +19,7 @@ class SshHostConfig {
   final String username;
   final String defaultWorkspace;
   final String agyBinary;
+  final String museBinary;
   final bool usePrivateKey;
   final String? hostKeyFingerprint;
 
@@ -28,6 +30,7 @@ class SshHostConfig {
     String? username,
     String? defaultWorkspace,
     String? agyBinary,
+    String? museBinary,
     bool? usePrivateKey,
     String? hostKeyFingerprint,
     bool clearFingerprint = false,
@@ -40,6 +43,7 @@ class SshHostConfig {
       username: username ?? this.username,
       defaultWorkspace: defaultWorkspace ?? this.defaultWorkspace,
       agyBinary: agyBinary ?? this.agyBinary,
+      museBinary: museBinary ?? this.museBinary,
       usePrivateKey: usePrivateKey ?? this.usePrivateKey,
       hostKeyFingerprint: clearFingerprint
           ? null
@@ -55,6 +59,7 @@ class SshHostConfig {
         'username': username,
         'defaultWorkspace': defaultWorkspace,
         'agyBinary': agyBinary,
+        'museBinary': museBinary,
         'usePrivateKey': usePrivateKey,
         if (hostKeyFingerprint != null)
           'hostKeyFingerprint': hostKeyFingerprint,
@@ -69,6 +74,7 @@ class SshHostConfig {
       username: json['username'] as String? ?? '',
       defaultWorkspace: json['defaultWorkspace'] as String? ?? '~',
       agyBinary: json['agyBinary'] as String? ?? 'agy',
+      museBinary: json['museBinary'] as String? ?? 'muse',
       usePrivateKey: json['usePrivateKey'] as bool? ?? false,
       hostKeyFingerprint: json['hostKeyFingerprint'] as String?,
     );
