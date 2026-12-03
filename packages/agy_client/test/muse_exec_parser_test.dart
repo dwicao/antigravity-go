@@ -46,7 +46,7 @@ void main() {
       );
       expect(wait, isA<AgyErrorEvent>());
       expect((wait! as AgyErrorEvent).requiresAuth, isFalse);
-      expect(wait.message, contains('bash'));
+      expect((wait! as AgyErrorEvent).message, contains('bash'));
     });
 
     test('ignores blank lines, non-JSON, and unknown payload types', () {

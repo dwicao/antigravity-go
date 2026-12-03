@@ -1559,7 +1559,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
           onSessionId: (sid) {
             rt.museSessionId = sid;
             if (!ref.mounted) return;
-            final latest = _latestSession(session);
+            final latest = _latestSession(museSession);
             final cur = latest.remoteConversationId;
             if (cur != 'muse:$sid') {
               ref.read(sessionsProvider.notifier).updateSession(
