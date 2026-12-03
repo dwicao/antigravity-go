@@ -108,6 +108,7 @@ class RuntimeEvent {
     this.optionId,
     this.approved,
     this.comment,
+    this.museStatus,
     this.subagentId,
     this.varName,
     this.toolName,
@@ -128,6 +129,7 @@ class RuntimeEvent {
   final String? optionId;
   final bool? approved;
   final String? comment;
+  final Map<String, dynamic>? museStatus;
   final String? subagentId;
   final String? varName;
   final String? toolName;
@@ -137,6 +139,10 @@ class RuntimeEvent {
     final kind = map['kind']?.toString() ?? 'log';
     final statusRaw = map['status'];
     final rawTasks = map['tasks'];
+    final rawMuse = map['museStatus'];
+    final museStatus = rawMuse is Map<Object?, Object?>
+        ? rawMuse.map((k, v) => MapEntry(k.toString(), v))
+        : (rawMuse is Map<String, dynamic> ? rawMuse : null);
     final tasks = rawTasks is List
         ? rawTasks
             .whereType<Map<Object?, Object?>>()
@@ -160,6 +166,7 @@ class RuntimeEvent {
       optionId: map['optionId']?.toString(),
       approved: map['approved'] as bool?,
       comment: map['comment']?.toString(),
+      museStatus: museStatus,
       subagentId: map['subagentId']?.toString(),
       varName: map['name']?.toString(),
       toolName: map['toolName']?.toString(),

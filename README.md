@@ -25,7 +25,7 @@ Inspired by [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) and powered by the o
 ### Agent Backends: Antigravity or Muse Code Subscription
 - **Backend switcher (Settings → Muse Code Subscription, or composer model pill):** run the same AI Agent chat on your **Muse Code subscription** (Everyday Usage plan or higher) instead of Antigravity API usage — pick a `muse-spark` model (`1.3` / `1.3-contributor` / `1.2` / `1.2-contributor` / `1.1`) and chat as usual.
 - **Sign in once, billed to the plan:** `muse login` browser/device flow (Meta account) or a `META_API_KEY` override, with `muse usage` quotas shown in Usage Limits. Subscription turns never touch Antigravity quotas.
-- **Two transports:** on-device `muse` binary (`runtime/bin/muse`) with headless `muse exec --json` streaming + `--session-id` thread resume, or any **SSH Remote Host** (set its `muse` binary path) driving the workstation's already-signed-in CLI.
+- **Two transports:** on-device `muse` binary (tap **Install `muse` on this phone** in Settings — official static binary, SHA-256 verified, no terminal needed) with headless `muse exec --json` streaming + `--session-id` thread resume, or any **SSH Remote Host** (set its `muse` binary path) driving the workstation's already-signed-in CLI.
 
 ### AI Agent Chat, Subagents & Harness Engineering
 - **Rich Streaming Chat:** Streaming Markdown, syntax-highlighted code blocks with one-tap **Save** to workspace or Downloads, collapsible reasoning thoughts, chronological `MilestoneStackCard` timelines, minimal Myers unified diff `ChangeCard`s, and per-reply cache-hit, USD cost & token metrics.

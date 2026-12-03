@@ -155,6 +155,18 @@ class RuntimeController private constructor(private val appContext: Context) {
     private var museLoginProcess: Process? = null
 
     @Volatile
+    private var museInstallPhase: String = "uninstalled"
+
+    @Volatile
+    private var museInstallProgress: Double = 0.0
+
+    @Volatile
+    private var museInstallMessage: String = "Not installed"
+
+    @Volatile
+    private var museInstallError: String? = null
+
+    @Volatile
     private var phoneContextBound: Boolean = false
 
     @Volatile
@@ -2072,13 +2084,76 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         val bin = museBinaryFile
         val installed = MuseRuntime.isInstalled(binDir)
         val env = buildEnv()
-        val version = if (installed) MuseRuntime.version(bin, homeDir, env) else null
+        val version = if (installed) {
+            versionFileText(File(binDir, "muse-version.txt"))
+                ?: MuseRuntime.version(bin, homeDir, env)
+        } else {
+            null
+        }
+        val phase = when {
+            museInstallPhase == "installing" -> "installing"
+            installed -> "ready"
+            museInstallError != null -> "error"
+            else -> "uninstalled"
+        }
         return mapOf(
             "installed" to installed,
             "binaryPath" to if (bin.exists()) bin.absolutePath else null,
             "museVersion" to version,
             "workspaceRoot" to workspaceDir.absolutePath,
+            "phase" to phase,
+            "installProgress" to museInstallProgress,
+            "statusMessage" to museInstallMessage,
+            "errorMessage" to museInstallError,
         )
+    }
+
+    private fun versionFileText(f: File): String? =
+        runCatching { f.readText().trim().takeIf { it.isNotEmpty() } }.getOrNull()
+
+    private fun emitMuseStatus() {
+        emit(mapOf("kind" to "muse_status", "museStatus" to museStatus()))
+    }
+
+    fun installMuse(channel: String? = null) {
+        if (museInstallPhase == "installing") return
+        museInstallPhase = "installing"
+        museInstallProgress = 0.0
+        museInstallError = null
+        museInstallMessage = "Installing Muse Code CLI…"
+        emitMuseStatus()
+
+        executor.submit {
+            try {
+                val res = MuseInstaller.install(
+                    binDir = binDir,
+                    abis = android.os.Build.SUPPORTED_ABIS,
+                    channel = channel,
+                ) { prog, msg ->
+                    museInstallProgress = prog
+                    museInstallMessage = msg
+                    log(msg)
+                    emitMuseStatus()
+                }
+                // Sanity: the installed binary must execute (`--version`).
+                val probe = MuseRuntime.version(res.binaryFile, homeDir, buildEnv())
+                museInstallPhase = "ready"
+                museInstallProgress = 1.0
+                museInstallMessage = if (probe != null) {
+                    "Installed muse ${res.version} (probe: $probe)"
+                } else {
+                    "Installed muse ${res.version} (probe inconclusive — binary may not execute on this device)"
+                }
+                log(museInstallMessage)
+                emitMuseStatus()
+            } catch (t: Throwable) {
+                museInstallPhase = "error"
+                museInstallError = t.message ?: t.toString()
+                museInstallMessage = "Muse install failed"
+                log("Muse install error: $museInstallError")
+                emitMuseStatus()
+            }
+        }
     }
 
     fun museCheckAuthStatus(metaApiKey: String? = null): Map<String, Any?> {

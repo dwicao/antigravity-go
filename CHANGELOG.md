@@ -2,6 +2,15 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.74] - 2026-12-03
+
+### Added (In-App `muse` Binary Installer — No Terminal Needed)
+- **One-tap Muse Code CLI installer (`MuseInstaller`, `MuseInstallNotifier`):**
+  - Downloads the official static `muse` binary (~400MB, `aarch64_linux`/`x86_linux`) straight from Meta's release channel (`api.meta.ai/muse-code/channels/muse-stable` → release manifest) with size + SHA-256 verification, then installs it executable as `runtime/bin/muse` — fully inside the app, no terminal/SSH required.
+  - New **Install `muse` on this phone** buttons with live progress in the Muse login sheet, the Muse subscription settings section, and a dedicated **Muse Code CLI** card on the On-Device Runtime page; install state streams live over `muse_status` events and persists the version in `bin/muse-version.txt`.
+  - Post-install `--version` sanity probe; clean error surfacing when the binary can't execute on a device.
+  - Added `MuseInstallerTest` (channel/release manifest parsing, platform keys) alongside the existing `MuseRuntimeTest`.
+
 ## [1.0.73] - 2026-12-03
 
 ### Added (Muse Code Subscription Backend — Everyday Plan+ via `muse` CLI)

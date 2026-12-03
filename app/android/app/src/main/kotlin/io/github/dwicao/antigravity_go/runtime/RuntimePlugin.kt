@@ -156,6 +156,13 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
                 null
             }
             "museStatus" -> runAsync(result) { ctrl.museStatus() }
+            "museInstall" -> {
+                val channel = call.argument<String>("channel")
+                runAsync(result) {
+                    ctrl.installMuse(channel)
+                    null
+                }
+            }
             "museAuthStatus" -> {
                 val apiKey = call.argument<String>("metaApiKey")
                 runAsync(result) { ctrl.museCheckAuthStatus(apiKey) }

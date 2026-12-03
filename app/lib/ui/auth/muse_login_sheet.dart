@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/muse_auth_service.dart';
 import '../../state/muse_auth_state.dart';
+import '../../state/muse_backend_state.dart';
 
 /// Sign-in sheet for the Muse Code subscription backend.
 ///
@@ -30,23 +31,6 @@ class MuseLoginSheet extends ConsumerStatefulWidget {
 class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
   final _apiKeyController = TextEditingController();
   bool _submitting = false;
-  bool? _museInstalledOnDevice;
-
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() async {
-      try {
-        final status =
-            await ref.read(museAuthServiceProvider).museStatus();
-        if (mounted) {
-          setState(() {
-            _museInstalledOnDevice = status['installed'] == true;
-          });
-        }
-      } catch (_) {}
-    });
-  }
 
   @override
   void dispose() {
@@ -57,6 +41,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(museAuthProvider);
+    final museInstall = ref.watch(museInstallProvider);
     final theme = Theme.of(context);
 
     return Padding(
@@ -165,30 +150,14 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
               ),
               const SizedBox(height: 12),
             ],
-            if (_museInstalledOnDevice == false) ...[
-              Card(
-                color: theme.colorScheme.secondaryContainer.withOpacity(0.45),
-                child: const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'No on-device `muse` binary found. Easiest setup:',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        '1. On your PC/Mac: install Muse Code (`curl -fsSL https://dev.meta.ai/install.sh | bash`)\n'
-                        '2. Run `muse login` there and approve your subscription\n'
-                        '3. In this app: add it under Settings → SSH Remote Hosts, set Agent Backend to Muse, and chat — usage bills to your plan.',
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
+            _MuseBinaryCard(
+              install: museInstall,
+              onInstall: () =>
+                  ref.read(museInstallProvider.notifier).install(),
+              onRefresh: () =>
+                  ref.read(museInstallProvider.notifier).refresh(),
+            ),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _submitting
                   ? null
@@ -321,6 +290,117 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
               icon: const Icon(Icons.key),
               label: const Text('Save API Key Securely'),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// On-device `muse` binary installer card (~400MB static binary from Meta's
+/// release channel, SHA-256 verified). Falls back to SSH guidance when the
+/// install hasn't run or isn't available.
+class _MuseBinaryCard extends StatelessWidget {
+  const _MuseBinaryCard({
+    required this.install,
+    required this.onInstall,
+    required this.onRefresh,
+  });
+
+  final MuseInstallState install;
+  final VoidCallback onInstall;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final installing = install.phase == 'installing';
+    return Card(
+      color: install.installed
+          ? null
+          : theme.colorScheme.secondaryContainer.withOpacity(0.45),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  install.installed
+                      ? Icons.check_circle
+                      : Icons.smartphone_outlined,
+                  color: install.installed ? Colors.green : null,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    install.installed
+                        ? 'On-device `muse` ready${install.museVersion != null ? ' (${install.museVersion})' : ''}'
+                        : 'On-device `muse` binary',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (!install.installed && !installing)
+                  TextButton.icon(
+                    onPressed: onRefresh,
+                    icon: const Icon(Icons.refresh, size: 16),
+                    label: const Text('Check'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              install.installed
+                  ? 'You can sign in below and run subscription turns fully on-device.'
+                  : install.message,
+              style: theme.textTheme.bodySmall,
+            ),
+            if (installing) ...[
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: install.progress),
+              const SizedBox(height: 4),
+              Text(
+                '${(install.progress * 100).toInt()}% — keep the app open; ~400MB download.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (install.errorMessage != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                install.errorMessage!,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 8),
+            if (!install.installed)
+              FilledButton.tonalIcon(
+                onPressed: (installing || install.busy) ? null : onInstall,
+                icon: const Icon(Icons.download, size: 18),
+                label: Text(
+                  installing
+                      ? 'Installing…'
+                      : 'Install `muse` on this phone',
+                ),
+              )
+            else
+              Text(
+                install.binaryPath ?? '',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontFamily: 'monospace',
+                ),
+              ),
+            if (!install.installed && !installing) ...[
+              const SizedBox(height: 8),
+              Text(
+                'No terminal needed. Alternative: install Muse Code on your PC/Mac, run `muse login` there, then add it under Settings → SSH Remote Hosts.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
         ),
       ),

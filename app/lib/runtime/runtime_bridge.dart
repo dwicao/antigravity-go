@@ -379,6 +379,14 @@ class RuntimeBridge {
     }
   }
 
+  Future<void> museInstallRuntime({String? channel}) async {
+    try {
+      await _method.invokeMethod<void>('museInstall', {'channel': ?channel});
+    } on MissingPluginException {
+      // No-op in tests.
+    }
+  }
+
   Future<void> museStartLogin() async {
     await _method.invokeMethod<void>('museStartLogin');
   }

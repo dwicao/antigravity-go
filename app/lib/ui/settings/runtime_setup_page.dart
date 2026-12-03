@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_models.dart';
+import '../../state/muse_backend_state.dart';
 import '../../state/runtime_state.dart';
 import '../../theme/app_theme.dart';
 
@@ -260,6 +261,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             ),
           ),
           const SizedBox(height: 14),
+          _MuseRuntimeCard(),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -302,6 +305,108 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Muse Code CLI (`muse`) on-device binary status + installer. Independent
+/// from the `agy` runtime above: Meta ships its own static binary.
+class _MuseRuntimeCard extends ConsumerWidget {
+  const _MuseRuntimeCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final install = ref.watch(museInstallProvider);
+    final theme = Theme.of(context);
+    final installing = install.phase == 'installing';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  install.installed
+                      ? Icons.check_circle
+                      : install.phase == 'error'
+                          ? Icons.error_outline
+                          : Icons.auto_awesome_outlined,
+                  color: install.installed
+                      ? Colors.green
+                      : theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Muse Code CLI ${install.museVersion != null ? '(${install.museVersion})' : ''}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (install.installed)
+                  Chip(label: Text('muse ${install.museVersion ?? 'ready'}')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              install.installed
+                  ? 'Static `muse` binary verified & executable on this phone. Sign in via Settings → Muse Code Subscription.'
+                  : 'Downloads the official static `muse` binary (~400MB, SHA-256 verified) from Meta so subscription turns run fully on-device. No terminal needed.',
+            ),
+            if (installing) ...[
+              const SizedBox(height: 10),
+              LinearProgressIndicator(value: install.progress),
+              const SizedBox(height: 4),
+              Text(
+                '${install.message} (${(install.progress * 100).toInt()}%)',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (install.errorMessage != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                install.errorMessage!,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ],
+            if (install.binaryPath != null && install.installed) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Binary: ${install.binaryPath}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: (installing || install.busy)
+                      ? null
+                      : () =>
+                          ref.read(museInstallProvider.notifier).install(),
+                  icon: const Icon(Icons.download),
+                  label: Text(
+                    install.installed ? 'Reinstall muse' : 'Install muse',
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: (installing || install.busy)
+                      ? null
+                      : () =>
+                          ref.read(museInstallProvider.notifier).refresh(),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Check Status'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

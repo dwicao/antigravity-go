@@ -348,6 +348,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
+                        const SizedBox(height: 6),
+                        _MuseInstallRow(theme: theme),
                         if (museBackend.isMuse) ...[
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
@@ -1180,6 +1182,50 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Inline on-device `muse` binary status + one-tap install for the Muse
+/// subscription section. Full-width layout keeps the 360px viewport test green.
+class _MuseInstallRow extends ConsumerWidget {
+  const _MuseInstallRow({required this.theme});
+
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final install = ref.watch(museInstallProvider);
+    final installing = install.phase == 'installing';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          install.installed
+              ? 'On-device `muse`${install.museVersion != null ? ' ${install.museVersion}' : ''} ready.'
+              : 'On-device `muse` binary: ${install.phase == 'error' ? 'install failed' : 'not installed'}.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontSize: 11.5,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        if (installing) ...[
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: install.progress),
+        ],
+        const SizedBox(height: 6),
+        FilledButton.tonalIcon(
+          onPressed: (installing || install.busy)
+              ? null
+              : () => ref.read(museInstallProvider.notifier).install(),
+          icon: const Icon(Icons.download, size: 18),
+          label: Text(
+            installing
+                ? 'Installing muse… ${(install.progress * 100).toInt()}%'
+                : (install.installed ? 'Reinstall `muse`' : 'Install `muse` on this phone'),
+          ),
+        ),
+      ],
     );
   }
 }
