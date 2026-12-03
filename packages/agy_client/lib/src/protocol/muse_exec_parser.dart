@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/chat_event.dart';
+import '../models/muse_backend.dart';
 import '../models/usage_quota.dart';
 
 /// Parses JSONL lines emitted by `muse exec --json` into [AgyChatEvent]s.
@@ -240,11 +241,6 @@ class MuseExecParser {
         }
       }
     }
-    void _touch() {
-      sawFiveHour = sawFiveHour;
-    }
-
-    _touch();
     return MuseUsageQuota(
       fiveHourPct: fiveHour,
       weeklyPct: weekly,

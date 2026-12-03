@@ -1458,6 +1458,9 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             : null;
         final museApproval =
             skipPerms ? 'auto-approve' : settings.executionMode;
+        // Non-null snapshot for the async onSessionId closures below
+        // (Dart doesn't promote captured variables inside closures).
+        final museSession = session;
         if (sshHost != null) {
           // Remote workstation: drive its signed-in `muse` CLI over SSH.
           final creds = await ref
@@ -1500,7 +1503,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             onSessionId: (sid) {
               rt.museSessionId = sid;
               if (!ref.mounted) return;
-              final latest = _latestSession(session);
+              final latest = _latestSession(museSession);
               if (latest.remoteConversationId != 'muse:$sid') {
                 ref.read(sessionsProvider.notifier).updateSession(
                       latest.copyWith(

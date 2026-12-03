@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/muse_auth_service.dart';
 import '../runtime/runtime_bridge.dart';
+import '../runtime/runtime_models.dart';
 import 'usage_state.dart';
 
 final museAuthServiceProvider = Provider<MuseAuthService>(

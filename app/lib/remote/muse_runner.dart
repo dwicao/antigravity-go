@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:agy_client/agy_client.dart';
 
 import '../runtime/runtime_bridge.dart';
+import '../runtime/runtime_models.dart';
 
 /// Request parameters for a Muse Code subscription turn (`muse exec --json`).
 class MusePromptRequest {
