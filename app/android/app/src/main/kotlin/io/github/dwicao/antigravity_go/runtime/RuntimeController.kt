@@ -861,6 +861,9 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         ensureShellToolchain()
         val env = LinkedHashMap<String, String>()
         env.putAll(System.getenv())
+        for ((k, v) in MuseNetworkDiag.proxyEnv()) {
+            env.putIfAbsent(k, v)
+        }
         env["HOME"] = homeDir.absolutePath
         env["PREFIX"] = runtimeDir.absolutePath
         env["XDG_CONFIG_HOME"] = File(homeDir, ".config").absolutePath
@@ -2214,6 +2217,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
      * attempting the interactive browser flow. Every check is logged so a
      * failure is diagnosable from the runtime logs alone.
      */
+    fun museNetworkDiag(): Map<String, Any?> = MuseNetworkDiag.diagnose()
+
     fun museLoginPreflight(): Map<String, Any?> {
         val bin = museBinaryFile
         val report = LinkedHashMap<String, Any?>()
@@ -2307,6 +2312,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             lower.contains("already") && lower.contains("log") -> "Meta reports an existing session — tap Verify to confirm, or run `muse logout` in the terminal first."
             lower.contains("browser") || lower.contains("tty") || lower.contains("terminal") || lower.contains("interactive") -> "The CLI needs an interactive browser/terminal it cannot open in the background. Open the in-app Terminal and run `muse login` there."
             lower.contains("network") || lower.contains("econn") || lower.contains("timeout") || lower.contains("dns") || lower.contains("enotfound") || lower.contains("socket") -> "Network error reaching Meta. Check connectivity/VPN and retry."
+            lower.contains("device flow") || lower.contains("transport") || lower.contains("error sending request") || lower.contains("sending request") -> "Device-flow request never left the phone (transport error). Run the network diagnostic below: usually DNS/VPN/ad-block, wrong phone clock (TLS), or Wi-Fi vs mobile data.",
+            lower.contains("certificate") || lower.contains("tls") || lower.contains("ssl") || lower.contains("handshake") -> "TLS/certificate failure. Fix phone date/time (automatic date & time), disable VPN/ad-block that intercepts TLS, then retry."
             lower.contains("permission") || lower.contains("eacces") || lower.contains("denied") -> "Filesystem permission error. Reinstall `muse` from Settings (fresh binary + home perms)."
             lower.contains("not found") || lower.contains("enoent") || lower.contains("no such file") -> "A helper/binary is missing inside the CLI install. Reinstall `muse` from Settings."
             else -> "No actionable pattern matched — full output is in Runtime Logs (filter [muse-auth]). If this persists, log in via the in-app Terminal (`muse login`) where you can interact with it."

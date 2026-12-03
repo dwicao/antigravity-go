@@ -36,6 +36,8 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
   bool _showLogs = false;
   Map<String, dynamic>? _preflight;
   bool _preflightBusy = false;
+  Map<String, dynamic>? _netDiag;
+  bool _netDiagBusy = false;
 
   @override
   void dispose() {
@@ -242,6 +244,39 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
             if (_preflight != null) ...[
               const SizedBox(height: 8),
               _PreflightCard(report: _preflight!),
+            ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _netDiagBusy
+                  ? null
+                  : () async {
+                      setState(() {
+                        _netDiagBusy = true;
+                        _netDiag = null;
+                      });
+                      try {
+                        final res = await ref
+                            .read(museAuthProvider.notifier)
+                            .runNetworkDiag();
+                        if (mounted) {
+                          setState(() => _netDiag = res);
+                        }
+                      } finally {
+                        if (mounted) {
+                          setState(() => _netDiagBusy = false);
+                        }
+                      }
+                    },
+              icon: const Icon(Icons.network_check_outlined, size: 18),
+              label: Text(
+                _netDiagBusy
+                    ? 'Probing DNS → TCP → TLS → Meta…'
+                    : 'Run network diagnostic (DNS → TLS → Meta)',
+              ),
+            ),
+            if (_netDiag != null) ...[
+              const SizedBox(height: 8),
+              _NetworkDiagCard(report: _netDiag!),
             ],
             if (_showLogs) ...[
               const SizedBox(height: 8),
@@ -673,6 +708,130 @@ class _MuseAuthLogView extends ConsumerWidget {
                   ),
                 ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Staged network diagnostic card: DNS → TCP → TLS → device-flow POST → api.
+class _NetworkDiagCard extends StatelessWidget {
+  const _NetworkDiagCard({required this.report});
+
+  final Map<String, dynamic> report;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget stage(String label, String key) {
+      final raw = report[key];
+      final m = raw is Map
+          ? raw.map((k, v) => MapEntry(k.toString(), v))
+          : <String, dynamic>{};
+      final ok = m['ok'] == true;
+      final detail = m['detail']?.toString() ?? '-';
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              ok ? Icons.check_circle : Icons.cancel,
+              size: 16,
+              color: ok ? Colors.green : theme.colorScheme.error,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  SelectableText(
+                    detail,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final allOk = report['allOk'] == true;
+    return Card(
+      color: allOk
+          ? null
+          : theme.colorScheme.errorContainer.withOpacity(0.35),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  allOk ? Icons.wifi : Icons.wifi_off_outlined,
+                  size: 18,
+                  color: allOk ? Colors.green : theme.colorScheme.error,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Network path to Meta',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copy report',
+                  icon: const Icon(Icons.copy, size: 18),
+                  onPressed: () {
+                    final buf = StringBuffer();
+                    for (final k in [
+                      'dns',
+                      'tcp',
+                      'tls',
+                      'devicePost',
+                      'api'
+                    ]) {
+                      final raw = report[k];
+                      final m = raw is Map
+                          ? raw.map((kk, v) => MapEntry(kk.toString(), v))
+                          : <String, dynamic>{};
+                      buf.writeln(
+                        '$k: ok=${m['ok']} ms=${m['ms']} :: ${m['detail']}',
+                      );
+                    }
+                    buf.writeln(
+                      'recommendation: ${report['recommendation']}',
+                    );
+                    Clipboard.setData(ClipboardData(text: buf.toString()));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Report copied')),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            stage('1 · DNS auth.meta.com', 'dns'),
+            stage('2 · TCP 443', 'tcp'),
+            stage('3 · TLS handshake + cert dates', 'tls'),
+            stage('4 · Device-flow POST (login first step)', 'devicePost'),
+            stage('5 · api.meta.ai (turns path)', 'api'),
+            const SizedBox(height: 6),
+            Text(
+              'Recommendation: ${report['recommendation']?.toString() ?? '-'}',
+              style: theme.textTheme.bodySmall,
             ),
           ],
         ),

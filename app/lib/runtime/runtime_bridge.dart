@@ -402,6 +402,17 @@ class RuntimeBridge {
     }
   }
 
+  Future<Map<String, dynamic>> museNetworkDiag() async {
+    try {
+      final raw =
+          await _method.invokeMethod<Map<Object?, Object?>>('museNetworkDiag');
+      if (raw == null) return const {};
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
   Future<void> museLogout() async {
     await _method.invokeMethod<void>('museLogout');
   }
