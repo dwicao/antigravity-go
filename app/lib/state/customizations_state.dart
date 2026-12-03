@@ -194,17 +194,22 @@ class CustomizationsNotifier extends Notifier<List<CustomizationItem>> {
     String filePath, {
     String scope = 'Project',
     String? cwd,
+    String? rawContent,
   }) async {
     final trimmed = filePath.trim();
-    if (trimmed.isEmpty) return null;
-    String raw = '';
-    try {
-      final f = File(trimmed);
-      if (await f.exists()) {
-        raw = await f.readAsString();
-      }
-    } catch (_) {}
-    if (raw.trim().isEmpty) {
+    if (trimmed.isEmpty && (rawContent == null || rawContent.trim().isEmpty)) {
+      return null;
+    }
+    var raw = rawContent ?? '';
+    if (raw.trim().isEmpty && trimmed.isNotEmpty) {
+      try {
+        final f = File(trimmed);
+        if (await f.exists()) {
+          raw = await f.readAsString();
+        }
+      } catch (_) {}
+    }
+    if (raw.trim().isEmpty && trimmed.isNotEmpty) {
       try {
         raw = await RuntimeBridge.instance.readWorkspaceFile(trimmed);
       } catch (_) {}
@@ -213,7 +218,7 @@ class CustomizationsNotifier extends Notifier<List<CustomizationItem>> {
 
     final parsed = AgentCustomizationHelper.parseImportedSkillFile(
       raw,
-      filePath: trimmed,
+      filePath: trimmed.isNotEmpty ? trimmed : 'SKILL.md',
     );
     final savedPath = await createSkill(
       name: parsed.slug,

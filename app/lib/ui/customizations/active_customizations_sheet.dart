@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:agy_client/agy_client.dart';
@@ -19,34 +20,44 @@ Future<bool> pickAndImportSkillFile(
   String? workspacePath,
   bool defaultPin = true,
 }) async {
-  FilePickerResult? picked;
+  List<PlatformFile> pickedFiles = const [];
   try {
-    picked = await FilePicker.platform.pickFiles(
+    pickedFiles = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['md', 'markdown', 'txt'],
+      withData: true,
     );
   } catch (_) {
     try {
-      picked = await FilePicker.platform.pickFiles(type: FileType.any);
+      pickedFiles = await FilePicker.pickFiles(
+        type: FileType.any,
+        withData: true,
+      );
     } catch (_) {
-      picked = null;
+      pickedFiles = const [];
     }
   }
-  if (picked == null || picked.files.isEmpty) return false;
-  final filePath = picked.files.single.path;
-  if (filePath == null || filePath.trim().isEmpty) return false;
+  if (pickedFiles.isEmpty) return false;
+  final pickedFile = pickedFiles.first;
+  final filePath = pickedFile.path ?? pickedFile.name;
+  if (filePath.trim().isEmpty) return false;
 
   String raw = '';
-  try {
-    final f = File(filePath);
-    if (await f.exists()) {
-      raw = await f.readAsString();
-    }
-  } catch (_) {}
-  if (raw.trim().isEmpty) {
+  if (pickedFile.path != null && pickedFile.path!.trim().isNotEmpty) {
     try {
-      raw = await RuntimeBridge.instance.readWorkspaceFile(filePath);
+      final f = File(pickedFile.path!);
+      if (await f.exists()) {
+        raw = await f.readAsString();
+      }
     } catch (_) {}
+    if (raw.trim().isEmpty) {
+      try {
+        raw = await RuntimeBridge.instance.readWorkspaceFile(pickedFile.path!);
+      } catch (_) {}
+    }
+  }
+  if (raw.trim().isEmpty && pickedFile.bytes != null) {
+    raw = utf8.decode(pickedFile.bytes!, allowMalformed: true);
   }
   if (raw.trim().isEmpty) {
     if (context.mounted) {
@@ -137,6 +148,7 @@ Future<bool> pickAndImportSkillFile(
         filePath,
         scope: scope,
         cwd: workspacePath,
+        rawContent: raw,
       );
   if (imported == null) {
     if (context.mounted) {
