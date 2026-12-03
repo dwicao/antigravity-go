@@ -181,6 +181,7 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
             }
             "museLoginPreflight" -> runAsync(result) { ctrl.museLoginPreflight() }
             "museNetworkDiag" -> runAsync(result) { ctrl.museNetworkDiag() }
+            "museCaBundleStatus" -> runAsync(result) { ctrl.museCaBundleStatus() }
             "museLogout" -> runAsync(result) {
                 ctrl.museLogout()
                 null

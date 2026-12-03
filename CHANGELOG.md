@@ -2,6 +2,16 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.77] - 2026-12-03
+
+### Fixed (Real Root Cause: `muse` Binary Can't See Android System CAs)
+- **Dissected the official `muse` binary, found the smoking gun (`MuseCaBundle`):**
+  - The static Linux binary loads root CAs only from Linux paths (`/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/...`) plus `SSL_CERT_FILE`/`SSL_CERT_DIR` — none exist on Android — so its TLS to `auth.meta.com` fails with `transport error [tls-cert]` surfaced as `device flow transport error: error sending request`. (The app's own Java stack uses Android's trust store, which is why the in-app network diagnostic passed while `muse` failed.)
+  - New `MuseCaBundle`: converts `/system/etc/security/cacerts/*` (DER) into a PEM bundle (`~/.config/muse/muse-ca-bundle.pem`, fingerprinted + cached), exported as `SSL_CERT_FILE` for **every** `muse` child process (user value still wins). Built automatically on install and lazily on every turn/login.
+  - `muse login` preflight now reports the CA bundle (path, cert count, errors) with a dedicated card row; install flow logs the bundle build.
+  - Proxy passthrough (`HTTPS_PROXY`/`HTTP_PROXY` from JVM props) and new hints for device-flow/transport/TLS failures.
+  - Added `MuseCaBundleTest` (+ proxy-env test).
+
 ## [1.0.76] - 2026-12-03
 
 ### Fixed (Diagnose `device flow transport error` on Muse Login)
