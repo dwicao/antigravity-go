@@ -1153,6 +1153,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _turnCursor = null;
       _turnKeys.clear();
       _mountedRowContexts.clear();
+      final sessionWs =
+          ref.read(sessionsProvider).activeSession?.workspacePath ?? '';
+      final projDir = ref.read(projectsProvider).activeProject.primaryFolder;
+      final syncWs = sessionWs.isNotEmpty ? sessionWs : projDir;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          ref.read(customizationsProvider.notifier).ensureForWorkspace(syncWs),
+        );
+      });
     }
     if (chat.messages.isNotEmpty) {
       final readyForActive = chat.loadedSessionId == null ||

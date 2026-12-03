@@ -2,6 +2,20 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.72] - 2026-12-03
+
+### Added & Fixed (Enforced `AGENTS.md` / `SKILL.md` Obedience, UI Indicators & Load `SKILL.md`)
+- **Strict `AGENTS.md` & `SKILL.md` Enforcement Across All Backends (`AgentCustomizationHelper`, `ChatNotifier`):**
+  - Added `AgentCustomizationHelper.resolveTurnCustomizations` with explicit `MANDATORY WORKSPACE RULES` (`<agents_instructions>`) and `MANDATORY ACTIVE SKILLS` (`<active_skills>`) framing.
+  - Project `AGENTS.md`, `AGENTS.override.md`, and `CLAUDE.md` rules are now always enforced on ACP sessions (including under Quota Saver) and automatically re-injected whenever rules change on disk or on pinned Dextop Gemini Web threads.
+  - Pinned skills and auto-matched discoverable skills now inject their full `SKILL.md` body directly into `<active_skills>` on every turn instead of relying solely on passive tool-read hints.
+- **Load `SKILL.md` from Phone Storage & Active Skill Pinning (`PinnedSkillsNotifier`, `CustomizationsNotifier.importSkillFromFile`, `ActiveCustomizationsSheet`):**
+  - Added **Load `SKILL.md` from file** (via Android file picker) in both the Chat Composer sheet and `CustomizationsPage`, automatically normalizing YAML frontmatter, saving into Project (`.agents/skills`) or Global (`~/.gemini/skills`), and pinning active in chat.
+  - Added persistent skill pinning (`pinnedSkillsProvider`) so users can toggle any `SKILL.md` active for every turn.
+- **Live UI Indicators for Active `AGENTS.md` & `SKILL.md` (`ChatComposerBar`, `MessageMetricsFooter`, `ChatMessage`):**
+  - Added a live interactive `AGENTS.md` / `SKILL.md` status pill in `ChatComposerBar` showing active workspace rules and pinned skills (tappable to inspect rules, toggle pins, or load a `SKILL.md` file).
+  - Added `appliedRules` & `appliedSkills` badges on assistant messages in `MessageMetricsFooter` showing which `AGENTS.md` and `SKILL.md` instructions were actively applied on each turn.
+
 ## [1.0.71] - 2026-12-01
 
 ### Added & Fixed (Built-in Harness Skills & Android `GIT_ASKPASS` Fix)

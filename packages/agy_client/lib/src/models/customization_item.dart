@@ -54,6 +54,27 @@ class CustomizationItem {
   final List<String> resources;
 }
 
+/// Snapshot of rules (`AGENTS.md`/`CLAUDE.md`) and skills (`SKILL.md`) actively
+/// resolved and injected for a single chat turn, used both for prompt injection
+/// and transparent UI indicator badges.
+class ResolvedTurnCustomizations {
+  const ResolvedTurnCustomizations({
+    this.appliedRules = const [],
+    this.appliedSkills = const [],
+    this.agentsRulesBlock = '',
+    this.activeSkillsBlock = '',
+    this.catalogBlock = '',
+    this.rulesSignature = '',
+  });
+
+  final List<String> appliedRules;
+  final List<String> appliedSkills;
+  final String agentsRulesBlock;
+  final String activeSkillsBlock;
+  final String catalogBlock;
+  final String rulesSignature;
+}
+
 class _YamlField {
   const _YamlField({this.scalar, this.list = const []});
   final String? scalar;
@@ -637,9 +658,61 @@ class AgentCustomizationHelper {
     return out;
   }
 
-  /// Expands `/<skill-name> [args]` or `/skill <skill-name> [args]` using the matching `SKILL.md`,
-  /// substituting `$ARGUMENTS`, `$0..$9`, `$ARGUMENTS[N]`, `${CLAUDE_SKILL_DIR}`, and `${SKILL_DIR}`.
-  static String? resolveInvokedSkillPrompt(
+  static ({String header, String body, bool hadArgPlaceholder}) _renderSkillBody(
+    CustomizationItem matched,
+    SkillFrontmatter parsed, {
+    required String argText,
+    String? sessionId,
+  }) {
+    final raw = matched.content?.trim() ?? '';
+    var instructions = parsed.body.isNotEmpty ? parsed.body : raw;
+    final hasArgPlaceholder = instructions.contains(r'$ARGUMENTS') ||
+        RegExp(r'\$\d\b').hasMatch(instructions);
+
+    final argTokens = _splitArgsShellStyle(argText);
+    final skillDir = _parentDir(matched.pathOrCommand);
+
+    instructions = instructions
+        .replaceAll(r'${CLAUDE_SKILL_DIR}', skillDir)
+        .replaceAll(r'${SKILL_DIR}', skillDir)
+        .replaceAll(r'${CLAUDE_SESSION_ID}', sessionId ?? '')
+        .replaceAll(r'${SESSION_ID}', sessionId ?? '');
+    instructions = instructions.replaceAllMapped(
+      RegExp(r'\$ARGUMENTS\[(\d+)\]'),
+      (m) {
+        final idx = int.tryParse(m.group(1) ?? '') ?? -1;
+        return (idx >= 0 && idx < argTokens.length) ? argTokens[idx] : '';
+      },
+    );
+    instructions = instructions.replaceAll(r'$ARGUMENTS', argText);
+    instructions = instructions.replaceAllMapped(
+      RegExp(r'\$(\d)\b'),
+      (m) {
+        final idx = int.tryParse(m.group(1) ?? '') ?? -1;
+        return (idx >= 0 && idx < argTokens.length) ? argTokens[idx] : '';
+      },
+    );
+
+    final metaLines = <String>[
+      '[Active Skill: ${parsed.name} (${matched.pathOrCommand})]',
+      if (parsed.allowedTools.isNotEmpty)
+        'Allowed tools: ${parsed.allowedTools.join(', ')}',
+      if (parsed.contextMode != null)
+        'Context mode: ${parsed.contextMode}'
+            '${parsed.agent != null ? ' (agent: ${parsed.agent})' : ''}',
+      if (matched.resources.isNotEmpty)
+        'Bundled resources in `$skillDir`: ${matched.resources.join(', ')}',
+    ];
+    return (
+      header: metaLines.join('\n'),
+      body: instructions,
+      hadArgPlaceholder: hasArgPlaceholder,
+    );
+  }
+
+  /// Resolves `/<skill-name> [args]` or `/skill <skill-name> [args]` into both
+  /// the expanded prompt and the matched skill's canonical name.
+  static ({String prompt, String skillName})? resolveInvokedSkillDetails(
     String userPrompt,
     List<CustomizationItem> items, {
     String? sessionId,
@@ -678,54 +751,35 @@ class AgentCustomizationHelper {
     final raw = matched.content?.trim() ?? '';
     if (raw.isEmpty) return null;
     final parsed = SkillFrontmatter.parse(raw, fallbackName: matched.name);
-    var instructions = parsed.body.isNotEmpty ? parsed.body : raw;
-    final hasArgPlaceholder = instructions.contains(r'$ARGUMENTS') ||
-        RegExp(r'\$\d\b').hasMatch(instructions);
-
-    final argTokens = _splitArgsShellStyle(remainingTask);
-    final skillDir = _parentDir(matched.pathOrCommand);
-
-    instructions = instructions
-        .replaceAll(r'${CLAUDE_SKILL_DIR}', skillDir)
-        .replaceAll(r'${SKILL_DIR}', skillDir)
-        .replaceAll(r'${CLAUDE_SESSION_ID}', sessionId ?? '')
-        .replaceAll(r'${SESSION_ID}', sessionId ?? '');
-    instructions = instructions.replaceAllMapped(
-      RegExp(r'\$ARGUMENTS\[(\d+)\]'),
-      (m) {
-        final idx = int.tryParse(m.group(1) ?? '') ?? -1;
-        return (idx >= 0 && idx < argTokens.length) ? argTokens[idx] : '';
-      },
+    final rendered = _renderSkillBody(
+      matched,
+      parsed,
+      argText: remainingTask,
+      sessionId: sessionId,
     );
-    instructions = instructions.replaceAll(r'$ARGUMENTS', remainingTask);
-    instructions = instructions.replaceAllMapped(
-      RegExp(r'\$(\d)\b'),
-      (m) {
-        final idx = int.tryParse(m.group(1) ?? '') ?? -1;
-        return (idx >= 0 && idx < argTokens.length) ? argTokens[idx] : '';
-      },
-    );
-
-    final metaLines = <String>[
-      '[Active Skill: ${parsed.name} (${matched.pathOrCommand})]',
-      if (parsed.allowedTools.isNotEmpty)
-        'Allowed tools: ${parsed.allowedTools.join(', ')}',
-      if (parsed.contextMode != null)
-        'Context mode: ${parsed.contextMode}'
-            '${parsed.agent != null ? ' (agent: ${parsed.agent})' : ''}',
-      if (matched.resources.isNotEmpty)
-        'Bundled resources in `$skillDir`: ${matched.resources.join(', ')}',
-    ];
 
     final task = remainingTask.isNotEmpty
         ? remainingTask
         : 'Apply the `${parsed.name}` skill to the current task or workspace.';
 
-    final header = metaLines.join('\n');
-    return hasArgPlaceholder
-        ? '$header\n$instructions'
-        : '$header\n$instructions\n\nUser request: $task';
+    final prompt = rendered.hadArgPlaceholder
+        ? '${rendered.header}\n${rendered.body}'
+        : '${rendered.header}\n${rendered.body}\n\nUser request: $task';
+    return (prompt: prompt, skillName: parsed.name);
   }
+
+  /// Expands `/<skill-name> [args]` or `/skill <skill-name> [args]` using the matching `SKILL.md`,
+  /// substituting `$ARGUMENTS`, `$0..$9`, `$ARGUMENTS[N]`, `${CLAUDE_SKILL_DIR}`, and `${SKILL_DIR}`.
+  static String? resolveInvokedSkillPrompt(
+    String userPrompt,
+    List<CustomizationItem> items, {
+    String? sessionId,
+  }) =>
+      resolveInvokedSkillDetails(
+        userPrompt,
+        items,
+        sessionId: sessionId,
+      )?.prompt;
 
   static ({List<String> alwaysBodies, List<String> onDemandNotes})
       _partitionRules(
@@ -1108,5 +1162,296 @@ class AgentCustomizationHelper {
       }
     }
     return out;
+  }
+
+  /// Short display label for a rule file shown in UI indicator badges
+  /// (e.g. `AGENTS.md`, `CLAUDE.md`, `api.md`).
+  static String shortRuleDisplayName(CustomizationItem item) {
+    final norm = item.pathOrCommand.replaceAll('\\', '/');
+    final fileName = norm.contains('/') ? norm.split('/').last : norm;
+    if (fileName.isNotEmpty) return fileName;
+    return item.name;
+  }
+
+  /// Active workspace/global rule files (excluding Antigravity Go's managed
+  /// Android runtime `GEMINI.md` unless [includeGlobalGemini] is true).
+  static List<CustomizationItem> activeRuleItems(
+    List<CustomizationItem> items, {
+    bool includeGlobalGemini = false,
+  }) {
+    final candidates = items.where((i) {
+      if (i.kind != CustomizationKind.rule || !i.enabled) return false;
+      final body = _stripManagedMarker(i.content ?? '');
+      if (body.isEmpty) return false;
+      if (includeGlobalGemini) return true;
+      return isAgentsFile(i) || i.scope == 'Project';
+    }).toList();
+    return applyAgentsOverridePrecedence(candidates);
+  }
+
+  /// All enabled skills with non-empty `SKILL.md` instructions.
+  static List<CustomizationItem> enabledSkillItems(
+    List<CustomizationItem> items,
+  ) {
+    return items
+        .where(
+          (i) =>
+              i.kind == CustomizationKind.skill &&
+              i.enabled &&
+              (i.content?.trim().isNotEmpty ?? false),
+        )
+        .toList();
+  }
+
+  /// Parses and normalizes an imported `SKILL.md` (or arbitrary `.md`) file
+  /// chosen by the user from phone storage so it always has valid YAML frontmatter.
+  static ({
+    String slug,
+    String name,
+    String description,
+    String normalizedContent,
+  }) parseImportedSkillFile(
+    String rawContent, {
+    required String filePath,
+  }) {
+    final norm = filePath.replaceAll('\\', '/');
+    final segments = norm.split('/').where((s) => s.isNotEmpty).toList();
+    final fileName = segments.isNotEmpty ? segments.last : 'custom-skill.md';
+    final lowerName = fileName.toLowerCase();
+    final fallbackRaw = (lowerName == 'skill.md' && segments.length >= 2)
+        ? segments[segments.length - 2]
+        : fileName.replaceFirst(RegExp(r'\.(md|markdown|txt)$', caseSensitive: false), '');
+    final fallbackSlug = SkillFrontmatter.sanitizeSlug(fallbackRaw);
+
+    final parsed = SkillFrontmatter.parse(
+      rawContent,
+      fallbackName: fallbackSlug,
+    );
+    final slug = SkillFrontmatter.sanitizeSlug(parsed.name);
+    final cleanDesc = parsed.description.trim().isEmpty
+        ? 'Imported skill ($slug)'
+        : parsed.description.trim();
+    final trimmedStart = rawContent.replaceAll('\r\n', '\n').trimLeft();
+    final hasFrontmatter = trimmedStart.startsWith('---\n');
+    final normalizedContent = hasFrontmatter
+        ? rawContent.replaceAll('\r\n', '\n')
+        : '---\nname: $slug\ndescription: "${cleanDesc.replaceAll('"', '\\"')}"\n---\n\n${rawContent.trim()}\n';
+
+    return (
+      slug: slug,
+      name: parsed.name,
+      description: cleanDesc,
+      normalizedContent: normalizedContent,
+    );
+  }
+
+  /// Resolves the exact `AGENTS.md` / `CLAUDE.md` rules, pinned + auto-matched
+  /// `SKILL.md` bodies, and remaining skill catalog for a chat turn so every
+  /// backend obeys them strictly and the UI can display accurate active badges.
+  static ResolvedTurnCustomizations resolveTurnCustomizations(
+    List<CustomizationItem> items, {
+    required String userPrompt,
+    List<String> pinnedSkillNames = const [],
+    List<String> activePaths = const [],
+    String workspaceRoot = '',
+    String? sessionId,
+    String? explicitlyInvokedSkill,
+    bool includeGlobalGemini = false,
+    bool includeSkillsCatalog = true,
+    bool supportsTools = true,
+    bool acpNativeMode = false,
+    int maxRulesChars = 10000,
+    int maxSkillsChars = 8000,
+  }) {
+    final relevantRules = activeRuleItems(
+      items,
+      includeGlobalGemini: includeGlobalGemini,
+    );
+    final partitioned = _partitionRules(
+      relevantRules,
+      userPrompt: userPrompt,
+      activePaths: activePaths,
+      workspaceRoot: workspaceRoot,
+    );
+
+    final appliedRules = <String>[];
+    final seenRuleLabels = <String>{};
+    for (final rule in relevantRules) {
+      if (isModularRuleFile(rule)) {
+        final rf = RuleFrontmatter.parse(_stripManagedMarker(rule.content ?? ''));
+        if (rf.trigger == RuleTrigger.modelDecision) continue;
+        if (rf.trigger == RuleTrigger.glob) {
+          final matched = activePaths.any((p) {
+            final normWs = workspaceRoot.replaceAll('\\', '/');
+            final normP = p.replaceAll('\\', '/');
+            final rel = (normWs.isNotEmpty && normP.startsWith('$normWs/'))
+                ? normP.substring(normWs.length + 1)
+                : normP;
+            return rf.paths.any((pat) => matchesRuleGlob(pat, rel));
+          });
+          if (!matched) continue;
+        }
+        if (rf.trigger == RuleTrigger.manual) {
+          final lowerPrompt = userPrompt.toLowerCase();
+          final handle = '@${SkillFrontmatter.sanitizeSlug(rule.name)}';
+          final stem = _basename(rule.pathOrCommand).replaceAll('.md', '');
+          if (!lowerPrompt.contains(handle) && !lowerPrompt.contains('@$stem')) {
+            continue;
+          }
+        }
+      }
+      final label = shortRuleDisplayName(rule);
+      if (seenRuleLabels.add(label.toLowerCase())) {
+        appliedRules.add(label);
+      }
+    }
+
+    var agentsRulesBlock = '';
+    if (partitioned.alwaysBodies.isNotEmpty ||
+        partitioned.onDemandNotes.isNotEmpty) {
+      final buf = StringBuffer('<agents_instructions>\n');
+      buf.writeln(
+        'MANDATORY WORKSPACE RULES: Strictly obey all instructions below in every response, plan, and code change unless the user explicitly overrides them.',
+      );
+      var remaining = maxRulesChars;
+      for (final block in partitioned.alwaysBodies) {
+        if (remaining <= 64) break;
+        final chunk = block.length > remaining
+            ? '${block.substring(0, remaining)}\n...[truncated]'
+            : block;
+        buf.writeln(chunk);
+        buf.writeln();
+        remaining -= chunk.length;
+      }
+      if (partitioned.onDemandNotes.isNotEmpty && remaining > 128) {
+        buf.writeln('### Conditional / On-Demand Rules (read_file when relevant)');
+        for (final note in partitioned.onDemandNotes) {
+          if (note.length + 2 > remaining) break;
+          buf.writeln(note);
+          remaining -= note.length + 1;
+        }
+      }
+      buf.write('</agents_instructions>');
+      agentsRulesBlock = buf.toString().trim();
+    }
+
+    final rulesSignature = relevantRules
+        .map((r) => '${r.pathOrCommand}:${(r.content ?? '').hashCode}')
+        .join('|');
+
+    // Resolve pinned + auto-matched skills (inlined directly for guaranteed obedience).
+    final enabledSkills = enabledSkillItems(items);
+    final pinnedNormalized = pinnedSkillNames
+        .map((s) => SkillFrontmatter.sanitizeSlug(s))
+        .where((s) => s.isNotEmpty)
+        .toSet();
+    final invokedSlug = explicitlyInvokedSkill != null
+        ? SkillFrontmatter.sanitizeSlug(explicitlyInvokedSkill)
+        : '';
+
+    final inlinedSkills = <({CustomizationItem item, SkillFrontmatter parsed, bool pinned})>[];
+    final inlinedSlugs = <String>{};
+    if (invokedSlug.isNotEmpty) inlinedSlugs.add(invokedSlug);
+
+    for (final s in enabledSkills) {
+      final parsed = SkillFrontmatter.parse(s.content ?? '', fallbackName: s.name);
+      final slug = SkillFrontmatter.sanitizeSlug(parsed.name);
+      final nameSlug = SkillFrontmatter.sanitizeSlug(s.name);
+      if ((pinnedNormalized.contains(slug) ||
+              pinnedNormalized.contains(nameSlug)) &&
+          inlinedSlugs.add(slug)) {
+        inlinedSkills.add((item: s, parsed: parsed, pinned: true));
+      }
+    }
+
+    final discoverable = _discoverableSkills(items);
+    if (invokedSlug.isEmpty) {
+      final autoMatched = _matchSkillForPrompt(userPrompt, discoverable);
+      if (autoMatched != null) {
+        final slug = SkillFrontmatter.sanitizeSlug(autoMatched.parsed.name);
+        if (inlinedSlugs.add(slug)) {
+          inlinedSkills.add((
+            item: autoMatched.item,
+            parsed: autoMatched.parsed,
+            pinned: false,
+          ));
+        }
+      }
+    }
+
+    final appliedSkills = <String>[
+      if (explicitlyInvokedSkill != null && explicitlyInvokedSkill.isNotEmpty)
+        explicitlyInvokedSkill,
+    ];
+    var activeSkillsBlock = '';
+    if (inlinedSkills.isNotEmpty) {
+      final sb = StringBuffer('<active_skills>\n');
+      sb.writeln(
+        'MANDATORY ACTIVE SKILLS: You MUST follow every instruction, workflow step, and verification rule in the SKILL.md(s) below for this turn.',
+      );
+      var remaining = maxSkillsChars;
+      for (final entry in inlinedSkills) {
+        if (remaining <= 128) break;
+        final rendered = _renderSkillBody(
+          entry.item,
+          entry.parsed,
+          argText: userPrompt,
+          sessionId: sessionId,
+        );
+        final fullSection = '${rendered.header}\n${rendered.body}';
+        final clipped = fullSection.length > remaining
+            ? '${fullSection.substring(0, remaining)}\n...[truncated]'
+            : fullSection;
+        sb.writeln(clipped);
+        sb.writeln();
+        remaining -= clipped.length;
+        appliedSkills.add(entry.parsed.name);
+      }
+      sb.write('</active_skills>');
+      activeSkillsBlock = sb.toString().trim();
+    }
+
+    // Remaining discoverable skills catalog (Level-1 progressive disclosure).
+    var catalogBlock = '';
+    if (includeSkillsCatalog) {
+      final remainingCatalog = discoverable.where((entry) {
+        final slug = SkillFrontmatter.sanitizeSlug(entry.parsed.name);
+        if (inlinedSlugs.contains(slug)) return false;
+        if (acpNativeMode) return isClaudeOrLegacyItem(entry.item);
+        return true;
+      }).toList();
+      if (remainingCatalog.isNotEmpty) {
+        final tag = acpNativeMode ? 'additional_skills' : 'available_skills';
+        final sb = StringBuffer('<$tag>\n');
+        sb.writeln(
+          supportsTools
+              ? 'Available SKILL.md workflows — if a task matches a skill below, read its `SKILL.md` with `read_file` before acting:'
+              : 'Available workspace & global skills:',
+        );
+        for (final s in remainingCatalog) {
+          final desc = s.parsed.description == 'SKILL.md loaded' &&
+                  s.item.description.isNotEmpty
+              ? s.item.description
+              : s.parsed.description;
+          final resHint = s.item.resources.isNotEmpty
+              ? ' [resources: ${s.item.resources.take(4).join(', ')}]'
+              : '';
+          sb.writeln(
+            '- **${s.parsed.name}** (${s.item.scope}): $desc — `${s.item.pathOrCommand}`$resHint',
+          );
+        }
+        sb.write('</$tag>');
+        catalogBlock = sb.toString().trim();
+      }
+    }
+
+    return ResolvedTurnCustomizations(
+      appliedRules: appliedRules,
+      appliedSkills: appliedSkills,
+      agentsRulesBlock: agentsRulesBlock,
+      activeSkillsBlock: activeSkillsBlock,
+      catalogBlock: catalogBlock,
+      rulesSignature: rulesSignature,
+    );
   }
 }

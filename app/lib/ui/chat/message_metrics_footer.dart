@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/chat_state.dart';
 import '../../theme/app_theme.dart';
+import '../customizations/customizations_page.dart';
 import '../usage/usage_page.dart';
 
 const _monthAbbr = <String>[
@@ -178,10 +179,97 @@ class MessageMetricsFooter extends StatelessWidget {
                 )
                 .toList(),
           ),
+          if (message.appliedRules.isNotEmpty ||
+              message.appliedSkills.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            _AppliedCustomizationsRow(
+              rules: message.appliedRules,
+              skills: message.appliedSkills,
+            ),
+          ],
           if (message.quotaSummary != null) ...[
             const SizedBox(height: 6),
             _TurnQuotaLimitLine(summary: message.quotaSummary!),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AppliedCustomizationsRow extends StatelessWidget {
+  const _AppliedCustomizationsRow({
+    required this.rules,
+    required this.skills,
+  });
+
+  final List<String> rules;
+  final List<String> skills;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = AgySemanticColors.of(context);
+
+    Widget badge({
+      required IconData icon,
+      required String label,
+      required Color accent,
+    }) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+        decoration: BoxDecoration(
+          color: accent.withOpacity(0.11),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: accent.withOpacity(0.32)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 11.5, color: accent),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: semantic.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final ruleLabel = rules.length <= 2
+        ? rules.join(' · ')
+        : '${rules.first} +${rules.length - 1}';
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const CustomizationsPage()),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          if (rules.isNotEmpty)
+            badge(
+              icon: Icons.verified_outlined,
+              label: ruleLabel,
+              accent: semantic.success,
+            ),
+          for (final s in skills)
+            badge(
+              icon: Icons.psychology_rounded,
+              label: 'SKILL: $s',
+              accent: theme.colorScheme.primary,
+            ),
         ],
       ),
     );

@@ -1,9 +1,82 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:agy_client/agy_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../runtime/runtime_bridge.dart';
 import 'projects_state.dart';
 import 'runtime_state.dart';
+
+const _kPinnedSkillsKey = 'agy_pinned_skills_v1';
+
+final pinnedSkillsProvider =
+    NotifierProvider<PinnedSkillsNotifier, Set<String>>(
+  PinnedSkillsNotifier.new,
+);
+
+/// Tracks `SKILL.md` skills explicitly pinned/activated by the user so their
+/// full instructions are injected into every chat turn with mandatory priority.
+class PinnedSkillsNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    Future.microtask(_load);
+    return const <String>{};
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_kPinnedSkillsKey);
+      if (!ref.mounted || saved == null) return;
+      state = saved
+          .map(SkillFrontmatter.sanitizeSlug)
+          .where((s) => s.isNotEmpty)
+          .toSet();
+    } catch (_) {}
+  }
+
+  Future<void> _persist(Set<String> next) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_kPinnedSkillsKey, next.toList()..sort());
+    } catch (_) {}
+  }
+
+  void toggle(String skillName) {
+    final slug = SkillFrontmatter.sanitizeSlug(skillName);
+    if (slug.isEmpty) return;
+    final next = {...state};
+    if (!next.add(slug)) {
+      next.remove(slug);
+    }
+    state = next;
+    unawaited(_persist(next));
+  }
+
+  void pin(String skillName) {
+    final slug = SkillFrontmatter.sanitizeSlug(skillName);
+    if (slug.isEmpty || state.contains(slug)) return;
+    final next = {...state, slug};
+    state = next;
+    unawaited(_persist(next));
+  }
+
+  void unpin(String skillName) {
+    final slug = SkillFrontmatter.sanitizeSlug(skillName);
+    if (!state.contains(slug)) return;
+    final next = {...state}..remove(slug);
+    state = next;
+    unawaited(_persist(next));
+  }
+
+  void clear() {
+    if (state.isEmpty) return;
+    state = const <String>{};
+    unawaited(_persist(const <String>{}));
+  }
+}
 
 final customizationsProvider =
     NotifierProvider<CustomizationsNotifier, List<CustomizationItem>>(
@@ -97,17 +170,60 @@ class CustomizationsNotifier extends Notifier<List<CustomizationItem>> {
     required String name,
     String description = '',
     String scope = 'Project',
+    String? cwd,
     String? content,
   }) async {
+    final targetCwd = (cwd != null && cwd.trim().isNotEmpty)
+        ? cwd.trim()
+        : _resolveCwd();
     final path = await RuntimeBridge.instance.createSkill(
       name: name,
       description: description,
       scope: scope,
-      cwd: _resolveCwd(),
+      cwd: targetCwd,
       content: content,
     );
-    if (path != null) await _refreshImpl(force: true);
+    if (path != null) await _refreshImpl(force: true, cwdOverride: targetCwd);
     return path;
+  }
+
+  /// Loads any `SKILL.md` (or `.md`) file from disk, ensures valid YAML
+  /// frontmatter, saves it into Project (`.agents/skills`) or Global
+  /// (`~/.gemini/skills`), and refreshes customizations.
+  Future<({String slug, String name, String savedPath})?> importSkillFromFile(
+    String filePath, {
+    String scope = 'Project',
+    String? cwd,
+  }) async {
+    final trimmed = filePath.trim();
+    if (trimmed.isEmpty) return null;
+    String raw = '';
+    try {
+      final f = File(trimmed);
+      if (await f.exists()) {
+        raw = await f.readAsString();
+      }
+    } catch (_) {}
+    if (raw.trim().isEmpty) {
+      try {
+        raw = await RuntimeBridge.instance.readWorkspaceFile(trimmed);
+      } catch (_) {}
+    }
+    if (raw.trim().isEmpty) return null;
+
+    final parsed = AgentCustomizationHelper.parseImportedSkillFile(
+      raw,
+      filePath: trimmed,
+    );
+    final savedPath = await createSkill(
+      name: parsed.slug,
+      description: parsed.description,
+      scope: scope,
+      cwd: cwd,
+      content: parsed.normalizedContent,
+    );
+    if (savedPath == null) return null;
+    return (slug: parsed.slug, name: parsed.name, savedPath: savedPath);
   }
 
   Future<bool> addHttpMcpServer({

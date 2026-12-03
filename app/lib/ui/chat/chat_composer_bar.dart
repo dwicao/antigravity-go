@@ -4,12 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/chat_state.dart';
 import '../../state/custom_providers_state.dart';
+import '../../state/customizations_state.dart';
 import '../../state/harness_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/projects_state.dart';
+import '../../state/sessions_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/update_state.dart';
 import '../../theme/app_theme.dart';
 import '../cli/cli_manager_page.dart';
+import '../customizations/active_customizations_sheet.dart';
 import '../harness/harness_page.dart';
 import '../remote/custom_providers_page.dart';
 import '../update/update_sheet.dart';
@@ -649,6 +653,126 @@ class ChatComposerBar extends ConsumerWidget {
                     onSelected: (m) => ref
                         .read(settingsProvider.notifier)
                         .setAgentComposerMode(m),
+                  ),
+                  const SizedBox(width: 6),
+                  Builder(
+                    builder: (context) {
+                      final customItems = ref.watch(customizationsProvider);
+                      final pinnedSlugs = ref.watch(pinnedSkillsProvider);
+                      final activeRules =
+                          AgentCustomizationHelper.activeRuleItems(customItems);
+                      final enabledSkills =
+                          AgentCustomizationHelper.enabledSkillItems(
+                              customItems);
+                      final activePinned = enabledSkills
+                          .where((s) => pinnedSlugs
+                              .contains(SkillFrontmatter.sanitizeSlug(s.name)))
+                          .toList();
+                      final hasRules = activeRules.isNotEmpty;
+                      final hasPinned = activePinned.isNotEmpty;
+                      final firstRuleLabel = hasRules
+                          ? AgentCustomizationHelper.shortRuleDisplayName(
+                              activeRules.first,
+                            )
+                          : '';
+                      final String pillLabel;
+                      if (hasPinned && hasRules) {
+                        pillLabel =
+                            '$firstRuleLabel · ${activePinned.length} skill';
+                      } else if (hasPinned) {
+                        pillLabel = activePinned.length == 1
+                            ? 'Skill: ${activePinned.first.name}'
+                            : '${activePinned.length} skills active';
+                      } else if (hasRules) {
+                        pillLabel = activeRules.length > 1
+                            ? '$firstRuleLabel +${activeRules.length - 1}'
+                            : firstRuleLabel;
+                      } else {
+                        pillLabel = 'Load SKILL.md';
+                      }
+
+                      final bg = hasPinned
+                          ? theme.colorScheme.primaryContainer
+                          : (hasRules
+                              ? semantic.success.withOpacity(0.14)
+                              : theme.colorScheme.surfaceContainerHighest);
+                      final fg = hasPinned
+                          ? theme.colorScheme.onPrimaryContainer
+                          : (hasRules
+                              ? semantic.success
+                              : theme.colorScheme.onSurfaceVariant);
+
+                      return Tooltip(
+                        message: hasRules || hasPinned
+                            ? 'Active AGENTS.md / SKILL.md — tap to inspect, pin, or load SKILL.md'
+                            : 'Tap to load SKILL.md or view AGENTS.md rules',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () {
+                            final ws = ref
+                                    .read(sessionsProvider)
+                                    .activeSession
+                                    ?.workspacePath ??
+                                '';
+                            final projDir = ref
+                                .read(projectsProvider)
+                                .activeProject
+                                .primaryFolder;
+                            showActiveCustomizationsSheet(
+                              context,
+                              workspacePath: ws.isNotEmpty ? ws : projDir,
+                              onInsertSlashCommand: (cmd) {
+                                inputController.text = cmd;
+                                inputController.selection =
+                                    TextSelection.collapsed(offset: cmd.length);
+                                onChanged(cmd);
+                              },
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: bg,
+                              borderRadius: BorderRadius.circular(20),
+                              border: (hasRules || hasPinned)
+                                  ? Border.all(color: fg.withOpacity(0.35))
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  hasPinned
+                                      ? Icons.psychology_rounded
+                                      : (hasRules
+                                          ? Icons.verified_outlined
+                                          : Icons.upload_file_rounded),
+                                  size: 13,
+                                  color: fg,
+                                ),
+                                const SizedBox(width: 5),
+                                ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 145),
+                                  child: Text(
+                                    pillLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: fg,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(width: 6),
                   Tooltip(

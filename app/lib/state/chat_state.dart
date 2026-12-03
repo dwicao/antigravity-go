@@ -115,6 +115,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
   final Map<String, LoopDetectionResult> _sessionLoopWarnings = {};
   final Map<String, String> _sessionStallWarnings = {};
   final Map<String, int> _sessionTurnTokens = {};
+  final Map<String, String> _lastInjectedRulesSig = {};
   final Map<
       String,
       List<({String prompt, List<String> attachments, String? effortOverride})>>
@@ -1254,17 +1255,13 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         AgyCliCatalog.slashCommands.any(
           (c) => c.command == firstSlash || c.aliases.contains(firstSlash),
         );
-    final skillExpandedPrompt = (!runtime.status.safeMode && !isBuiltInSlash)
-        ? AgentCustomizationHelper.resolveInvokedSkillPrompt(
+    final invokedSkill = (!runtime.status.safeMode && !isBuiltInSlash)
+        ? AgentCustomizationHelper.resolveInvokedSkillDetails(
             prompt,
             customizations,
             sessionId: session.remoteConversationId,
           )
         : null;
-    final promptWithSkill = skillExpandedPrompt != null
-        ? '$skillExpandedPrompt$attachmentNote'
-        : effectivePrompt;
-
     final activePaths = AgentCustomizationHelper.extractPromptPaths(prompt);
 
     final isNewRemoteSession = session.remoteConversationId == null ||
@@ -1282,21 +1279,78 @@ class ChatNotifier extends Notifier<ChatThreadState> {
 
     final isFirstOpenAiTurn = effectiveOpenAiProfile != null &&
         priorMsgs.where((m) => !m.isCompactionSummary).isEmpty;
-    // Inject supplemental customizations on new ACP sessions: full project
-    // AGENTS.md when Quota Saver is off, plus Claude Code conventions &
-    // non-native skills (.claude / .agent) even when Quota Saver is on.
-    final agentsContext = (!runtime.status.safeMode &&
-            effectiveOpenAiProfile == null &&
-            isNewRemoteSession)
-        ? AgentCustomizationHelper.buildAcpSupplementalContext(
+    final pinnedSkillNames = ref.read(pinnedSkillsProvider).toList();
+    final resolvedCustom = (!runtime.status.safeMode && !isBuiltInSlash)
+        ? AgentCustomizationHelper.resolveTurnCustomizations(
             customizations,
-            includeAllProjectAgents: !harness.quotaSaverEnabled,
             userPrompt: prompt,
+            pinnedSkillNames: pinnedSkillNames,
             activePaths: activePaths,
             workspaceRoot: effectiveWorkspace,
-            maxChars: harness.quotaSaverEnabled ? 4500 : 12000,
+            sessionId: session.remoteConversationId,
+            explicitlyInvokedSkill: invokedSkill?.skillName,
+            includeGlobalGemini: effectiveOpenAiProfile != null,
+            supportsTools: effectiveOpenAiProfile?.supportsTools ?? true,
+            acpNativeMode: effectiveOpenAiProfile == null,
+            maxRulesChars: effectiveOpenAiProfile != null && turnRoute.skipRepoMap
+                ? 4000
+                : (harness.quotaSaverEnabled ? 5500 : 12000),
+            maxSkillsChars: harness.quotaSaverEnabled ? 5500 : 9000,
           )
+        : const ResolvedTurnCustomizations();
+
+    if (resolvedCustom.appliedRules.isNotEmpty ||
+        resolvedCustom.appliedSkills.isNotEmpty) {
+      final curMsgs = _messagesForSession(session.id);
+      final aIdx = curMsgs.indexWhere((m) => m.id == assistantId);
+      if (aIdx >= 0) {
+        final stamped = [...curMsgs];
+        stamped[aIdx] = stamped[aIdx].copyWith(
+          appliedRules: resolvedCustom.appliedRules,
+          appliedSkills: resolvedCustom.appliedSkills,
+        );
+        _updateSessionMessages(session.id, stamped);
+      }
+    }
+
+    final rulesChanged = resolvedCustom.rulesSignature.isNotEmpty &&
+        _lastInjectedRulesSig[session.id] != resolvedCustom.rulesSignature;
+    if (resolvedCustom.agentsRulesBlock.isNotEmpty) {
+      _lastInjectedRulesSig[session.id] = resolvedCustom.rulesSignature;
+    }
+
+    final basePromptWithSkill = invokedSkill != null
+        ? '${invokedSkill.prompt}$attachmentNote'
+        : effectivePrompt;
+    final dextopUpdatedRulesPrefix = (effectiveOpenAiProfile != null &&
+            effectiveOpenAiProfile.isDextopGeminiWeb &&
+            !isFirstOpenAiTurn &&
+            rulesChanged &&
+            resolvedCustom.agentsRulesBlock.isNotEmpty)
+        ? resolvedCustom.agentsRulesBlock
         : '';
+    final promptWithSkill = [
+      dextopUpdatedRulesPrefix,
+      resolvedCustom.activeSkillsBlock,
+      basePromptWithSkill,
+    ].where((s) => s.trim().isNotEmpty).join('\n\n');
+
+    // Always enforce workspace AGENTS.md / CLAUDE.md rules on new ACP sessions
+    // (or whenever rules change on disk), even when Quota Saver is enabled.
+    final String agentsContext;
+    if (runtime.status.safeMode || effectiveOpenAiProfile != null) {
+      agentsContext = '';
+    } else if (isNewRemoteSession || rulesChanged) {
+      agentsContext = [
+        resolvedCustom.agentsRulesBlock,
+        resolvedCustom.catalogBlock,
+      ].where((s) => s.trim().isNotEmpty).join('\n\n');
+    } else if (resolvedCustom.appliedRules.isNotEmpty) {
+      agentsContext =
+          '[Workspace rules active: ${resolvedCustom.appliedRules.join(', ')} — continue obeying all project instructions]';
+    } else {
+      agentsContext = '';
+    }
     var repoMapContext = '';
     if (!runtime.status.safeMode &&
         sshHost == null &&
@@ -1362,16 +1416,8 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         final systemCustomizations = runtime.status.safeMode
             ? ''
             : [
-                AgentCustomizationHelper.buildOpenAiSystemCustomizations(
-                  customizations,
-                  maxChars: turnRoute.skipRepoMap
-                      ? 3500
-                      : (harness.quotaSaverEnabled ? 8000 : 14000),
-                  supportsTools: effectiveOpenAiProfile.supportsTools,
-                  userPrompt: prompt,
-                  activePaths: activePaths,
-                  workspaceRoot: effectiveWorkspace,
-                ),
+                resolvedCustom.agentsRulesBlock,
+                resolvedCustom.catalogBlock,
                 if (!turnRoute.skipRepoMap && memoryContext.isNotEmpty)
                   memoryContext,
               ].where((s) => s.trim().isNotEmpty).join('\n\n');

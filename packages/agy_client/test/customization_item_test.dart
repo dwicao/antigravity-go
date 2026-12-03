@@ -313,4 +313,85 @@ Commit and push cleanly: \$ARGUMENTS
     );
     expect(invoked, contains('Commit and push cleanly: origin main'));
   });
+
+  test('resolveTurnCustomizations enforces AGENTS.md, pinned skills, auto-matched skills, and parseImportedSkillFile', () {
+    final items = [
+      const CustomizationItem(
+        kind: CustomizationKind.rule,
+        name: 'Project Agents (AGENTS.md)',
+        scope: 'Project',
+        pathOrCommand: '/repo/AGENTS.md',
+        content: 'Always use Riverpod and run dart test.',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.rule,
+        name: 'Project Claude (CLAUDE.md)',
+        scope: 'Project',
+        pathOrCommand: '/repo/CLAUDE.md',
+        content: 'Keep mobile widgets overflow-free.',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.skill,
+        name: 'deploy-prod',
+        scope: 'Project',
+        pathOrCommand: '/repo/.agents/skills/deploy-prod/SKILL.md',
+        description: 'Deploy production builds carefully',
+        content: '''---
+name: deploy-prod
+description: Deploy production builds carefully
+disable-model-invocation: true
+---
+Check staging before deploying \$ARGUMENTS.
+''',
+      ),
+      const CustomizationItem(
+        kind: CustomizationKind.skill,
+        name: 'code-review',
+        scope: 'Project',
+        pathOrCommand: '/repo/.agents/skills/code-review/SKILL.md',
+        description: 'Audit diffs and inspect regressions thoroughly',
+        content: '''---
+name: code-review
+description: Audit diffs and inspect regressions thoroughly
+---
+Inspect every changed line for security and null safety.
+''',
+      ),
+    ];
+
+    // 1. Pinned skill is force-injected even when disable-model-invocation: true;
+    //    auto-matched skill is also injected; AGENTS.md & CLAUDE.md enforced in ACP.
+    final resolved = AgentCustomizationHelper.resolveTurnCustomizations(
+      items,
+      userPrompt: 'Please audit diffs and inspect regressions on auth.dart',
+      pinnedSkillNames: const ['deploy-prod'],
+      acpNativeMode: true,
+      supportsTools: true,
+    );
+    expect(resolved.appliedRules, ['AGENTS.md', 'CLAUDE.md']);
+    expect(resolved.appliedSkills, containsAll(['deploy-prod', 'code-review']));
+    expect(resolved.agentsRulesBlock, contains('MANDATORY WORKSPACE RULES'));
+    expect(resolved.agentsRulesBlock, contains('Always use Riverpod'));
+    expect(resolved.activeSkillsBlock, contains('MANDATORY ACTIVE SKILLS'));
+    expect(resolved.activeSkillsBlock, contains('Check staging before deploying'));
+    expect(resolved.activeSkillsBlock, contains('Inspect every changed line'));
+    expect(resolved.catalogBlock, isNot(contains('**code-review**')));
+
+    // 2. Unpinned disable-model-invocation skill is NOT auto-activated.
+    final withoutPin = AgentCustomizationHelper.resolveTurnCustomizations(
+      items,
+      userPrompt: 'deploy-prod now',
+      acpNativeMode: false,
+    );
+    expect(withoutPin.appliedSkills, isNot(contains('deploy-prod')));
+
+    // 3. Importing a raw markdown file without frontmatter normalizes it cleanly.
+    final importedNoFm = AgentCustomizationHelper.parseImportedSkillFile(
+      '# My Checklist\nVerify all widgets on 360px phones.\n',
+      filePath: '/sdcard/Download/mobile-audit/SKILL.md',
+    );
+    expect(importedNoFm.slug, 'mobile-audit');
+    expect(importedNoFm.normalizedContent, startsWith('---\nname: mobile-audit\n'));
+    expect(importedNoFm.normalizedContent, contains('Verify all widgets on 360px phones.'));
+  });
 }

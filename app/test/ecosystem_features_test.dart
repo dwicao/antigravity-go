@@ -819,4 +819,140 @@ Weekly limit: 70% remaining (resets in 5d)
     expect(find.text('Invoke in chat with `/deploy-check <task>`'), findsOneWidget);
     expect(find.text('Copy /cmd'), findsOneWidget);
   });
+
+  testWidgets(
+      'ChatComposerBar shows live AGENTS.md / pinned SKILL.md indicator pill and opens Load SKILL.md sheet',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        customizationsProvider.overrideWith(
+          () => _FakeCustomizationsNotifier(const [
+            CustomizationItem(
+              kind: CustomizationKind.rule,
+              name: 'Project Agents (AGENTS.md)',
+              scope: 'Project',
+              pathOrCommand: '/proj/AGENTS.md',
+              description: 'Repository-level agent instructions',
+              enabled: true,
+              content: '# AGENTS.md\nAlways run tests.',
+            ),
+            CustomizationItem(
+              kind: CustomizationKind.skill,
+              name: 'deploy-check',
+              scope: 'Project',
+              pathOrCommand: '/proj/.agents/skills/deploy-check/SKILL.md',
+              description: 'Verify build artifacts before release',
+              enabled: true,
+              content:
+                  '---\nname: deploy-check\ndescription: Verify build artifacts\n---\nCheck SHA256SUMS.',
+            ),
+          ]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: _testTheme(),
+          home: Scaffold(
+            body: ChatComposerBar(
+              inputController: controller,
+              isBusy: false,
+              isStreamingCurrentSession: false,
+              listeningVoice: false,
+              isDesktopMode: false,
+              enterToSend: false,
+              ctxSnap: const HarnessContextSnapshot(
+                usedTokens: 12000,
+                budgetTokens: 100000,
+                ratio: 0.12,
+                needsWarning: false,
+                shouldCompact: false,
+                statusLabel: 'Healthy',
+              ),
+              onKeyEvent: (_, _) => KeyEventResult.ignored,
+              onChanged: (_) {},
+              onPickFile: () {},
+              onPickImage: () {},
+              onDictateVoice: () {},
+              onTriggerSlash: () {},
+              onSubmit: () {},
+              onSteerSubmit: () {},
+              onToggleEnterToSend: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('AGENTS.md'), findsOneWidget);
+
+    // Pin a skill -> composer indicator updates to show both AGENTS.md & pinned skill count.
+    container.read(pinnedSkillsProvider.notifier).pin('deploy-check');
+    await tester.pumpAndSettle();
+    expect(find.text('AGENTS.md · 1 skill'), findsOneWidget);
+
+    // Tap the indicator pill -> opens AGENTS.md & SKILL.md sheet with Load SKILL.md button.
+    await tester.ensureVisible(find.text('AGENTS.md · 1 skill'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AGENTS.md · 1 skill'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('AGENTS.md & SKILL.md'), findsOneWidget);
+    expect(find.text('Load SKILL.md'), findsOneWidget);
+    expect(find.text('deploy-check'), findsOneWidget);
+  });
+
+  testWidgets(
+      'MessageMetricsFooter renders applied AGENTS.md and SKILL badges without overflow on 360px phones',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final msg = ChatMessage(
+      id: 'm-applied-1',
+      role: ChatRole.assistant,
+      text: 'Checked everything per AGENTS.md and deploy-check skill.',
+      createdAt: DateTime(2026, 12, 3, 11, 0),
+      completedAt: DateTime(2026, 12, 3, 11, 1),
+      modelId: 'gemini-4-neon',
+      appliedRules: const ['AGENTS.md', 'CLAUDE.md'],
+      appliedSkills: const ['deploy-check', 'verify'],
+    );
+    final roundTrip = ChatMessage.fromJson(msg.toJson());
+    expect(roundTrip.appliedRules, ['AGENTS.md', 'CLAUDE.md']);
+    expect(roundTrip.appliedSkills, ['deploy-check', 'verify']);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: _testTheme(),
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(10),
+            child: MessageMetricsFooter(message: roundTrip),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('AGENTS.md · CLAUDE.md'), findsOneWidget);
+    expect(find.text('SKILL: deploy-check'), findsOneWidget);
+    expect(find.text('SKILL: verify'), findsOneWidget);
+  });
 }

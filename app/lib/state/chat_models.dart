@@ -132,6 +132,8 @@ class ChatMessage {
     this.isCompactionSummary = false,
     this.contextTokens,
     this.quotaSummary,
+    this.appliedRules = const [],
+    this.appliedSkills = const [],
   });
 
   final String id;
@@ -155,6 +157,8 @@ class ChatMessage {
   final bool isCompactionSummary;
   final int? contextTokens;
   final TurnQuotaSummary? quotaSummary;
+  final List<String> appliedRules;
+  final List<String> appliedSkills;
 
   ChatMessage copyWith({
     String? text,
@@ -174,6 +178,8 @@ class ChatMessage {
     bool? isCompactionSummary,
     int? contextTokens,
     TurnQuotaSummary? quotaSummary,
+    List<String>? appliedRules,
+    List<String>? appliedSkills,
   }) {
     return ChatMessage(
       id: id,
@@ -197,6 +203,8 @@ class ChatMessage {
       isCompactionSummary: isCompactionSummary ?? this.isCompactionSummary,
       contextTokens: contextTokens ?? this.contextTokens,
       quotaSummary: quotaSummary ?? this.quotaSummary,
+      appliedRules: appliedRules ?? this.appliedRules,
+      appliedSkills: appliedSkills ?? this.appliedSkills,
     );
   }
 
@@ -224,6 +232,8 @@ class ChatMessage {
         if (isCompactionSummary) 'isCompactionSummary': true,
         'contextTokens': ?contextTokens,
         if (quotaSummary != null) 'quotaSummary': quotaSummary!.toJson(),
+        if (appliedRules.isNotEmpty) 'appliedRules': appliedRules,
+        if (appliedSkills.isNotEmpty) 'appliedSkills': appliedSkills,
       };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
@@ -269,6 +279,12 @@ class ChatMessage {
               json['quotaSummary'] as Map<String, dynamic>,
             )
           : null,
+      appliedRules: (json['appliedRules'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      appliedSkills: (json['appliedSkills'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
     );
   }
 }

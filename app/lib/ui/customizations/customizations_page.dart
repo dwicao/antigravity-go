@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/customizations_state.dart';
+import 'active_customizations_sheet.dart';
 
 class CustomizationsPage extends ConsumerStatefulWidget {
   const CustomizationsPage({super.key});
@@ -29,6 +30,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
   @override
   Widget build(BuildContext context) {
     final items = ref.watch(customizationsProvider);
+    final pinnedSlugs = ref.watch(pinnedSkillsProvider);
     final filtered = _filter == null
         ? items
         : items.where((i) => i.kind == _filter).toList();
@@ -41,7 +43,9 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
             tooltip: 'New AGENTS.md or SKILL.md',
             icon: const Icon(Icons.add),
             onSelected: (action) {
-              if (action == 'skill') {
+              if (action == 'load_skill') {
+                pickAndImportSkillFile(context, ref);
+              } else if (action == 'skill') {
                 _createSkillDialog(context);
               } else if (action == 'mcp_http') {
                 _addHttpMcpDialog(context);
@@ -54,6 +58,14 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
               }
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'load_skill',
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.upload_file_rounded),
+                  title: Text('Load SKILL.md from file'),
+                ),
+              ),
               PopupMenuItem(
                 value: 'skill',
                 child: ListTile(
@@ -133,26 +145,68 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                     itemBuilder: (context, i) {
                       final item = filtered[i];
                       final editable = _isEditable(item);
-                      final statusTag = item.enabled ? '' : ' · Not created';
+                      final slug = SkillFrontmatter.sanitizeSlug(item.name);
+                      final isPinnedSkill =
+                          item.kind == CustomizationKind.skill &&
+                              item.enabled &&
+                              pinnedSlugs.contains(slug);
+                      final statusTag = !item.enabled
+                          ? ' · Not created'
+                          : (isPinnedSkill ? ' · Pinned active' : '');
                       return Card(
                         child: ListTile(
-                          leading: Icon(switch (item.kind) {
-                            CustomizationKind.rule => Icons.rule,
-                            CustomizationKind.skill => Icons.psychology_outlined,
-                            CustomizationKind.mcpServer => Icons.extension,
-                            CustomizationKind.hook => Icons.webhook,
-                            CustomizationKind.plugin => Icons.inventory_2_outlined,
-                          }),
+                          leading: Icon(
+                            switch (item.kind) {
+                              CustomizationKind.rule => Icons.rule,
+                              CustomizationKind.skill => isPinnedSkill
+                                  ? Icons.push_pin_rounded
+                                  : Icons.psychology_outlined,
+                              CustomizationKind.mcpServer => Icons.extension,
+                              CustomizationKind.hook => Icons.webhook,
+                              CustomizationKind.plugin =>
+                                Icons.inventory_2_outlined,
+                            },
+                            color: isPinnedSkill
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                          ),
                           title: Text(item.name),
                           subtitle: Text(
                             '${item.scope}$statusTag · ${item.description}\n${item.pathOrCommand}',
                           ),
                           isThreeLine: true,
                           trailing: editable
-                              ? Icon(
-                                  item.enabled
-                                      ? Icons.edit_outlined
-                                      : Icons.add_circle_outline,
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (item.kind == CustomizationKind.skill &&
+                                        item.enabled)
+                                      IconButton(
+                                        tooltip: isPinnedSkill
+                                            ? 'Unpin from active chat'
+                                            : 'Pin active in chat (always obey)',
+                                        visualDensity: VisualDensity.compact,
+                                        icon: Icon(
+                                          isPinnedSkill
+                                              ? Icons.push_pin_rounded
+                                              : Icons.push_pin_outlined,
+                                          size: 18,
+                                          color: isPinnedSkill
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                              : null,
+                                        ),
+                                        onPressed: () => ref
+                                            .read(pinnedSkillsProvider.notifier)
+                                            .toggle(slug),
+                                      ),
+                                    Icon(
+                                      item.enabled
+                                          ? Icons.edit_outlined
+                                          : Icons.add_circle_outline,
+                                    ),
+                                  ],
                                 )
                               : null,
                           onTap: editable
