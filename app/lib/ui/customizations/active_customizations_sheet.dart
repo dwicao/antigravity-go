@@ -248,49 +248,60 @@ class _ActiveCustomizationsSheetBodyState
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.psychology_rounded,
-                  size: 20,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'AGENTS.md & SKILL.md',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                Row(
+                  children: [
+                    Icon(
+                      Icons.psychology_rounded,
+                      size: 20,
+                      color: theme.colorScheme.primary,
                     ),
-                  ),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () => pickAndImportSkillFile(
-                    context,
-                    ref,
-                    workspacePath: widget.workspacePath,
-                  ),
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                  ),
-                  icon: const Icon(Icons.upload_file_rounded, size: 16),
-                  label: const Text('Load SKILL.md'),
-                ),
-                IconButton(
-                  tooltip: 'Manage all customizations',
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const CustomizationsPage(),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'AGENTS.md & SKILL.md',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    );
-                  },
-                  icon: const Icon(Icons.tune_rounded, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: 'Manage all customizations',
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const CustomizationsPage(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.tune_rounded, size: 20),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => pickAndImportSkillFile(
+                      context,
+                      ref,
+                      workspacePath: widget.workspacePath,
+                    ),
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                    icon: const Icon(Icons.upload_file_rounded, size: 16),
+                    label: const Text('Load SKILL.md'),
+                  ),
                 ),
               ],
             ),
@@ -303,15 +314,19 @@ class _ActiveCustomizationsSheetBodyState
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Active Rules (${activeRules.length})',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: semantic.textSecondary,
+                    Expanded(
+                      child: Text(
+                        'Active Rules (${activeRules.length})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: semantic.textSecondary,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    if (activeRules.isNotEmpty)
+                    if (activeRules.isNotEmpty) ...[
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 7,
@@ -329,6 +344,7 @@ class _ActiveCustomizationsSheetBodyState
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -453,41 +469,16 @@ class _ActiveCustomizationsSheetBodyState
                                   ? theme.colorScheme.primary
                                   : semantic.textSecondary,
                             ),
-                            title: Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    s.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: theme
-                                        .colorScheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    s.scope,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
-                                      color: semantic.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            title: Text(
+                              s.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             subtitle: Text(
-                              s.description,
+                              '${s.scope} · ${s.description}',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelSmall?.copyWith(
