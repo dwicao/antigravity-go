@@ -1,7 +1,7 @@
 {
-  "version": "1.0.83",
+  "version": "1.0.84",
   "buildNumber": 1,
-  "tag": "v1.0.83",
+  "tag": "v1.0.84",
   "changelogUrl": "https://github.com/dwicao/antigravity-go/blob/main/CHANGELOG.md",
-  "releaseNotes": "### Added (Offline Echo Self-Test Pinpoints the IoError Layer)\n- **One-tap `muse exec --provider echo` self-test in the login sheet** (`MuseLocalProxyTest`-style, no login needed): exercises the exact native spawn path, agent-definition load, and sandbox setup. Success proves the on-device environment is fine (problem = auth/session layer); failure with `IoError` + tails pinpoints the environment layer.\n- Threaded a `provider` override through `startMuseTurn` (Dart bridge \u2192 native) so echo/preset runs reuse the production turn path."
+  "releaseNotes": "### Added (Filesystem Evidence for the Agent IoError)\n- **FS snapshot instrumentation for `muse` turns (`museFsSnapshot`):** every turn logs workspace readability/writability/symlink/canonical-path plus HOME CA/data dirs and a TMPDIR write probe; a new `museFsSnapshot` channel + one-tap copy in the login sheet includes the full snapshot so an `Agent Definition filesystem source failed: IoError` can be diagnosed from facts, plus a regression test for workspace pinning."
 }

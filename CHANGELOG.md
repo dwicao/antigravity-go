@@ -2,6 +2,11 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.84] - 2026-12-04
+
+### Added (Filesystem Evidence for the Agent IoError)
+- **FS snapshot instrumentation for `muse` turns (`museFsSnapshot`):** every turn logs workspace readability/writability/symlink/canonical-path plus HOME CA/data dirs and a TMPDIR write probe; a new `museFsSnapshot` channel + one-tap copy in the login sheet includes the full snapshot so an `Agent Definition filesystem source failed: IoError` can be diagnosed from facts, plus a regression test for workspace pinning.
+
 ## [1.0.83] - 2026-12-03
 
 ### Added (Offline Echo Self-Test Pinpoints the IoError Layer)

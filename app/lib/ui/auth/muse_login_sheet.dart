@@ -380,6 +380,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                 final ca = await ref
                     .read(museAuthProvider.notifier)
                     .caBundleStatus();
+                final fs = await RuntimeBridge.instance.museFsSnapshot();
                 if (!context.mounted) return;
                 final buf = StringBuffer()
                   ..writeln('=== muse preflight ===');
@@ -388,7 +389,9 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                 net.forEach((k, v) => buf.writeln('$k: $v'));
                 buf
                   ..writeln('=== CA bundle ===')
-                  ..writeln('$ca');
+                  ..writeln('$ca')
+                  ..writeln('=== FS snapshot (app workspace) ===')
+                  ..writeln('$fs');
                 final text = buf.toString();
                 Clipboard.setData(ClipboardData(text: text));
                 ScaffoldMessenger.of(context).showSnackBar(

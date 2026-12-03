@@ -182,6 +182,13 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
             "museLoginPreflight" -> runAsync(result) { ctrl.museLoginPreflight() }
             "museNetworkDiag" -> runAsync(result) { ctrl.museNetworkDiag() }
             "museCaBundleStatus" -> runAsync(result) { ctrl.museCaBundleStatus() }
+            "museFsSnapshot" -> {
+                val path = call.argument<String>("path")
+                runAsync(result) {
+                    val dir = if (path.isNullOrBlank()) ctrl.workspaceDir else java.io.File(path)
+                    ctrl.museFsSnapshot(dir)
+                }
+            }
             "museLogout" -> runAsync(result) {
                 ctrl.museLogout()
                 null

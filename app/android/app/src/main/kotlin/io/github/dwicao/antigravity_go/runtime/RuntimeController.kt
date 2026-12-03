@@ -2268,6 +2268,59 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
      * failure is diagnosable from the runtime logs alone.
      */
     fun museNetworkDiag(): Map<String, Any?> = MuseNetworkDiag.diagnose()
+    /**
+     * Captures a filesystem snapshot relevant to `muse` agent-definition
+     * loading: the requested workspace (readable? writable? listable?
+     * canonical path? symlink?), plus the HOME tree muse needs
+     * (~/.config/muse, ~/.local/share/muse) and TMPDIR. Attached to turn
+     * failures so an `IoError` can be diagnosed from logs, not guessed.
+     */
+    fun museFsSnapshot(workspace: File): Map<String, Any?> {
+        fun snapDir(label: String, dir: File, depth: Int = 1): Map<String, Any?> {
+            val m = LinkedHashMap<String, Any?>()
+            m["path"] = dir.absolutePath
+            m["exists"] = dir.exists()
+            m["isDir"] = dir.isDirectory
+            m["canRead"] = runCatching { dir.canRead() }.getOrDefault(false)
+            m["canWrite"] = runCatching { dir.canWrite() }.getOrDefault(false)
+            m["isSymlink"] = runCatching {
+                java.nio.file.Files.isSymbolicLink(dir.toPath())
+            }.getOrDefault(false)
+            m["canonical"] = runCatching { dir.canonicalPath }.getOrDefault("?")
+            m["entries"] = runCatching {
+                dir.listFiles()?.take(12)?.map {
+                    (if (it.isDirectory) "d:" else if (java.nio.file.Files.isSymbolicLink(it.toPath())) "l:" else "f:") + it.name
+                }
+            }.getOrDefault(null)
+            if (depth > 0) {
+                m["children"] = runCatching {
+                    dir.listFiles()
+                        ?.filter { it.isDirectory && !java.nio.file.Files.isSymbolicLink(it.toPath()) }
+                        ?.take(4)
+                        ?.associate { it.name to snapDir(it.name, it, depth - 1) }
+                }.getOrDefault(null)
+            }
+            m["label"] = label
+            return m
+        }
+        val home = homeDir
+        return mapOf(
+            "workspace" to snapDir("workspace", workspace, 1),
+            "workspaceParent" to snapDir("workspaceParent", workspace.parentFile ?: workspace, 0),
+            "home" to snapDir("home", home, 1),
+            "museConfig" to snapDir("museConfig", File(home, ".config/muse"), 1),
+            "museData" to snapDir("museData", File(home, ".local/share/muse"), 1),
+            "tmpDir" to snapDir("tmpDir", tmpDir, 0),
+            "tmpWritableProbe" to runCatching {
+                val probe = File(tmpDir, ".muse-write-probe")
+                probe.writeText("ok")
+                val ok = probe.exists()
+                probe.delete()
+                ok
+            }.getOrDefault(false),
+        )
+    }
+
 
     private fun museConfigDir(): File =
         File(homeDir, ".config/muse").apply { mkdirs() }
@@ -2598,6 +2651,12 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         }
         if (effectiveCwd.absolutePath != requestedCwd.absolutePath) {
             log("[muse-turn] canonical cwd: ${requestedCwd.absolutePath} -> ${effectiveCwd.absolutePath}")
+        }
+        runCatching {
+            val snap = museFsSnapshot(effectiveCwd)
+            @Suppress("UNCHECKED_CAST")
+            val ws = snap["workspace"] as? Map<String, Any?>
+            log("[muse-turn] fs: exists=${ws?.get("exists")} isDir=${ws?.get("isDir")} readable=${ws?.get("canRead")} writable=${ws?.get("canWrite")} symlink=${ws?.get("isSymlink")} canonical=${ws?.get("canonical")} tmpWritable=${snap["tmpWritableProbe"]}")
         }
         val env = buildEnv()
         if (!metaApiKey.isNullOrBlank()) {
