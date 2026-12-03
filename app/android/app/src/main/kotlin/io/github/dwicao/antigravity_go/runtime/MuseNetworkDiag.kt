@@ -59,7 +59,7 @@ object MuseNetworkDiag {
         var tcpMs = -1L
         try {
             val t0 = android.os.SystemClock.elapsedRealtime()
-            val socket = javax.net.Socket()
+            val socket = java.net.Socket()
             socket.connect(java.net.InetSocketAddress(host, 443), 10_000)
             tcpMs = android.os.SystemClock.elapsedRealtime() - t0
             socket.close()
