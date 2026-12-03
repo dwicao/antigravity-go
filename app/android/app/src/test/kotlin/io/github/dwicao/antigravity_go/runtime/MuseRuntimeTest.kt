@@ -40,6 +40,24 @@ class MuseRuntimeTest {
     }
 
     @Test
+    fun buildExecCommandPinsExplicitWorkspace() {
+        val cmd = MuseRuntime.buildExecCommand(
+            binaryPath = "/bin/muse",
+            prompt = "hi",
+            workspacePath = "/storage/emulated/0/project",
+        )
+        val wsIdx = cmd.indexOf("--workspace")
+        assertTrue(wsIdx >= 0)
+        assertEquals("/storage/emulated/0/project", cmd[wsIdx + 1])
+        // No workspace → no flag (cwd default applies).
+        val noWs = MuseRuntime.buildExecCommand(
+            binaryPath = "/bin/muse",
+            prompt = "hi",
+        )
+        assertTrue(!noWs.contains("--workspace"))
+    }
+
+    @Test
     fun buildExecCommandResumesSessionsAndAttachesImages() {
         val cmd = MuseRuntime.buildExecCommand(
             binaryPath = "/bin/muse",

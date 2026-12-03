@@ -2608,6 +2608,11 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             env
         }
         val sessionId = museSessionId?.takeIf { it.isNotBlank() } ?: MuseRuntime.newSessionId()
+        log("[muse-turn] spawn: cwd=${effectiveCwd.absolutePath} session=$sessionId model=${model ?: "(default)"} effort=${reasoningEffort ?: "(default)"}")
+        runCatching {
+            val ls = effectiveCwd.listFiles()?.map { (if (it.isDirectory) "d:" else "f:") + it.name }?.sorted()?.take(12)
+            log("[muse-turn] cwd listing (${effectiveCwd.listFiles()?.size ?: -1} entries): $ls")
+        }
         val cmd = MuseRuntime.buildExecCommand(
             binaryPath = bin.absolutePath,
             prompt = prompt,
@@ -2617,6 +2622,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             approvalMode = approvalMode,
             contributorMode = contributorMode,
             imagePaths = attachments,
+            workspacePath = effectiveCwd.absolutePath,
         )
         museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
         emitBackgroundTasks()

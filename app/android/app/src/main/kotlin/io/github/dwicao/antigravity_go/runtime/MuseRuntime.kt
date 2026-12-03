@@ -196,9 +196,15 @@ object MuseRuntime {
         approvalMode: String? = null,
         contributorMode: Boolean? = null,
         imagePaths: List<String> = emptyList(),
+        workspacePath: String? = null,
     ): List<String> {
         val cmd = mutableListOf(binaryPath, "exec", "--json")
         if (!sessionId.isNullOrBlank()) cmd.addAll(listOf("--session-id", sessionId))
+        // Explicit --workspace roots policy-gated tools at the physical path
+        // instead of relying on the child process cwd (which may differ via
+        // symlinks/sdcardfs on Android and trips the strict Agent Definition
+        // source-root validation with `filesystem source failed: IoError`).
+        if (!workspacePath.isNullOrBlank()) cmd.addAll(listOf("--workspace", workspacePath))
         if (!model.isNullOrBlank()) cmd.addAll(listOf("--model", model))
         if (!reasoningEffort.isNullOrBlank()) {
             cmd.addAll(listOf("--reasoning-effort", reasoningEffort))

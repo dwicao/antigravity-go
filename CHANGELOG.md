@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.82] - 2026-12-03
+
+### Fixed (Pin Explicit `--workspace` for `muse exec`)
+- **Pass `--workspace <physical-path>` explicitly on every `muse exec`** (on-device + SSH) instead of relying on the child process cwd: the static binary strictly validates its agent-definition source root, and an explicit root avoids symlink/sdcardfs cwd mismatches that abort turns with `Agent Definition filesystem source failed: IoError`.
+- Turn spawn now logs cwd, session, model, effort + a short cwd listing for diagnosis.
+- Added `buildExecCommand` workspace-flag unit test.
+
 ## [1.0.81] - 2026-12-03
 
 ### Fixed (`muse exec` Agent Definition Filesystem IoError)

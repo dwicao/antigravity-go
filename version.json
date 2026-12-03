@@ -1,7 +1,7 @@
 {
-  "version": "1.0.81",
+  "version": "1.0.82",
   "buildNumber": 1,
-  "tag": "v1.0.81",
+  "tag": "v1.0.82",
   "changelogUrl": "https://github.com/dwicao/antigravity-go/blob/main/CHANGELOG.md",
-  "releaseNotes": "### Fixed (`muse exec` Agent Definition Filesystem IoError)\n- **Canonicalize the `muse` working directory before every turn (`RuntimeController`):** `muse` strictly validates its agent-definition source root \u2014 a symlinked cwd (e.g. `/sdcard` \u2192 `/storage/emulated/0`), reparse point, or unavailable dir aborts the turn with `Agent Definition filesystem source failed: IoError`. The app now resolves to the canonical (physical) path, logs the mapping, and falls back to the app workspace when the requested dir is unusable.\n- **Actionable error hint** in `MuseExecParser.exitEvent` for agent-definition/filesystem failures (retry + workspace guidance) with a unit test."
+  "releaseNotes": "### Fixed (Pin Explicit `--workspace` for `muse exec`)\n- **Pass `--workspace <physical-path>` explicitly on every `muse exec`** (on-device + SSH) instead of relying on the child process cwd: the static binary strictly validates its agent-definition source root, and an explicit root avoids symlink/sdcardfs cwd mismatches that abort turns with `Agent Definition filesystem source failed: IoError`.\n- Turn spawn now logs cwd, session, model, effort + a short cwd listing for diagnosis.\n- Added `buildExecCommand` workspace-flag unit test."
 }
