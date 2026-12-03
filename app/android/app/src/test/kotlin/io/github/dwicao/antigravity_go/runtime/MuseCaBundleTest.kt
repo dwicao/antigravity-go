@@ -42,7 +42,6 @@ class MuseCaBundleTest {
     }
 
     @Test
-    @Test
     fun resolveEnvValuePrefersValidInheritedAndFallsBackToBundle() {
         val dir = createTempDirectory("caenv").toFile().apply { deleteOnExit() }
         val bundle = File(dir, "bundle.pem").apply { writeText("x".repeat(2048)) }
@@ -63,6 +62,7 @@ class MuseCaBundleTest {
         assertEquals(null, MuseCaBundle.resolveEnvValue(null, missing))
     }
 
+    @Test
     fun proxyEnvNeverReturnsBlankValues() {
         for ((k, v) in MuseNetworkDiag.proxyEnv()) {
             assertTrue(k.isNotBlank())
