@@ -324,29 +324,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        DropdownButtonFormField<AgentBackend>(
-                          value: museBackend.backend,
-                          decoration: const InputDecoration(
-                            labelText: 'AI Agent Backend',
-                            isDense: true,
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: AgentBackend.antigravity,
-                              child: Text('Antigravity (`agy`)'),
-                            ),
-                            DropdownMenuItem(
-                              value: AgentBackend.muse,
-                              child: Text('Muse Code subscription'),
-                            ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) {
-                              ref
-                                  .read(museBackendProvider.notifier)
-                                  .setBackend(v);
-                            }
-                          },
+                        _switch(
+                          theme,
+                          title: 'Muse Code subscription backend',
+                          subtitle:
+                              'Use `muse` CLI + plan usage instead of `agy`',
+                          value: museBackend.isMuse,
+                          onChanged: (v) => ref
+                              .read(museBackendProvider.notifier)
+                              .setBackend(
+                                v
+                                    ? AgentBackend.muse
+                                    : AgentBackend.antigravity,
+                              ),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -362,6 +352,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
                             value: museBackend.museModelId,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Muse model',
                               isDense: true,
@@ -384,6 +375,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           const SizedBox(height: 6),
                           DropdownButtonFormField<MuseEffort>(
                             value: museBackend.museEffort,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Reasoning effort',
                               isDense: true,
