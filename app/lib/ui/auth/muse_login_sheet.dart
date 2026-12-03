@@ -630,6 +630,13 @@ class _PreflightCard extends StatelessWidget {
               report['homeDir']?.toString(),
             ),
             row(
+              'CA bundle for `muse` (${report['caBundleCerts'] ?? '?'} certs)',
+              okOf('caBundleOk'),
+              (report['caBundleError']?.toString().isNotEmpty == true)
+                  ? report['caBundleError'].toString()
+                  : report['caBundlePath']?.toString(),
+            ),
+            row(
               'Network to api.meta.ai',
               okOf('networkOk'),
               report['networkDetail']?.toString(),

@@ -123,6 +123,14 @@ class MuseAuthNotifier extends Notifier<MuseAuthStatus> {
     }
   }
 
+  Future<Map<String, dynamic>> caBundleStatus() async {
+    try {
+      return await RuntimeBridge.instance.museCaBundleStatus();
+    } catch (_) {
+      return const {};
+    }
+  }
+
   Future<void> signOut() async {
     await ref.read(museAuthServiceProvider).signOut();
     if (!ref.mounted) return;

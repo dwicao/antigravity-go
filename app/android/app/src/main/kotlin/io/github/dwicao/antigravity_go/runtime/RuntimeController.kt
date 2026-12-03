@@ -864,6 +864,14 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         for ((k, v) in MuseNetworkDiag.proxyEnv()) {
             env.putIfAbsent(k, v)
         }
+        // `muse` is a Linux static binary: it never sees Android's trust
+        // store, so point it at our PEM bundle built from system cacerts.
+        // A user-provided SSL_CERT_FILE always wins.
+        runCatching { museCaBundleFile() }.getOrNull()?.let { bundle ->
+            if (bundle.exists() && bundle.length() > 1024) {
+                env.putIfAbsent("SSL_CERT_FILE", bundle.absolutePath)
+            }
+        }
         env["HOME"] = homeDir.absolutePath
         env["PREFIX"] = runtimeDir.absolutePath
         env["XDG_CONFIG_HOME"] = File(homeDir, ".config").absolutePath
@@ -2138,6 +2146,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                     log(msg)
                     emitMuseStatus()
                 }
+                val caStatus = museCaBundleStatus()
+                log("Muse CA bundle: ${caStatus["certCount"]} certs at ${caStatus["path"]} ${caStatus["error"] ?: ""}")
                 // Sanity: the installed binary must execute (`--version`).
                 val probe = MuseRuntime.version(res.binaryFile, homeDir, buildEnv())
                 museInstallPhase = "ready"
@@ -2219,6 +2229,34 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
      */
     fun museNetworkDiag(): Map<String, Any?> = MuseNetworkDiag.diagnose()
 
+    private fun museConfigDir(): File =
+        File(homeDir, ".config/muse").apply { mkdirs() }
+
+    /** Lazily (re)builds the PEM CA bundle; safe to call on every turn. */
+    fun museCaBundleFile(): File {
+        return try {
+            MuseCaBundle.ensureBundle(museConfigDir()).file
+        } catch (t: Throwable) {
+            log("[muse-auth] CA bundle build failed: ${t.message ?: t.toString()}")
+            File(museConfigDir(), MuseCaBundle.BUNDLE_NAME)
+        }
+    }
+
+    fun museCaBundleStatus(): Map<String, Any?> {
+        return try {
+            val res = MuseCaBundle.ensureBundle(museConfigDir())
+            mapOf(
+                "path" to res.file.absolutePath,
+                "certCount" to res.certCount,
+                "size" to res.file.length(),
+                "regenerated" to res.regenerated,
+                "systemDirs" to MuseCaBundle.systemCaDirs().map { it.absolutePath },
+            )
+        } catch (t: Throwable) {
+            mapOf("error" to (t.message ?: t.toString()))
+        }
+    }
+
     fun museLoginPreflight(): Map<String, Any?> {
         val bin = museBinaryFile
         val report = LinkedHashMap<String, Any?>()
@@ -2286,6 +2324,12 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         }
         report["networkOk"] = netOk
         report["networkDetail"] = netDetail
+        val caStatus = museCaBundleStatus()
+        report["caBundlePath"] = caStatus["path"]
+        report["caBundleCerts"] = caStatus["certCount"]
+        report["caBundleError"] = caStatus["error"]
+        report["caBundleOk"] = (caStatus["certCount"] as? Number)?.toInt()?.let { it > 0 } ?: false
+        log("[muse-auth] preflight: CA bundle path=${caStatus["path"]} certs=${caStatus["certCount"]} error=${caStatus["error"]}")
         report["recommendation"] = when {
             !bin.canExecute() -> "Install the muse binary first (Settings → Muse Code Subscription → Install)."
             !(report["versionOk"] as Boolean) -> "The muse binary exists but does not execute (exit=$versionCode). Reinstall it; output: $versionOut"
