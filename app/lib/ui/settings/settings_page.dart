@@ -324,35 +324,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'AI Agent Backend',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
+                        DropdownButtonFormField<AgentBackend>(
+                          value: museBackend.backend,
+                          decoration: const InputDecoration(
+                            labelText: 'AI Agent Backend',
+                            isDense: true,
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: AgentBackend.antigravity,
+                              child: Text('Antigravity (`agy`)'),
                             ),
-                            SegmentedButton<AgentBackend>(
-                              style: _compactSegStyle,
-                              segments: const [
-                                ButtonSegment(
-                                  value: AgentBackend.antigravity,
-                                  label: Text('Antigravity'),
-                                ),
-                                ButtonSegment(
-                                  value: AgentBackend.muse,
-                                  label: Text('Muse'),
-                                ),
-                              ],
-                              selected: {museBackend.backend},
-                              onSelectionChanged: (s) => ref
-                                  .read(museBackendProvider.notifier)
-                                  .setBackend(s.first),
+                            DropdownMenuItem(
+                              value: AgentBackend.muse,
+                              child: Text('Muse Code subscription'),
                             ),
                           ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              ref
+                                  .read(museBackendProvider.notifier)
+                                  .setBackend(v);
+                            }
+                          },
                         ),
                         const SizedBox(height: 2),
                         Text(
