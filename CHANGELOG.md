@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.79] - 2026-12-03
+
+### Fixed (Blank Inherited CA Env Silently Killed `muse` TLS)
+- **Proven by direct binary reproduction:** with an unreadable `SSL_CERT_FILE`, `muse login` fails with exactly `device flow transport error` + exit 1; with no usable CA at all it reports `error sending request`.
+- `buildEnv` no longer lets a blank/stale inherited `TBH_CA_CERTIFICATES`/`SSL_CERT_FILE` shadow the PEM bundle (the CLI skips the whole platform trust store when the var is set-but-empty). Pure `MuseCaBundle.resolveEnvValue` + unit test; effective values are logged on every login.
+- Preflight/login sheet now show inherited system CA env values.
+
 ## [1.0.78] - 2026-12-03
 
 ### Fixed (Corner the Real `muse login` Transport Failure)

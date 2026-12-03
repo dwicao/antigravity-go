@@ -868,11 +868,26 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         // store, so point it at our PEM bundle built from system cacerts.
         // Its native client checks TBH_CA_CERTIFICATES, SSL_CERT_FILE,
         // SSL_CERT_DIR, ca_bundle, then the OS store — feed all file-based
-        // slots with the same bundle. A user-provided value always wins.
+        // slots with the same bundle.
+        //
+        // A user-provided value wins ONLY when it is non-blank AND points at
+        // a readable non-empty file. A blank/stale inherited value must NOT
+        // shadow our bundle: the CLI explicitly skips the whole platform
+        // trust store when SSL_CERT_FILE is set-but-empty, which surfaces as
+        // `device flow transport error: error sending request` with zero
+        // further detail.
         runCatching { museCaBundleFile() }.getOrNull()?.let { bundle ->
-            if (bundle.exists() && bundle.length() > 1024) {
-                env.putIfAbsent("TBH_CA_CERTIFICATES", bundle.absolutePath)
-                env.putIfAbsent("SSL_CERT_FILE", bundle.absolutePath)
+            MuseCaBundle.resolveEnvValue(env["TBH_CA_CERTIFICATES"], bundle)?.let { v ->
+                if (env["TBH_CA_CERTIFICATES"] != v) {
+                    log("[muse-auth] CA env TBH_CA_CERTIFICATES=${env["TBH_CA_CERTIFICATES"]} -> $v")
+                }
+                env["TBH_CA_CERTIFICATES"] = v
+            }
+            MuseCaBundle.resolveEnvValue(env["SSL_CERT_FILE"], bundle)?.let { v ->
+                if (env["SSL_CERT_FILE"] != v) {
+                    log("[muse-auth] CA env SSL_CERT_FILE=${env["SSL_CERT_FILE"]} -> $v")
+                }
+                env["SSL_CERT_FILE"] = v
             }
         }
         env["HOME"] = homeDir.absolutePath

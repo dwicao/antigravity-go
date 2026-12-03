@@ -664,6 +664,11 @@ class _PreflightCard extends StatelessWidget {
               report['homeDir']?.toString(),
             ),
             row(
+              'Inherited CA env (system)',
+              true,
+              'TBH_CA_CERTIFICATES=${report['systemTbCaCerts'] ?? '(unset)'} | SSL_CERT_FILE=${report['systemSslCertFile'] ?? '(unset)'}',
+            ),
+            row(
               'CA bundle for `muse` (${report['caBundleCerts'] ?? '?'} certs)',
               okOf('caBundleOk'),
               (report['caBundleError']?.toString().isNotEmpty == true)

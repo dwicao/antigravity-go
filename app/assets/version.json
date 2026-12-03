@@ -1,7 +1,7 @@
 {
-  "version": "1.0.78",
+  "version": "1.0.79",
   "buildNumber": 1,
-  "tag": "v1.0.78",
+  "tag": "v1.0.79",
   "changelogUrl": "https://github.com/dwicao/antigravity-go/blob/main/CHANGELOG.md",
-  "releaseNotes": "### Fixed (Corner the Real `muse login` Transport Failure)\n- **Cover every remaining cause after binary forensics (`RuntimeController`, `MuseNetworkDiag`, login sheet):**\n  - Feed **all** file-based CA env slots (`TBH_CA_CERTIFICATES`, `SSL_CERT_FILE`) with the PEM bundle and **log the effective values** on every login attempt, so a missing bundle is visible instead of silent.\n  - New `/etc/resolv.conf` check: the static `muse` binary does libc DNS while Java uses Android netd \u2014 the diagnostic, preflight log, and login sheet now surface whether native DNS config exists, with a terminal command to confirm phone DNS.\n  - One-tap **Copy full diagnosis** (preflight + network + CA bundle) in the login sheet for fast developer round-trips."
+  "releaseNotes": "### Fixed (Blank Inherited CA Env Silently Killed `muse` TLS)\n- **Proven by direct binary reproduction:** with an unreadable `SSL_CERT_FILE`, `muse login` fails with exactly `device flow transport error` + exit 1; with no usable CA at all it reports `error sending request`.\n- `buildEnv` no longer lets a blank/stale inherited `TBH_CA_CERTIFICATES`/`SSL_CERT_FILE` shadow the PEM bundle (the CLI skips the whole platform trust store when the var is set-but-empty). Pure `MuseCaBundle.resolveEnvValue` + unit test; effective values are logged on every login.\n- Preflight/login sheet now show inherited system CA env values."
 }

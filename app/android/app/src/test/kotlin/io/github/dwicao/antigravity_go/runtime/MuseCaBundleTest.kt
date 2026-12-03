@@ -42,6 +42,27 @@ class MuseCaBundleTest {
     }
 
     @Test
+    @Test
+    fun resolveEnvValuePrefersValidInheritedAndFallsBackToBundle() {
+        val dir = createTempDirectory("caenv").toFile().apply { deleteOnExit() }
+        val bundle = File(dir, "bundle.pem").apply { writeText("x".repeat(2048)) }
+        val other = File(dir, "other.pem").apply { writeText("y".repeat(2048)) }
+        val tiny = File(dir, "tiny.pem").apply { writeText("z") }
+        // valid inherited wins
+        assertEquals(other.absolutePath, MuseCaBundle.resolveEnvValue(other.absolutePath, bundle))
+        // blank inherited -> bundle
+        assertEquals(bundle.absolutePath, MuseCaBundle.resolveEnvValue("", bundle))
+        assertEquals(bundle.absolutePath, MuseCaBundle.resolveEnvValue("   ", bundle))
+        assertEquals(bundle.absolutePath, MuseCaBundle.resolveEnvValue(null, bundle))
+        // stale/missing inherited -> bundle
+        assertEquals(bundle.absolutePath, MuseCaBundle.resolveEnvValue("/no/such/file.pem", bundle))
+        assertEquals(bundle.absolutePath, MuseCaBundle.resolveEnvValue(tiny.absolutePath, bundle))
+        // nothing usable -> null (leave env untouched)
+        val missing = File(dir, "missing.pem")
+        assertEquals(null, MuseCaBundle.resolveEnvValue("", missing))
+        assertEquals(null, MuseCaBundle.resolveEnvValue(null, missing))
+    }
+
     fun proxyEnvNeverReturnsBlankValues() {
         for ((k, v) in MuseNetworkDiag.proxyEnv()) {
             assertTrue(k.isNotBlank())

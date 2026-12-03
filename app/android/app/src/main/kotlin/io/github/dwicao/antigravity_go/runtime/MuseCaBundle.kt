@@ -106,4 +106,23 @@ object MuseCaBundle {
         }
         return sb.toString() to count
     }
+
+    /**
+     * Decides the effective CA env value: keep the inherited one only when it
+     * is non-blank AND points at a readable non-empty file; otherwise use our
+     * bundle. Returns null when neither is usable (caller then leaves env
+     * untouched so the CLI falls back to its OS store lookup).
+     */
+    fun resolveEnvValue(inherited: String?, bundle: File): String? {
+        val cur = inherited?.trim().orEmpty()
+        if (cur.isNotEmpty()) {
+            val f = File(cur)
+            if (f.isFile && f.canRead() && f.length() > 1024) return cur
+        }
+        return if (bundle.isFile && bundle.canRead() && bundle.length() > 1024) {
+            bundle.absolutePath
+        } else {
+            null
+        }
+    }
 }
