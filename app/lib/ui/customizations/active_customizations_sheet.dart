@@ -25,14 +25,10 @@ Future<bool> pickAndImportSkillFile(
     pickedFiles = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['md', 'markdown', 'txt'],
-      withData: true,
     );
   } catch (_) {
     try {
-      pickedFiles = await FilePicker.pickFiles(
-        type: FileType.any,
-        withData: true,
-      );
+      pickedFiles = await FilePicker.pickFiles(type: FileType.any);
     } catch (_) {
       pickedFiles = const [];
     }
@@ -56,8 +52,13 @@ Future<bool> pickAndImportSkillFile(
       } catch (_) {}
     }
   }
-  if (raw.trim().isEmpty && pickedFile.bytes != null) {
-    raw = utf8.decode(pickedFile.bytes!, allowMalformed: true);
+  if (raw.trim().isEmpty) {
+    try {
+      final bytes = await pickedFile.readAsBytes();
+      if (bytes.isNotEmpty) {
+        raw = utf8.decode(bytes, allowMalformed: true);
+      }
+    } catch (_) {}
   }
   if (raw.trim().isEmpty) {
     if (context.mounted) {
