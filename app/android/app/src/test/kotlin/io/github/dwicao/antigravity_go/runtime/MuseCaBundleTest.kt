@@ -1,6 +1,7 @@
 package io.github.dwicao.antigravity_go.runtime
 
 import java.io.File
+import kotlin.io.path.createTempDirectory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,7 +9,7 @@ import org.junit.Test
 class MuseCaBundleTest {
     @Test
     fun buildPemBundleSkipsNonCertsAndEmitsPemBlocks() {
-        val dir = createTempDir("cacerts").apply { deleteOnExit() }
+        val dir = createTempDirectory("cacerts").toFile().apply { deleteOnExit() }
         File(dir, "not-a-cert.txt").writeText("hello")
         File(dir, "empty.0").writeBytes(ByteArray(0))
         // Real system dirs are used when present; here we only assert the
@@ -23,7 +24,7 @@ class MuseCaBundleTest {
 
     @Test
     fun ensureBundleCachesByFingerprint() {
-        val config = createTempDir("muse-config").apply { deleteOnExit() }
+        val config = createTempDirectory("muse-config").toFile().apply { deleteOnExit() }
         val first = runCatching { MuseCaBundle.ensureBundle(config) }.getOrNull()
             ?: return // no system CAs on this host (e.g. JVM CI): skip
         assertTrue(first.file.exists())
