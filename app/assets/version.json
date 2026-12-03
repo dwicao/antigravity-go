@@ -1,7 +1,7 @@
 {
-  "version": "1.0.80",
+  "version": "1.0.81",
   "buildNumber": 1,
-  "tag": "v1.0.80",
+  "tag": "v1.0.81",
   "changelogUrl": "https://github.com/dwicao/antigravity-go/blob/main/CHANGELOG.md",
-  "releaseNotes": "### Fixed (Loopback CONNECT Proxy for `muse` DNS on Android)\n- **Root cause cornered:** the static `muse` binary does its own libc DNS, but stock Android has no `/etc/resolv.conf` (confirmed missing on the reporter's phone) \u2014 while Java networking works. Binary forensics also confirmed reqwest honors `HTTPS_PROXY`/`HTTP_PROXY`.\n- New `MuseLocalProxy`: in-app 127.0.0.1 CONNECT proxy (allowlist: `auth.meta.com:443`, `api.meta.ai:443` only; 403/405 otherwise). DNS + TCP happen in Java via Android netd; the proxy only relays TLS bytes. Auto-started for every `muse` child process unless the user already set an explicit proxy.\n- Preflight reports the proxy port, login logs the effective `HTTPS_PROXY`, and the login sheet shows a proxy status row.\n- Added `MuseLocalProxyTest` (start/env, 403/405 guards, full CONNECT-200 byte relay against a loopback stub)."
+  "releaseNotes": "### Fixed (`muse exec` Agent Definition Filesystem IoError)\n- **Canonicalize the `muse` working directory before every turn (`RuntimeController`):** `muse` strictly validates its agent-definition source root \u2014 a symlinked cwd (e.g. `/sdcard` \u2192 `/storage/emulated/0`), reparse point, or unavailable dir aborts the turn with `Agent Definition filesystem source failed: IoError`. The app now resolves to the canonical (physical) path, logs the mapping, and falls back to the app workspace when the requested dir is unusable.\n- **Actionable error hint** in `MuseExecParser.exitEvent` for agent-definition/filesystem failures (retry + workspace guidance) with a unit test."
 }

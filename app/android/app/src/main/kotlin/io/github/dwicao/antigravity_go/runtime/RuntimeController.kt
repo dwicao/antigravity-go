@@ -2580,8 +2580,24 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         cancelledTurns.remove(turnId)
         turnStartedAt[turnId] = System.currentTimeMillis()
         turnReceivedOutput[turnId] = false
-        val effectiveCwd = if (!cwd.isNullOrBlank()) File(cwd) else workspaceDir
-        if (!effectiveCwd.exists()) runCatching { effectiveCwd.mkdirs() }
+        // `muse` validates its Agent Definition source root strictly:
+        // a symlinked cwd (e.g. /sdcard -> /storage/emulated/0), a reparse
+        // point, or a cwd escaping its repository aborts the turn with
+        // `Agent Definition filesystem source failed: IoError`. Resolve to the
+        // canonical (physical) path first; fall back to the app workspace
+        // when the requested dir is unavailable.
+        val requestedCwd = if (!cwd.isNullOrBlank()) File(cwd) else workspaceDir
+        if (!requestedCwd.exists()) runCatching { requestedCwd.mkdirs() }
+        val canonicalCwd = runCatching { requestedCwd.canonicalFile }.getOrDefault(requestedCwd)
+        val effectiveCwd = if (canonicalCwd.exists() && canonicalCwd.isDirectory) {
+            canonicalCwd
+        } else {
+            log("[muse-turn] cwd unavailable (${requestedCwd.absolutePath}); falling back to ${workspaceDir.absolutePath}")
+            workspaceDir
+        }
+        if (effectiveCwd.absolutePath != requestedCwd.absolutePath) {
+            log("[muse-turn] canonical cwd: ${requestedCwd.absolutePath} -> ${effectiveCwd.absolutePath}")
+        }
         val env = buildEnv()
         if (!metaApiKey.isNullOrBlank()) {
             // pay-as-you-go override; subscription flow ignores this.

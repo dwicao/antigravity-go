@@ -158,6 +158,18 @@ class MuseExecParser {
         requiresAuth: true,
       );
     }
+    final lower = detail.toLowerCase();
+    if (lower.contains('agent definition') &&
+        (lower.contains('filesystem') ||
+            lower.contains('ioerror') ||
+            lower.contains('io error'))) {
+      return AgyErrorEvent(
+        message: detail.isNotEmpty
+            ? 'muse could not use the workspace folder as its agent source: $detail\nHint: the project folder may be a symlink (e.g. /sdcard), unreadable, or outside its repository. The app now resolves symlinks automatically — retry; if it persists, switch the session workspace to the app workspace or a plain folder, then chat again.'
+            : 'muse could not use the workspace folder as its agent source.\nHint: the project folder may be a symlink (e.g. /sdcard), unreadable, or outside its repository. Switch the session workspace to the app workspace or a plain folder, then chat again.',
+        code: code,
+      );
+    }
     if (code == 2) {
       return AgyErrorEvent(
         message: detail.isNotEmpty

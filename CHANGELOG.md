@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.81] - 2026-12-03
+
+### Fixed (`muse exec` Agent Definition Filesystem IoError)
+- **Canonicalize the `muse` working directory before every turn (`RuntimeController`):** `muse` strictly validates its agent-definition source root — a symlinked cwd (e.g. `/sdcard` → `/storage/emulated/0`), reparse point, or unavailable dir aborts the turn with `Agent Definition filesystem source failed: IoError`. The app now resolves to the canonical (physical) path, logs the mapping, and falls back to the app workspace when the requested dir is unusable.
+- **Actionable error hint** in `MuseExecParser.exitEvent` for agent-definition/filesystem failures (retry + workspace guidance) with a unit test.
+
 ## [1.0.80] - 2026-12-03
 
 ### Fixed (Loopback CONNECT Proxy for `muse` DNS on Android)

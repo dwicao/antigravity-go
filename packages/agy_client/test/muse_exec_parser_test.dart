@@ -70,6 +70,17 @@ void main() {
       );
     });
 
+    test('maps agent-definition filesystem errors to actionable hints', () {
+      final evt = MuseExecParser.exitEvent(
+        1,
+        'Agent Definition filesystem source failed: IoError',
+      );
+      expect(evt, isA<AgyErrorEvent>());
+      final err = evt! as AgyErrorEvent;
+      expect(err.requiresAuth, isFalse);
+      expect(err.message, contains('symlink'));
+    });
+
     test('maps exit codes to error events', () {
       expect(MuseExecParser.exitEvent(0, ''), isNull);
       expect(MuseExecParser.exitEvent(137, ''), isNull);
