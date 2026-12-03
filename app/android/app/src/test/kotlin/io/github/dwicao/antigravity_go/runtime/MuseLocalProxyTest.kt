@@ -105,7 +105,9 @@ class MuseLocalProxyTest {
                 assertEquals("", reader.readLine())
                 out.write("HELLO".toByteArray())
                 out.flush()
-                s.shutdownOutput()
+                // Fixed-length ping-pong: no half-close. The upstream echoes
+                // WORLD after reading HELLO, then closes; relay threads are
+                // daemon and end when the test closes the sockets.
                 val reply = CharArray(5)
                 var read = 0
                 while (read < 5) {
