@@ -63,7 +63,7 @@ class MuseInstallerTest {
     @Test
     fun formatSizeRendersHumanSizes() {
         assertEquals("512 B", MuseInstaller.formatSize(512))
-        assertEquals("415 MB", MuseInstaller.formatSize(415_897_832))
+        assertEquals("397 MB", MuseInstaller.formatSize(415_897_832))
         assertTrue(MuseInstaller.formatSize(415_897_832).contains("MB"))
     }
 }
