@@ -866,9 +866,12 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         }
         // `muse` is a Linux static binary: it never sees Android's trust
         // store, so point it at our PEM bundle built from system cacerts.
-        // A user-provided SSL_CERT_FILE always wins.
+        // Its native client checks TBH_CA_CERTIFICATES, SSL_CERT_FILE,
+        // SSL_CERT_DIR, ca_bundle, then the OS store — feed all file-based
+        // slots with the same bundle. A user-provided value always wins.
         runCatching { museCaBundleFile() }.getOrNull()?.let { bundle ->
             if (bundle.exists() && bundle.length() > 1024) {
+                env.putIfAbsent("TBH_CA_CERTIFICATES", bundle.absolutePath)
                 env.putIfAbsent("SSL_CERT_FILE", bundle.absolutePath)
             }
         }
@@ -2329,7 +2332,9 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         report["caBundleCerts"] = caStatus["certCount"]
         report["caBundleError"] = caStatus["error"]
         report["caBundleOk"] = (caStatus["certCount"] as? Number)?.toInt()?.let { it > 0 } ?: false
-        log("[muse-auth] preflight: CA bundle path=${caStatus["path"]} certs=${caStatus["certCount"]} error=${caStatus["error"]}")
+        val resolv = MuseNetworkDiag.resolvConfStatus()
+                log("[muse-auth] preflight: resolv.conf path=${resolv["path"]} readable=${resolv["readable"]} nameservers=${resolv["nameservers"]}")
+                log("[muse-auth] preflight: CA bundle path=${caStatus["path"]} certs=${caStatus["certCount"]} error=${caStatus["error"]}")
         report["recommendation"] = when {
             !bin.canExecute() -> "Install the muse binary first (Settings → Muse Code Subscription → Install)."
             !(report["versionOk"] as Boolean) -> "The muse binary exists but does not execute (exit=$versionCode). Reinstall it; output: $versionOut"
@@ -2393,6 +2398,9 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                 log("[muse-auth] preflight: home=${pre["homeDir"]} writable=${pre["homeWritable"]}")
                 log("[muse-auth] preflight: --version exit=${pre["versionExitCode"]} output=${pre["versionOutput"]}")
                 log("[muse-auth] preflight: network ok=${pre["networkOk"]} (${pre["networkDetail"]})")
+                val effEnv = buildEnv()
+                log("[muse-auth] env for muse: TBH_CA_CERTIFICATES=${effEnv["TBH_CA_CERTIFICATES"]} SSL_CERT_FILE=${effEnv["SSL_CERT_FILE"]} HOME=${effEnv["HOME"]} PATH_HEAD=${effEnv["PATH"]?.take(120)}")
+                emit(mapOf("kind" to "muse_auth_log", "logLine" to "env: TBH_CA_CERTIFICATES=${effEnv["TBH_CA_CERTIFICATES"]} SSL_CERT_FILE=${effEnv["SSL_CERT_FILE"]}"))
                 if (pre["versionOk"] != true) {
                     val msg = "muse preflight FAILED: ${pre["recommendation"]}"
                     log("[muse-auth] $msg")

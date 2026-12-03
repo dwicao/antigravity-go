@@ -2,6 +2,14 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.78] - 2026-12-03
+
+### Fixed (Corner the Real `muse login` Transport Failure)
+- **Cover every remaining cause after binary forensics (`RuntimeController`, `MuseNetworkDiag`, login sheet):**
+  - Feed **all** file-based CA env slots (`TBH_CA_CERTIFICATES`, `SSL_CERT_FILE`) with the PEM bundle and **log the effective values** on every login attempt, so a missing bundle is visible instead of silent.
+  - New `/etc/resolv.conf` check: the static `muse` binary does libc DNS while Java uses Android netd — the diagnostic, preflight log, and login sheet now surface whether native DNS config exists, with a terminal command to confirm phone DNS.
+  - One-tap **Copy full diagnosis** (preflight + network + CA bundle) in the login sheet for fast developer round-trips.
+
 ## [1.0.77] - 2026-12-03
 
 ### Fixed (Real Root Cause: `muse` Binary Can't See Android System CAs)

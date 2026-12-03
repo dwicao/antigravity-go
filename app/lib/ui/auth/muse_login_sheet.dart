@@ -278,6 +278,40 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
               const SizedBox(height: 8),
               _NetworkDiagCard(report: _netDiag!),
             ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final pre = await ref
+                    .read(museAuthProvider.notifier)
+                    .runPreflight();
+                final net = await ref
+                    .read(museAuthProvider.notifier)
+                    .runNetworkDiag();
+                final ca = await ref
+                    .read(museAuthProvider.notifier)
+                    .caBundleStatus();
+                if (!context.mounted) return;
+                final buf = StringBuffer()
+                  ..writeln('=== muse preflight ===');
+                pre.forEach((k, v) => buf.writeln('$k: $v'));
+                buf.writeln('=== network diag ===');
+                net.forEach((k, v) => buf.writeln('$k: $v'));
+                buf
+                  ..writeln('=== CA bundle ===')
+                  ..writeln('$ca');
+                final text = buf.toString();
+                Clipboard.setData(ClipboardData(text: text));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Full diagnosis copied — paste it to the developer',
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.content_copy_outlined, size: 18),
+              label: const Text('Copy full diagnosis for developer'),
+            ),
             if (_showLogs) ...[
               const SizedBox(height: 8),
               _MuseAuthLogView(),
@@ -808,7 +842,8 @@ class _NetworkDiagCard extends StatelessWidget {
                       'tcp',
                       'tls',
                       'devicePost',
-                      'api'
+                      'api',
+                      'resolvConf'
                     ]) {
                       final raw = report[k];
                       final m = raw is Map
@@ -835,6 +870,7 @@ class _NetworkDiagCard extends StatelessWidget {
             stage('3 · TLS handshake + cert dates', 'tls'),
             stage('4 · Device-flow POST (login first step)', 'devicePost'),
             stage('5 · api.meta.ai (turns path)', 'api'),
+            stage('6 · /etc/resolv.conf (native DNS for muse)', 'resolvConf'),
             const SizedBox(height: 6),
             Text(
               'Recommendation: ${report['recommendation']?.toString() ?? '-'}',
