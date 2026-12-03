@@ -2,6 +2,15 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.76] - 2026-12-03
+
+### Fixed (Diagnose `device flow transport error` on Muse Login)
+- **Staged network diagnostics for `muse login` (`MuseNetworkDiag`, login sheet):**
+  - New **Run network diagnostic** button in the Muse login sheet probing each stage separately — DNS, TCP 443, TLS handshake (+ peer cert dates vs phone clock), the real device-authorization POST, and `api.meta.ai` — with per-stage detail, ms timing, copyable report, and a concrete recommendation (DNS/VPN/ad-block, wrong clock, Wi-Fi vs mobile data).
+  - `muse` child processes now inherit JVM proxy vars (`HTTPS_PROXY`/`HTTP_PROXY`) when the environment lacks them, so proxy users can log in too.
+  - New error hints for `device flow` / `transport` / `error sending request` and TLS/certificate failures pointing at the diagnostic + phone clock + terminal fallback.
+  - Added `MuseNetworkDiagTest` (structure + proxy-env tests).
+
 ## [1.0.75] - 2026-12-03
 
 ### Fixed (Verbose `muse login` Diagnostics + Interactive Terminal Login)
