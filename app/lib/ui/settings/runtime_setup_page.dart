@@ -261,8 +261,6 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             ),
           ),
           const SizedBox(height: 14),
-          _MuseRuntimeCard(),
-          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -304,6 +302,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
               ),
             ),
           ),
+          const SizedBox(height: 14),
+          _MuseRuntimeCard(),
         ],
       ),
     );
