@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import '../models/chat_event.dart';
 import '../models/muse_backend.dart';
-import '../models/usage_quota.dart';
 
 /// Parses JSONL lines emitted by `muse exec --json` into [AgyChatEvent]s.
 ///
@@ -200,7 +199,6 @@ class MuseExecParser {
     String? weeklyReset;
     final pctRe = RegExp(r'(\d+(?:\.\d+)?)\s*%');
     final lines = text.split('\n');
-    var sawFiveHour = false;
     var sawWeekly = false;
     for (final line in lines) {
       final lower = line.toLowerCase();
@@ -208,7 +206,6 @@ class MuseExecParser {
           lower.contains('5 hour') ||
           lower.contains('five-hour');
       final isWeekly = lower.contains('week');
-      if (isFive) sawFiveHour = true;
       if (isWeekly) sawWeekly = true;
       final m = pctRe.firstMatch(line);
       if (m != null) {

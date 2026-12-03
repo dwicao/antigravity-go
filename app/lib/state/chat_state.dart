@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../auth/muse_auth_service.dart';
 import '../remote/muse_runner.dart';
 import '../remote/openai_compat_runner.dart';
 import '../remote/ssh_agy_runner.dart';

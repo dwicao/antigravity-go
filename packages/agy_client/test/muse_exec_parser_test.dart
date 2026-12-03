@@ -45,8 +45,8 @@ void main() {
         '{"schema_version":1,"payload_type":"approval_wait.effect.started","payload":{"kind":"approval_wait_effect","run_id":"r1","record":{"kind":"x","pending_action_id":"a1","task_id":"t1","tool_call_id":"c2","tool_name":"bash"}}}',
       );
       expect(wait, isA<AgyErrorEvent>());
-      expect((wait! as AgyErrorEvent).requiresAuth, isFalse);
-      expect((wait! as AgyErrorEvent).message, contains('bash'));
+      expect((wait as AgyErrorEvent).requiresAuth, isFalse);
+      expect((wait as AgyErrorEvent).message, contains('bash'));
     });
 
     test('ignores blank lines, non-JSON, and unknown payload types', () {
