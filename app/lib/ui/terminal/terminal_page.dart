@@ -14,7 +14,11 @@ import '../../state/runtime_state.dart';
 import '../../state/usage_state.dart';
 
 class TerminalPage extends ConsumerStatefulWidget {
-  const TerminalPage({super.key});
+  const TerminalPage({super.key, this.initialCommand});
+
+  /// Optional shell command auto-typed + executed once the PTY is ready
+  /// (e.g. `muse login` for interactive subscription sign-in).
+  final String? initialCommand;
 
   @override
   ConsumerState<TerminalPage> createState() => _TerminalPageState();
@@ -78,6 +82,14 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
     );
     if (mounted) {
       setState(() => _sessionActive = true);
+      final cmd = widget.initialCommand?.trim();
+      if (cmd != null && cmd.isNotEmpty) {
+        // Let the shell settle, then type + execute the command.
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (!mounted) return;
+        _terminal.write('\r\n\$ $cmd\r\n');
+        await RuntimeBridge.instance.writeTerminalInput(_sessionId, '$cmd\n');
+      }
     }
   }
 

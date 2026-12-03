@@ -2206,36 +2206,213 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         )
     }
 
+    private val museUrlRegex = Regex("https://[^\\s\\)\\]>\"']+")
+
+    /**
+     * Verbose preflight for `muse login`: verifies the binary actually executes
+     * (`--version`), HOME/config writability, and network reachability before
+     * attempting the interactive browser flow. Every check is logged so a
+     * failure is diagnosable from the runtime logs alone.
+     */
+    fun museLoginPreflight(): Map<String, Any?> {
+        val bin = museBinaryFile
+        val report = LinkedHashMap<String, Any?>()
+        report["binaryPath"] = if (bin.exists()) bin.absolutePath else null
+        report["binaryExists"] = bin.exists()
+        report["binaryExecutable"] = bin.canExecute()
+        report["binarySize"] = if (bin.exists()) bin.length() else 0L
+        val home = homeDir
+        report["homeDir"] = home.absolutePath
+        report["homeWritable"] = try {
+            home.mkdirs()
+            val probe = File(home, ".muse-write-probe")
+            probe.writeText("ok")
+            val ok = probe.exists()
+            probe.delete()
+            ok
+        } catch (t: Throwable) {
+            report["homeWriteError"] = (t.message ?: t.toString())
+            false
+        }
+        val env = buildEnv()
+        var versionOut = ""
+        var versionCode = -1
+        if (bin.canExecute()) {
+            try {
+                val pb = ProcessBuilder(listOf(bin.absolutePath, "--version"))
+                pb.directory(workspaceDir)
+                pb.environment().putAll(env)
+                pb.redirectErrorStream(true)
+                val proc = pb.start()
+                val finished = proc.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
+                versionOut = try {
+                    proc.inputStream.bufferedReader().readText()
+                } catch (_: Throwable) {
+                    ""
+                }.trim().take(2000)
+                versionCode = if (finished) proc.exitValue() else {
+                    proc.destroyForcibly()
+                    124
+                }
+            } catch (t: Throwable) {
+                versionOut = (t.message ?: t.toString()).take(500)
+            }
+        }
+        report["versionExitCode"] = versionCode
+        report["versionOutput"] = versionOut
+        report["versionOk"] = versionCode == 0 && versionOut.isNotBlank()
+        var netOk = false
+        var netDetail = ""
+        try {
+            val conn = (java.net.URL(MuseInstaller.channelUrl()).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                setRequestProperty("User-Agent", "muse-code/launcher-4")
+            }
+            try {
+                val code = conn.responseCode
+                netOk = code in 200..299
+                netDetail = "HTTP $code ${MuseInstaller.channelUrl()}"
+            } finally {
+                conn.disconnect()
+            }
+        } catch (t: Throwable) {
+            netDetail = (t.message ?: t.toString()).take(300)
+        }
+        report["networkOk"] = netOk
+        report["networkDetail"] = netDetail
+        report["recommendation"] = when {
+            !bin.canExecute() -> "Install the muse binary first (Settings → Muse Code Subscription → Install)."
+            !(report["versionOk"] as Boolean) -> "The muse binary exists but does not execute (exit=$versionCode). Reinstall it; output: $versionOut"
+            !netOk -> "No network to api.meta.ai ($netDetail). Check connectivity/VPN, then retry."
+            else -> "Ready for `muse login`. NOTE: Meta's browser sign-in needs an interactive terminal — if background login fails, use the in-app Terminal instead."
+        }
+        return report
+    }
+
+    /**
+     * Builds the verbose, actionable error message for a failed `muse login`,
+     * including stdout/stderr tails and a next-step hint matched on patterns.
+     */
+    fun buildMuseLoginError(
+        code: Int,
+        stdoutTail: List<String>,
+        stderrTail: List<String>,
+        timedOut: Boolean,
+    ): String {
+        val combined = (stdoutTail + stderrTail).joinToString("\n")
+        val lower = combined.lowercase()
+        val hint = when {
+            timedOut -> "Timed out after 180s waiting for the interactive browser approval. `muse login` needs a browser + TTY: open the in-app Terminal and run `muse login` there instead."
+            lower.contains("already") && lower.contains("log") -> "Meta reports an existing session — tap Verify to confirm, or run `muse logout` in the terminal first."
+            lower.contains("browser") || lower.contains("tty") || lower.contains("terminal") || lower.contains("interactive") -> "The CLI needs an interactive browser/terminal it cannot open in the background. Open the in-app Terminal and run `muse login` there."
+            lower.contains("network") || lower.contains("econn") || lower.contains("timeout") || lower.contains("dns") || lower.contains("enotfound") || lower.contains("socket") -> "Network error reaching Meta. Check connectivity/VPN and retry."
+            lower.contains("permission") || lower.contains("eacces") || lower.contains("denied") -> "Filesystem permission error. Reinstall `muse` from Settings (fresh binary + home perms)."
+            lower.contains("not found") || lower.contains("enoent") || lower.contains("no such file") -> "A helper/binary is missing inside the CLI install. Reinstall `muse` from Settings."
+            else -> "No actionable pattern matched — full output is in Runtime Logs (filter [muse-auth]). If this persists, log in via the in-app Terminal (`muse login`) where you can interact with it."
+        }
+        val tailOut = if (stdoutTail.isNotEmpty()) {
+            "\n--- stdout (last ${stdoutTail.size}) ---\n" + stdoutTail.joinToString("\n").take(3000)
+        } else {
+            ""
+        }
+        val tailErr = if (stderrTail.isNotEmpty()) {
+            "\n--- stderr (last ${stderrTail.size}) ---\n" + stderrTail.joinToString("\n").take(3000)
+        } else {
+            ""
+        }
+        return "muse login exited with code $code.$tailOut$tailErr\nHint: $hint"
+    }
+
     fun museStartLogin() {
         val bin = museBinaryFile
         if (!bin.canExecute()) {
-            emit(mapOf("kind" to "muse_auth_error", "logLine" to "muse binary is not installed"))
+            val msg = "muse binary is not installed or not executable: ${bin.absolutePath}"
+            log("[muse-auth] $msg")
+            emit(mapOf("kind" to "muse_auth_error", "logLine" to msg))
             return
         }
         executor.submit {
             try {
                 museLoginProcess?.destroyForcibly()
-                log("Starting Muse Code subscription login via `muse login`…")
+                // --- Preflight (all verbose, all logged) ---
+                log("[muse-auth] Starting Muse Code subscription login via `muse login`…")
+                val pre = museLoginPreflight()
+                log("[muse-auth] preflight: binary=${pre["binaryPath"]} executable=${pre["binaryExecutable"]} size=${pre["binarySize"]}")
+                log("[muse-auth] preflight: home=${pre["homeDir"]} writable=${pre["homeWritable"]}")
+                log("[muse-auth] preflight: --version exit=${pre["versionExitCode"]} output=${pre["versionOutput"]}")
+                log("[muse-auth] preflight: network ok=${pre["networkOk"]} (${pre["networkDetail"]})")
+                if (pre["versionOk"] != true) {
+                    val msg = "muse preflight FAILED: ${pre["recommendation"]}"
+                    log("[muse-auth] $msg")
+                    emit(mapOf("kind" to "muse_auth_error", "logLine" to msg))
+                    return@submit
+                }
+                emit(mapOf("kind" to "muse_auth_log", "logLine" to "preflight OK: ${pre["versionOutput"]} | net=${pre["networkDetail"]}"))
                 val pb = ProcessBuilder(listOf(bin.absolutePath, "login"))
                 pb.directory(workspaceDir)
                 val env = buildEnv()
                 pb.environment().putAll(env)
-                pb.redirectErrorStream(true)
+                // Keep stdout/stderr SEPARATE so error text is never lost in merging.
+                pb.redirectErrorStream(false)
                 val proc = pb.start()
                 museLoginProcess = proc
-                val reader = BufferedReader(InputStreamReader(proc.inputStream))
-                // Meta device flow prints a verification URI + user code; also
-                // surface OAuth/browser approval URLs when present.
-                val urlRegex = Regex("https://[^\\s\\)\\]>\"']+")
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    val l = line ?: continue
-                    log("[muse-auth] $l")
-                    urlRegex.find(l)?.value?.let { url ->
-                        emit(mapOf("kind" to "muse_auth_url", "logLine" to url))
-                    }
+                val stdoutTail = ArrayDeque<String>()
+                val stderrTail = ArrayDeque<String>()
+                fun pushTail(q: ArrayDeque<String>, line: String) {
+                    q.addLast(line)
+                    while (q.size > 40) q.removeFirst()
                 }
-                val code = proc.waitFor()
+                val outReader = executor.submit {
+                    try {
+                        BufferedReader(InputStreamReader(proc.inputStream)).use { r ->
+                            var line: String?
+                            while (r.readLine().also { line = it } != null) {
+                                val l = line ?: continue
+                                pushTail(stdoutTail, l)
+                                log("[muse-auth|out] $l")
+                                museUrlRegex.find(l)?.value?.let { url ->
+                                    emit(mapOf("kind" to "muse_auth_url", "logLine" to url))
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }
+                val errReader = executor.submit {
+                    try {
+                        BufferedReader(InputStreamReader(proc.errorStream)).use { r ->
+                            var line: String?
+                            while (r.readLine().also { line = it } != null) {
+                                val l = line ?: continue
+                                pushTail(stderrTail, l)
+                                log("[muse-auth|err] $l")
+                                museUrlRegex.find(l)?.value?.let { url ->
+                                    emit(mapOf("kind" to "muse_auth_url", "logLine" to url))
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {}
+                }
+                // `muse login` needs an interactive browser/TTY; bound the wait
+                // so a headless stall becomes a clear error instead of a hang.
+                val finished = proc.waitFor(180, java.util.concurrent.TimeUnit.SECONDS)
+                if (!finished) {
+                    proc.destroyForcibly()
+                    runCatching { outReader.get(2, java.util.concurrent.TimeUnit.SECONDS) }
+                    runCatching { errReader.get(2, java.util.concurrent.TimeUnit.SECONDS) }
+                    val msg = buildMuseLoginError(
+                        code = 124,
+                        stdoutTail = stdoutTail.toList(),
+                        stderrTail = stderrTail.toList(),
+                        timedOut = true,
+                    )
+                    log("[muse-auth] $msg")
+                    emit(mapOf("kind" to "muse_auth_error", "logLine" to msg))
+                    return@submit
+                }
+                runCatching { outReader.get(5, java.util.concurrent.TimeUnit.SECONDS) }
+                runCatching { errReader.get(5, java.util.concurrent.TimeUnit.SECONDS) }
+                val code = proc.exitValue()
                 if (code == 0) {
                     val status = museVerifyAuth()
                     if (status["isAuthenticated"] == true) {
@@ -2245,10 +2422,19 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                         emit(mapOf("kind" to "muse_auth_completed"))
                     }
                 } else {
-                    emit(mapOf("kind" to "muse_auth_error", "logLine" to "muse login exited with code $code"))
+                    val msg = buildMuseLoginError(
+                        code = code,
+                        stdoutTail = stdoutTail.toList(),
+                        stderrTail = stderrTail.toList(),
+                        timedOut = false,
+                    )
+                    log("[muse-auth] $msg")
+                    emit(mapOf("kind" to "muse_auth_error", "logLine" to msg))
                 }
             } catch (t: Throwable) {
-                emit(mapOf("kind" to "muse_auth_error", "logLine" to (t.message ?: t.toString())))
+                val msg = "muse login crashed before/during spawn: ${t.message ?: t.toString()}"
+                log("[muse-auth] $msg")
+                emit(mapOf("kind" to "muse_auth_error", "logLine" to msg))
             } finally {
                 museLoginProcess = null
             }
