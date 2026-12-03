@@ -669,6 +669,11 @@ class _PreflightCard extends StatelessWidget {
               'TBH_CA_CERTIFICATES=${report['systemTbCaCerts'] ?? '(unset)'} | SSL_CERT_FILE=${report['systemSslCertFile'] ?? '(unset)'}',
             ),
             row(
+              'Loopback proxy for muse (DNS fix)',
+              (report['proxyPort'] as num? ?? -1) > 0,
+              'port=${report['proxyPort'] ?? '?'} ${report['proxyError'] ?? ''}',
+            ),
+            row(
               'CA bundle for `muse` (${report['caBundleCerts'] ?? '?'} certs)',
               okOf('caBundleOk'),
               (report['caBundleError']?.toString().isNotEmpty == true)

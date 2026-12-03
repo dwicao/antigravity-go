@@ -2,6 +2,14 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.80] - 2026-12-03
+
+### Fixed (Loopback CONNECT Proxy for `muse` DNS on Android)
+- **Root cause cornered:** the static `muse` binary does its own libc DNS, but stock Android has no `/etc/resolv.conf` (confirmed missing on the reporter's phone) — while Java networking works. Binary forensics also confirmed reqwest honors `HTTPS_PROXY`/`HTTP_PROXY`.
+- New `MuseLocalProxy`: in-app 127.0.0.1 CONNECT proxy (allowlist: `auth.meta.com:443`, `api.meta.ai:443` only; 403/405 otherwise). DNS + TCP happen in Java via Android netd; the proxy only relays TLS bytes. Auto-started for every `muse` child process unless the user already set an explicit proxy.
+- Preflight reports the proxy port, login logs the effective `HTTPS_PROXY`, and the login sheet shows a proxy status row.
+- Added `MuseLocalProxyTest` (start/env, 403/405 guards, full CONNECT-200 byte relay against a loopback stub).
+
 ## [1.0.79] - 2026-12-03
 
 ### Fixed (Blank Inherited CA Env Silently Killed `muse` TLS)

@@ -541,6 +541,7 @@ class RuntimeController private constructor(private val appContext: Context) {
         for ((_, stream) in museTurns) {
             runCatching { stream.cancel() }
         }
+        runCatching { MuseLocalProxy.stop() }
         museTurns.clear()
         museTurnMeta.clear()
         for ((_, proc) in activeTurns) {
@@ -876,6 +877,27 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         // trust store when SSL_CERT_FILE is set-but-empty, which surfaces as
         // `device flow transport error: error sending request` with zero
         // further detail.
+        // Loopback CONNECT proxy: lets the static `muse` binary reach Meta
+        // even when its own libc DNS cannot work (no /etc/resolv.conf on
+        // Android). DNS+TCP happen in Java (Android netd); the proxy only
+        // relays TLS to auth.meta.com/api.meta.ai. An explicit user proxy
+        // (HTTPS_PROXY/HTTP_PROXY already in env) always wins.
+        val hasUserProxy = !env["HTTPS_PROXY"].isNullOrBlank() ||
+            !env["HTTP_PROXY"].isNullOrBlank() ||
+            !env["https_proxy"].isNullOrBlank() ||
+            !env["http_proxy"].isNullOrBlank()
+        if (!hasUserProxy) {
+            val p = runCatching { MuseLocalProxy.ensureStarted() }.getOrDefault(-1)
+            if (p > 0) {
+                val url = "http://127.0.0.1:$p"
+                env.putIfAbsent("HTTPS_PROXY", url)
+                env.putIfAbsent("HTTP_PROXY", url)
+                env.putIfAbsent("https_proxy", url)
+                env.putIfAbsent("http_proxy", url)
+                env.putIfAbsent("NO_PROXY", "localhost,127.0.0.1")
+                env.putIfAbsent("no_proxy", "localhost,127.0.0.1")
+            }
+        }
         runCatching { museCaBundleFile() }.getOrNull()?.let { bundle ->
             MuseCaBundle.resolveEnvValue(env["TBH_CA_CERTIFICATES"], bundle)?.let { v ->
                 if (env["TBH_CA_CERTIFICATES"] != v) {
@@ -2340,6 +2362,10 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         } catch (t: Throwable) {
             netDetail = (t.message ?: t.toString()).take(300)
         }
+        val proxyPort = runCatching { MuseLocalProxy.ensureStarted() }.getOrDefault(-1)
+        report["proxyPort"] = proxyPort
+        report["proxyError"] = MuseLocalProxy.lastError
+        report["proxyOk"] = proxyPort > 0
         report["networkOk"] = netOk
         report["networkDetail"] = netDetail
         val caStatus = museCaBundleStatus()
@@ -2415,7 +2441,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                 log("[muse-auth] preflight: network ok=${pre["networkOk"]} (${pre["networkDetail"]})")
                 val effEnv = buildEnv()
                 log("[muse-auth] env for muse: TBH_CA_CERTIFICATES=${effEnv["TBH_CA_CERTIFICATES"]} SSL_CERT_FILE=${effEnv["SSL_CERT_FILE"]} HOME=${effEnv["HOME"]} PATH_HEAD=${effEnv["PATH"]?.take(120)}")
-                emit(mapOf("kind" to "muse_auth_log", "logLine" to "env: TBH_CA_CERTIFICATES=${effEnv["TBH_CA_CERTIFICATES"]} SSL_CERT_FILE=${effEnv["SSL_CERT_FILE"]}"))
+                emit(mapOf("kind" to "muse_auth_log", "logLine" to "env: TBH_CA_CERTIFICATES=${effEnv["TBH_CA_CERTIFICATES"]} SSL_CERT_FILE=${effEnv["SSL_CERT_FILE"]} HTTPS_PROXY=${effEnv["HTTPS_PROXY"]}"))
                 if (pre["versionOk"] != true) {
                     val msg = "muse preflight FAILED: ${pre["recommendation"]}"
                     log("[muse-auth] $msg")
