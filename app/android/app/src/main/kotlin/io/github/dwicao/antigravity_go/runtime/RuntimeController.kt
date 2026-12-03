@@ -2571,6 +2571,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         contributorMode: Boolean? = null,
         metaApiKey: String? = null,
         attachments: List<String> = emptyList(),
+        provider: String? = null,
     ) {
         val bin = museBinaryFile
         if (!bin.canExecute()) {
@@ -2623,6 +2624,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             contributorMode = contributorMode,
             imagePaths = attachments,
             workspacePath = effectiveCwd.absolutePath,
+            provider = provider,
         )
         museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
         emitBackgroundTasks()

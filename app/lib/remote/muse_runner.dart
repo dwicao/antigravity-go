@@ -17,6 +17,7 @@ class MusePromptRequest {
     this.contributorMode,
     this.metaApiKey,
     this.attachments = const [],
+    this.provider,
   });
 
   final String prompt;
@@ -27,6 +28,7 @@ class MusePromptRequest {
   final String? approvalMode;
   final bool? contributorMode;
   final String? metaApiKey;
+  final String? provider;
   final List<String> attachments;
 }
 
@@ -122,6 +124,7 @@ class MuseRunner {
         contributorMode: request.contributorMode,
         metaApiKey: request.metaApiKey,
         attachments: request.attachments,
+        provider: request.provider,
       );      await for (final evt in controller.stream) {
         yield evt;
       }

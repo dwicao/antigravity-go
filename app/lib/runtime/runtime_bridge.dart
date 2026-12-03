@@ -424,6 +424,16 @@ class RuntimeBridge {
     }
   }
 
+  Future<void> runMuseEchoSelfTest({
+    required String turnId,
+    String prompt = 'ping',
+  }) async {
+    await _method.invokeMethod<void>('museEchoSelfTest', {
+      'turnId': turnId,
+      'prompt': prompt,
+    });
+  }
+
   Future<void> museLogout() async {
     await _method.invokeMethod<void>('museLogout');
   }
@@ -441,6 +451,7 @@ class RuntimeBridge {
     bool? contributorMode,
     String? metaApiKey,
     List<String> attachments = const [],
+    String? provider,
   }) async {
     await _method.invokeMethod<void>('museStartTurn', {
       'turnId': turnId,
@@ -452,6 +463,7 @@ class RuntimeBridge {
       'approvalMode': ?approvalMode,
       'contributorMode': ?contributorMode,
       'metaApiKey': ?metaApiKey,
+      'provider': ?provider,
       if (attachments.isNotEmpty) 'attachments': attachments,
     });
   }

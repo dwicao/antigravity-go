@@ -4,6 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/muse_auth_service.dart';
 import '../../state/muse_auth_state.dart';
+import 'package:agy_client/agy_client.dart';
+
+import '../../auth/muse_auth_service.dart';
+import '../../remote/muse_runner.dart';
+import '../../state/muse_auth_state.dart';
 import '../../state/muse_backend_state.dart';
 import '../../state/runtime_state.dart';
 import '../terminal/terminal_page.dart';
@@ -38,6 +43,8 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
   bool _preflightBusy = false;
   Map<String, dynamic>? _netDiag;
   bool _netDiagBusy = false;
+  String? _echoResult;
+  bool _echoBusy = false;
 
   @override
   void dispose() {
@@ -277,6 +284,91 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
             if (_netDiag != null) ...[
               const SizedBox(height: 8),
               _NetworkDiagCard(report: _netDiag!),
+            ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _echoBusy
+                  ? null
+                  : () async {
+                      setState(() {
+                        _echoBusy = true;
+                        _echoResult = null;
+                      });
+                      try {
+                        final turnId =
+                            'echo-${DateTime.now().millisecondsSinceEpoch}';
+                        var sawText = false;
+                        await for (final evt
+                            in MuseRunner.instance.runPrompt(
+                          MusePromptRequest(
+                            prompt: 'ping',
+                            workspacePath: '',
+                            provider: 'echo',
+                          ),
+                          turnId,
+                        )) {
+                          if (evt is AgyTextDeltaEvent &&
+                              evt.delta.trim().isNotEmpty) {
+                            sawText = true;
+                          }
+                          if (evt is AgyTurnResultEvent) {
+                            if (mounted) {
+                              setState(() {
+                                _echoResult =
+                                    'Echo OK — agent pipeline works offline on this phone. Reply: ${(evt.response.trim().isNotEmpty ? evt.response.trim() : '(streamed)').substring(0, (evt.response.trim().isNotEmpty ? evt.response.trim() : '(streamed)').length.clamp(0, 120))}';
+                              });
+                            }
+                            break;
+                          }
+                          if (evt is AgyErrorEvent) {
+                            if (mounted) {
+                              setState(() {
+                                _echoResult =
+                                    'Echo FAILED: ${evt.message}';
+                              });
+                            }
+                            break;
+                          }
+                        }
+                        if (mounted && _echoResult == null) {
+                          setState(() {
+                            _echoResult = sawText
+                                ? 'Echo produced output but no turn result — see Runtime Logs.'
+                                : 'Echo produced no output — see Runtime Logs ([muse-auth], [muse-turn]).';
+                          });
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          setState(() {
+                            _echoResult = 'Echo error: $e';
+                          });
+                        }
+                      } finally {
+                        if (mounted) {
+                          setState(() => _echoBusy = false);
+                        }
+                        await MuseRunner.instance.cancelActive();
+                      }
+                    },
+              icon: const Icon(Icons.bug_report_outlined, size: 18),
+              label: Text(
+                _echoBusy ? 'Running echo self-test…' : 'Run echo self-test (no login needed)',
+              ),
+            ),
+            if (_echoResult != null) ...[
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SelectableText(
+                    _echoResult!,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
             ],
             const SizedBox(height: 8),
             OutlinedButton.icon(

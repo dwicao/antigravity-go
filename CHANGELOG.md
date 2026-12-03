@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.83] - 2026-12-03
+
+### Added (Offline Echo Self-Test Pinpoints the IoError Layer)
+- **One-tap `muse exec --provider echo` self-test in the login sheet** (`MuseLocalProxyTest`-style, no login needed): exercises the exact native spawn path, agent-definition load, and sandbox setup. Success proves the on-device environment is fine (problem = auth/session layer); failure with `IoError` + tails pinpoints the environment layer.
+- Threaded a `provider` override through `startMuseTurn` (Dart bridge → native) so echo/preset runs reuse the production turn path.
+
 ## [1.0.82] - 2026-12-03
 
 ### Fixed (Pin Explicit `--workspace` for `muse exec`)

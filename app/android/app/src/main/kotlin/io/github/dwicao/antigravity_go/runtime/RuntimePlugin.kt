@@ -182,6 +182,12 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
             "museLoginPreflight" -> runAsync(result) { ctrl.museLoginPreflight() }
             "museNetworkDiag" -> runAsync(result) { ctrl.museNetworkDiag() }
             "museCaBundleStatus" -> runAsync(result) { ctrl.museCaBundleStatus() }
+            "museEchoSelfTest" -> {
+                val turnId = call.argument<String>("turnId") ?: ""
+                val prompt = call.argument<String>("prompt") ?: "ping"
+                ctrl.runMuseEchoSelfTest(turnId, prompt)
+                result.success(null)
+            }
             "museLogout" -> runAsync(result) {
                 ctrl.museLogout()
                 null
@@ -198,6 +204,7 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
                     contributorMode = call.argument<Boolean>("contributorMode"),
                     metaApiKey = call.argument<String>("metaApiKey"),
                     attachments = call.argument<List<String>>("attachments") ?: emptyList(),
+                    provider = call.argument<String>("provider"),
                 )
                 result.success(null)
             }

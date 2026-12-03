@@ -197,8 +197,12 @@ object MuseRuntime {
         contributorMode: Boolean? = null,
         imagePaths: List<String> = emptyList(),
         workspacePath: String? = null,
+        provider: String? = null,
     ): List<String> {
         val cmd = mutableListOf(binaryPath, "exec", "--json")
+        // Echo provider: exercises the full local pipeline (agent definition
+        // load, sandbox setup, session store) without Meta credentials.
+        if (!provider.isNullOrBlank()) cmd.addAll(listOf("--provider", provider))
         if (!sessionId.isNullOrBlank()) cmd.addAll(listOf("--session-id", sessionId))
         // Explicit --workspace roots policy-gated tools at the physical path
         // instead of relying on the child process cwd (which may differ via
