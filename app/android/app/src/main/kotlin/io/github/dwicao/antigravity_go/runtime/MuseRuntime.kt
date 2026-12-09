@@ -3,6 +3,7 @@ package io.github.dwicao.antigravity_go.runtime
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -225,6 +226,118 @@ object MuseRuntime {
     }
 
     fun newSessionId(): String = UUID.randomUUID().toString()
+
+    /** Result of [resolveWorkspace]: the directory `muse` may safely use. */
+    data class ResolvedWorkspace(
+        val dir: File,
+        val requested: String?,
+        val fellBack: Boolean,
+        val reason: String? = null,
+    )
+
+    // Agent-definition source locations `muse` loads from the workspace
+    // folder. A broken symlink or unreadable directory at any of these
+    // makes the whole turn fail before any output ("Agent Definition
+    // filesystem source failed: IoError") on Android shared storage.
+    private val agentSourceEntries = listOf(
+        ".muse",
+        ".muse/agents",
+        ".agents",
+        ".codex",
+        ".codex/agents",
+        ".claude",
+        ".claude/agents",
+    )
+
+    /**
+     * Resolves the workspace folder handed to `muse exec` as its cwd.
+     *
+     * Session/project workspace strings come from pickers and typed paths:
+     * they may use the `/sdcard` alias, `~/sdcard/...`, a relative path, a
+     * symlink, or a folder the app UID cannot read. Passing any of those
+     * to `muse` verbatim (or silently inheriting the app process cwd when
+     * [ProcessBuilder] directory is missing) makes `muse` fail the turn
+     * with "could not use the workspace folder as its agent source:
+     * Agent Definition filesystem source failed: IoError".
+     *
+     * This canonicalizes the request (resolving symlinks, expanding
+     * aliases), verifies it is a readable directory without broken or
+     * unreadable agent-source entries, and otherwise falls back to the
+     * app-private [fallbackDir] so the turn can still run. Never throws.
+     */
+    fun resolveWorkspace(
+        requested: String?,
+        fallbackDir: File,
+        homeDir: File,
+        externalRoot: String,
+    ): ResolvedWorkspace {
+        fun fallback(reason: String): ResolvedWorkspace {
+            runCatching { fallbackDir.mkdirs() }
+            val dir = runCatching { fallbackDir.canonicalFile }
+                .getOrDefault(fallbackDir)
+            return ResolvedWorkspace(
+                dir = dir,
+                requested = requested?.trim()?.takeIf { it.isNotEmpty() },
+                fellBack = true,
+                reason = reason,
+            )
+        }
+
+        val raw = requested?.trim().orEmpty()
+        if (raw.isEmpty()) return fallback("no workspace selected")
+
+        var expanded = raw
+        when {
+            expanded == "~" -> expanded = homeDir.absolutePath
+            expanded.startsWith("~/") ->
+                expanded = homeDir.absolutePath + expanded.substring(1)
+            expanded == "\$HOME" -> expanded = homeDir.absolutePath
+            expanded.startsWith("\$HOME/") ->
+                expanded = homeDir.absolutePath + expanded.substring(5)
+        }
+        // `/sdcard` is a symlink on most devices and may not exist/resolve
+        // for the app UID; rewrite it (and the `$HOME/sdcard` toolchain
+        // link) onto the real external storage root before canonicalizing.
+        val homeSdcard = File(homeDir, "sdcard").absolutePath
+        expanded = when {
+            expanded == "/sdcard" -> externalRoot
+            expanded.startsWith("/sdcard/") ->
+                externalRoot + expanded.substring("/sdcard".length)
+            expanded == homeSdcard -> externalRoot
+            expanded.startsWith("$homeSdcard/") ->
+                externalRoot + expanded.substring(homeSdcard.length)
+            else -> expanded
+        }
+
+        val candidate = runCatching {
+            val base = File(expanded)
+            (if (base.isAbsolute) base else File(fallbackDir, expanded))
+                .canonicalFile
+        }.getOrNull() ?: return fallback("workspace path cannot be resolved")
+
+        if (candidate.path == "/") {
+            return fallback("workspace is the filesystem root")
+        }
+        if (!candidate.exists()) {
+            return fallback("workspace folder does not exist")
+        }
+        if (!candidate.isDirectory) {
+            return fallback("workspace is not a folder")
+        }
+        if (!candidate.canRead()) {
+            return fallback("workspace folder is not readable")
+        }
+        for (entry in agentSourceEntries) {
+            val f = File(candidate, entry)
+            if (Files.isSymbolicLink(f.toPath()) && !f.exists()) {
+                return fallback("broken symlink at $entry")
+            }
+            if (f.isDirectory && !f.canRead()) {
+                return fallback("unreadable agent folder $entry")
+            }
+        }
+        return ResolvedWorkspace(dir = candidate, requested = raw, fellBack = false)
+    }
 
     private fun runCaptured(
         args: List<String>,

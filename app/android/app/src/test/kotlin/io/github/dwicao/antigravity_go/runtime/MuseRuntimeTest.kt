@@ -1,5 +1,7 @@
 package io.github.dwicao.antigravity_go.runtime
 
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,6 +53,64 @@ class MuseRuntimeTest {
         assertTrue(cmd.contains("abc-123"))
         assertTrue(cmd.contains("--image"))
         assertEquals("continue", cmd.last())
+    }
+
+    @Test
+    fun resolveWorkspaceCanonicalizesAndFallsBack() {
+        val root = Files.createTempDirectory("muse-ws-test").toFile()
+        val fallback = File(root, "app-workspace").apply { mkdirs() }
+        val external = File(root, "sdcard-root").apply { mkdirs() }
+        val home = File(root, "home").apply { mkdirs() }
+        val proj = File(external, "proj").apply { mkdirs() }
+
+        fun resolve(req: String?) = MuseRuntime.resolveWorkspace(
+            requested = req,
+            fallbackDir = fallback,
+            homeDir = home,
+            externalRoot = external.absolutePath,
+        )
+
+        // Blank -> app workspace fallback.
+        val blank = resolve("  ")
+        assertTrue(blank.fellBack)
+        assertEquals(fallback.canonicalPath, blank.dir.canonicalPath)
+
+        // /sdcard alias -> external storage root (no /sdcard on test host).
+        val alias = resolve("/sdcard/proj")
+        assertFalse(alias.fellBack)
+        assertEquals(proj.canonicalPath, alias.dir.canonicalPath)
+
+        // Symlink path -> canonical target.
+        val link = File(root, "link-proj")
+        Files.createSymbolicLink(link.toPath(), proj.toPath())
+        val viaLink = resolve(link.absolutePath)
+        assertFalse(viaLink.fellBack)
+        assertEquals(proj.canonicalPath, viaLink.dir.canonicalPath)
+
+        // Missing path -> fallback, never passed to muse as cwd.
+        assertTrue(resolve("/sdcard/does-not-exist-xyz").fellBack)
+
+        // A regular file is not a workspace.
+        val file = File(root, "file.txt").apply { writeText("x") }
+        assertTrue(resolve(file.absolutePath).fellBack)
+
+        // Filesystem root is never a usable agent-source workspace.
+        assertTrue(resolve("/").fellBack)
+
+        // Relative paths resolve against the app workspace, not process cwd.
+        val relDir = File(fallback, "rel-proj").apply { mkdirs() }
+        val rel = resolve("rel-proj")
+        assertFalse(rel.fellBack)
+        assertEquals(relDir.canonicalPath, rel.dir.canonicalPath)
+
+        // Broken symlink in a known agent-source dir -> fallback.
+        val broken = File(root, "broken-proj").apply { mkdirs() }
+        val museDir = File(broken, ".muse").apply { mkdirs() }
+        Files.createSymbolicLink(
+            File(museDir, "agents").toPath(),
+            File(root, "no-such-target").toPath(),
+        )
+        assertTrue(resolve(broken.absolutePath).fellBack)
     }
 
     @Test

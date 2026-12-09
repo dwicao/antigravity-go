@@ -2531,8 +2531,33 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         cancelledTurns.remove(turnId)
         turnStartedAt[turnId] = System.currentTimeMillis()
         turnReceivedOutput[turnId] = false
-        val effectiveCwd = if (!cwd.isNullOrBlank()) File(cwd) else workspaceDir
-        if (!effectiveCwd.exists()) runCatching { effectiveCwd.mkdirs() }
+        // Canonicalize the session workspace (symlinks like /sdcard,
+        // ~/sdcard, phone_storage/...), and fall back to the app-private
+        // workspace when it is missing/unreadable or has broken agent
+        // sources — otherwise `muse` fails the turn before any output
+        // ("could not use the workspace folder as its agent source").
+        val resolved = MuseRuntime.resolveWorkspace(
+            requested = cwd,
+            fallbackDir = workspaceDir,
+            homeDir = homeDir,
+            externalRoot = Environment.getExternalStorageDirectory()?.absolutePath
+                ?: "/storage/emulated/0",
+        )
+        val effectiveCwd = resolved.dir
+        if (resolved.fellBack && !resolved.requested.isNullOrBlank()) {
+            val msg =
+                "muse: workspace '${resolved.requested}' is not usable " +
+                    "(${resolved.reason}); using app workspace " +
+                    "'${effectiveCwd.absolutePath}' for this turn"
+            log("[muse] $msg")
+            emit(
+                mapOf(
+                    "kind" to "turn_stderr",
+                    "turnId" to turnId,
+                    "stderrLine" to msg,
+                ),
+            )
+        }
         val env = buildEnv()
         if (!metaApiKey.isNullOrBlank()) {
             // pay-as-you-go override; subscription flow ignores this.

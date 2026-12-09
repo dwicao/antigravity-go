@@ -13,7 +13,7 @@ enum AgentBackend { antigravity, muse }
 class MuseBackendState {
   const MuseBackendState({
     this.backend = AgentBackend.antigravity,
-    this.museModelId = 'muse-spark-1.3',
+    this.museModelId = 'muse-ember-1.1',
     this.museEffort = MuseEffort.high,
   });
 
@@ -110,13 +110,13 @@ class MuseBackendNotifier extends Notifier<MuseBackendState> {
       if (!ref.mounted) return;
       final backendRaw = prefs.getString(_backendKey);
       final modelId =
-          prefs.getString(_modelKey) ?? 'muse-spark-1.3';
+          prefs.getString(_modelKey) ?? 'muse-ember-1.1';
       final effortRaw = prefs.getString(_effortKey);
       state = MuseBackendState(
         backend: backendRaw == 'muse'
             ? AgentBackend.muse
             : AgentBackend.antigravity,
-        museModelId: modelId.isNotEmpty ? modelId : 'muse-spark-1.3',
+        museModelId: modelId.isNotEmpty ? modelId : 'muse-ember-1.1',
         museEffort: MuseEffort.fromString(effortRaw ?? 'high'),
       );
     } catch (_) {}

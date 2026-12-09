@@ -1,9 +1,9 @@
 /// Muse Code (`muse`) subscription backend models.
 ///
-/// Covers Meta Muse Code authentication state, the Muse Spark model catalog
-/// (`muse-spark-1.x[-contributor]` family named by the official
-/// `@muse-code/sdk`), and the `muse exec --json` JSONL event envelope
-/// (verified against muse 0.2.1+).
+/// Covers Meta Muse Code authentication state, the live Muse model catalog
+/// (Wonder / Ember / Spark coding families from the provider catalog,
+/// including their `-contributor` variants), and the `muse exec --json`
+/// JSONL event envelope (verified against muse 0.2.1+).
 library;
 
 /// Authentication methods supported by the Muse Code backend.
@@ -84,7 +84,7 @@ enum MuseCliAvailability {
   unknown,
 }
 
-/// Metadata for a Muse Spark reasoning model.
+/// Metadata for a Muse reasoning model.
 class MuseModelInfo {
   const MuseModelInfo({
     required this.id,
@@ -103,17 +103,37 @@ class MuseModelInfo {
   final String contextWindow;
 }
 
-/// Built-in Muse Spark catalog. Contributor variants trade content usage for
-/// extra allowance (see https://dev.meta.ai/docs/muse-code/subscriptions).
+/// Built-in Muse catalog mirroring the live provider catalog's visible
+/// coding rows (muse-wonder-1.0, muse-ember-1.1, muse-ember-1.0,
+/// muse-spark-1.3, muse-spark-1.2) plus contributor variants. Contributor
+/// variants trade content usage for extra allowance (see
+/// https://dev.meta.ai/docs/muse-code/subscriptions). The hidden
+/// `muse-image-1.0` image-generation model is intentionally excluded:
+/// it is not a coding/chat model and has no reasoning-effort variants.
 class MuseModelCatalog {
   const MuseModelCatalog._();
 
   static const List<MuseModelInfo> builtIn = [
     MuseModelInfo(
+      id: 'muse-ember-1.1',
+      displayName: 'Muse Ember 1.1',
+      description: 'Current Muse Ember coding model (Everyday Plan and up)',
+      isDefault: true,
+    ),
+    MuseModelInfo(
+      id: 'muse-wonder-1.0',
+      displayName: 'Muse Wonder 1.0',
+      description: 'Live catalog default Muse coding model',
+    ),
+    MuseModelInfo(
+      id: 'muse-ember-1.0',
+      displayName: 'Muse Ember 1.0',
+      description: 'Previous Muse Ember coding model',
+    ),
+    MuseModelInfo(
       id: 'muse-spark-1.3',
       displayName: 'Muse Spark 1.3',
       description: 'Latest Muse Spark coding model (Everyday Plan and up)',
-      isDefault: true,
     ),
     MuseModelInfo(
       id: 'muse-spark-1.3-contributor',
@@ -135,9 +155,16 @@ class MuseModelCatalog {
       contributorMode: true,
     ),
     MuseModelInfo(
+      id: 'muse-wonder-1.0-contributor',
+      displayName: 'Muse Wonder 1.0 Contributor',
+      description:
+          'Contributor mode: more included usage, content used for training',
+      contributorMode: true,
+    ),
+    MuseModelInfo(
       id: 'muse-spark-1.1',
       displayName: 'Muse Spark 1.1',
-      description: 'Earlier Muse Spark coding model',
+      description: 'Earlier Muse Spark coding model (legacy)',
     ),
   ];
 

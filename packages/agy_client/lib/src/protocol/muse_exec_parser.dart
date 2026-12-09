@@ -123,9 +123,10 @@ class MuseExecParser {
             );
           }
           return AgyErrorEvent(
-            message: detail.isNotEmpty
-                ? 'muse run $terminal: $detail'
-                : 'muse run $terminal',
+            message: _workspaceAgentSourceMessage(detail) ??
+                (detail.isNotEmpty
+                    ? 'muse run $terminal: $detail'
+                    : 'muse run $terminal'),
             requiresAuth: _looksLikeAuthError(detail),
           );
         }
@@ -150,6 +151,10 @@ class MuseExecParser {
       return null; // Cancellation is handled by the caller.
     }
     final detail = stderrTail.trim();
+    final workspaceHint = _workspaceAgentSourceMessage(detail);
+    if (workspaceHint != null) {
+      return AgyErrorEvent(message: workspaceHint, code: code);
+    }
     if (code == 1 && _looksLikeAuthError(detail)) {
       return AgyErrorEvent(
         message: detail.isNotEmpty
@@ -173,6 +178,27 @@ class MuseExecParser {
       code: code,
       requiresAuth: _looksLikeAuthError(detail),
     );
+  }
+
+  /// `muse` refuses to start when it cannot load Agent Definitions from
+  /// the workspace folder (symlink alias such as `/sdcard`, unreadable
+  /// folder, or a broken `.muse`/`.agents` entry on shared storage).
+  /// Antigravity Go canonicalizes the workspace and falls back to the
+  /// app workspace before spawning, so this is the residual failure
+  /// surface (e.g. SSH workspaces) — explain it instead of a bare IoError.
+  static String? _workspaceAgentSourceMessage(String text) {
+    final lower = text.toLowerCase();
+    final hit = lower.contains('agent definition filesystem source failed') ||
+        lower.contains('could not use the workspace') ||
+        (lower.contains('agent source') && lower.contains('ioerror'));
+    if (!hit) return null;
+    return 'muse could not use the workspace folder as its agent source '
+        '(Agent Definition filesystem source failed: IoError). '
+        'The project folder may be a symlink (e.g. /sdcard), unreadable, '
+        'or contain a broken .muse/.agents entry. Antigravity Go now '
+        'resolves symlinks and falls back to the app workspace '
+        'automatically — retry, or switch this session\'s workspace to '
+        'the app workspace or a plain folder, then chat again.';
   }
 
   static bool _looksLikeAuthError(String text) {

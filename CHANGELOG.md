@@ -2,6 +2,14 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.78] - 2026-12-09
+
+### Fixed (Muse Chat `Agent Definition filesystem source failed: IoError` + Live Ember/Wonder Models)
+- **Workspace resolution for `muse exec` (`MuseRuntime.resolveWorkspace`, `RuntimeController.startMuseTurn`):** session/project workspace strings were passed verbatim as the `muse` process cwd, so symlink aliases (`/sdcard/...`, `~/sdcard/...`, `phone_storage/...`), relative paths, missing folders, and unreadable shared-storage folders made `muse` fail every turn before any output with `muse could not use the workspace folder as its agent source: Agent Definition filesystem source failed: IoError` (a missing cwd even fell through to the app process cwd). The workspace is now canonicalized (symlinks resolved, `/sdcard` and `$HOME/sdcard` rewritten to the real external root, relative paths resolved against the app workspace), verified as a readable folder without broken-symlink or unreadable `.muse`/`.agents`/`.codex`/`.claude` agent-source entries, and otherwise falls back to the app-private workspace with a logged warning instead of failing the turn.
+- **Actionable residual error hint (`MuseExecParser`):** if `muse` still reports the agent-source IoError (e.g. SSH workspaces), the chat now shows a plain-language explanation and the retry/switch-workspace guidance instead of a bare exit code. Applies to both on-device and SSH Muse turns.
+- **Live Muse model catalog (`MuseModelCatalog`, `MuseBackendState`):** the picker only offered Muse Spark models. It now mirrors the live provider catalog's visible coding rows — `muse-ember-1.1` (new default), `muse-wonder-1.0`, `muse-ember-1.0`, `muse-spark-1.3`, `muse-spark-1.2` — plus contributor variants (`muse-wonder-1.0-contributor` added; Spark contributors retained) and legacy `muse-spark-1.1` for saved preferences. The hidden `muse-image-1.0` image-generation model is intentionally excluded (not a coding model, no reasoning-effort variants). Persisted model choices are unchanged.
+- Added regression tests: Dart catalog/Ember + workspace-hint parser tests (`muse_exec_parser_test.dart`) and Kotlin `resolveWorkspace` canonicalization/fallback tests (`MuseRuntimeTest`).
+
 ## [1.0.77] - 2026-12-03
 
 ### Fixed (Real Root Cause: `muse` Binary Can't See Android System CAs)

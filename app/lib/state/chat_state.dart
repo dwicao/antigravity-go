@@ -1087,7 +1087,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     final museBackend = ref.read(museBackendProvider);
     final hosts = ref.read(hostsProvider);
     final sshHost = hosts.activeSshHost;
-    // Muse Code subscription backend: dedicated muse-spark models + `muse exec`
+    // Muse Code subscription backend: dedicated Muse models (Ember/Wonder/Spark) + `muse exec`
     // turns billed to the Muse subscription instead of Antigravity usage.
     // SSH hosts run the turn remotely (`muse` on the workstation);
     // otherwise the on-device `muse` binary is used. External /v1 providers

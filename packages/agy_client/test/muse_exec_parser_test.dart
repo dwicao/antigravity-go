@@ -70,6 +70,28 @@ void main() {
       );
     });
 
+    test('maps workspace agent-source IoError to actionable hint', () {
+      const detail =
+          'muse could not use the workspace folder as its agent source: '
+          'Agent Definition filesystem source failed: IoError';
+      final evt = MuseExecParser.exitEvent(1, detail);
+      expect(evt, isA<AgyErrorEvent>());
+      final err = evt! as AgyErrorEvent;
+      expect(err.requiresAuth, isFalse);
+      expect(err.message, contains('agent source'));
+      expect(err.message, contains('app workspace'));
+      expect(err.message, contains('symlink'));
+
+      final terminal = MuseExecParser.parseLine(
+        '{"schema_version":1,"payload_type":"run.terminal.failed","payload":{"kind":"run_terminal","terminal":"failed","reason":"Agent Definition filesystem source failed: IoError"}}',
+      );
+      expect(terminal, isA<AgyErrorEvent>());
+      expect(
+        (terminal! as AgyErrorEvent).message,
+        contains('app workspace'),
+      );
+    });
+
     test('maps exit codes to error events', () {
       expect(MuseExecParser.exitEvent(0, ''), isNull);
       expect(MuseExecParser.exitEvent(137, ''), isNull);
@@ -94,6 +116,31 @@ void main() {
   });
 
   group('Muse backend models', () {
+    test('catalog resolves live Ember/Wonder/Spark models', () {
+      // Live provider catalog (visible coding rows): muse-wonder-1.0,
+      // muse-ember-1.1, muse-ember-1.0, muse-spark-1.3, muse-spark-1.2.
+      expect(MuseModelCatalog.isKnown('muse-ember-1.1'), isTrue);
+      expect(MuseModelCatalog.isKnown('muse-ember-1.0'), isTrue);
+      expect(MuseModelCatalog.isKnown('muse-wonder-1.0'), isTrue);
+      expect(
+        MuseModelCatalog.resolve('muse-ember-1.1').displayName,
+        'Muse Ember 1.1',
+      );
+      expect(
+        MuseModelCatalog.resolve('Muse Ember 1.1').id,
+        'muse-ember-1.1',
+      );
+      expect(
+        MuseModelCatalog.resolve('muse-wonder-1.0-contributor')
+            .contributorMode,
+        isTrue,
+      );
+      final defaultModel = MuseModelCatalog.builtIn.firstWhere(
+        (m) => m.isDefault,
+      );
+      expect(defaultModel.id, 'muse-ember-1.1');
+    });
+
     test('catalog resolves spark models, effort mapping, tiers', () {
       expect(MuseModelCatalog.isKnown('muse-spark-1.3'), isTrue);
       expect(MuseModelCatalog.isKnown('gemini-4-neon'), isFalse);
