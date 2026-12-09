@@ -42,6 +42,24 @@ class MuseRuntimeTest {
     }
 
     @Test
+    fun buildExecCommandPinsExplicitWorkspace() {
+        val cmd = MuseRuntime.buildExecCommand(
+            binaryPath = "/bin/muse",
+            prompt = "hi",
+            workspacePath = "/storage/emulated/0/project",
+        )
+        val wsIdx = cmd.indexOf("--workspace")
+        assertTrue(wsIdx >= 0)
+        assertEquals("/storage/emulated/0/project", cmd[wsIdx + 1])
+        // No workspace → no flag (cwd default applies).
+        val noWs = MuseRuntime.buildExecCommand(
+            binaryPath = "/bin/muse",
+            prompt = "hi",
+        )
+        assertTrue(!noWs.contains("--workspace"))
+    }
+
+    @Test
     fun buildExecCommandResumesSessionsAndAttachesImages() {
         val cmd = MuseRuntime.buildExecCommand(
             binaryPath = "/bin/muse",
@@ -111,6 +129,21 @@ class MuseRuntimeTest {
             File(root, "no-such-target").toPath(),
         )
         assertTrue(resolve(broken.absolutePath).fellBack)
+
+        // Top-level symlinked folder the app cannot read (phone_storage
+        // trap) -> fallback.
+        val trapped = File(root, "trapped-proj").apply { mkdirs() }
+        val secret = File(root, "secret-dir").apply { mkdirs() }
+        Files.createSymbolicLink(
+            File(trapped, "phone_storage").toPath(),
+            secret.toPath(),
+        )
+        secret.setReadable(false, false)
+        try {
+            assertTrue(resolve(trapped.absolutePath).fellBack)
+        } finally {
+            secret.setReadable(true, false)
+        }
     }
 
     @Test

@@ -197,9 +197,19 @@ object MuseRuntime {
         approvalMode: String? = null,
         contributorMode: Boolean? = null,
         imagePaths: List<String> = emptyList(),
+        workspacePath: String? = null,
+        provider: String? = null,
     ): List<String> {
         val cmd = mutableListOf(binaryPath, "exec", "--json")
+        // Echo provider: exercises the full local pipeline (agent definition
+        // load, sandbox setup, session store) without Meta credentials.
+        if (!provider.isNullOrBlank()) cmd.addAll(listOf("--provider", provider))
         if (!sessionId.isNullOrBlank()) cmd.addAll(listOf("--session-id", sessionId))
+        // Explicit --workspace roots policy-gated tools at the physical path
+        // instead of relying on the child process cwd (which may differ via
+        // symlinks/sdcardfs on Android and trips the strict Agent Definition
+        // source-root validation with `filesystem source failed: IoError`).
+        if (!workspacePath.isNullOrBlank()) cmd.addAll(listOf("--workspace", workspacePath))
         if (!model.isNullOrBlank()) cmd.addAll(listOf("--model", model))
         if (!reasoningEffort.isNullOrBlank()) {
             cmd.addAll(listOf("--reasoning-effort", reasoningEffort))
@@ -334,6 +344,18 @@ object MuseRuntime {
             }
             if (f.isDirectory && !f.canRead()) {
                 return fallback("unreadable agent folder $entry")
+            }
+        }
+        // Top-level symlinked folders the app cannot read (e.g. the
+        // toolchain `phone_storage` -> shared-storage link inside the app
+        // workspace) poison agent/skill scanning the same way.
+        val topEntries = runCatching { candidate.listFiles()?.asList() }
+            .getOrNull().orEmpty()
+        for (entryFile in topEntries) {
+            if (Files.isSymbolicLink(entryFile.toPath()) &&
+                entryFile.isDirectory && !entryFile.canRead()
+            ) {
+                return fallback("unreadable symlinked folder ${entryFile.name}")
             }
         }
         return ResolvedWorkspace(dir = candidate, requested = raw, fellBack = false)

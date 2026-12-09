@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:agy_client/agy_client.dart';
+
 import '../../auth/muse_auth_service.dart';
+import '../../remote/muse_runner.dart';
+import '../../runtime/runtime_bridge.dart';
 import '../../state/muse_auth_state.dart';
 import '../../state/muse_backend_state.dart';
 import '../../state/runtime_state.dart';
@@ -38,6 +42,8 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
   bool _preflightBusy = false;
   Map<String, dynamic>? _netDiag;
   bool _netDiagBusy = false;
+  String? _echoResult;
+  bool _echoBusy = false;
 
   @override
   void dispose() {
@@ -278,6 +284,128 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
               const SizedBox(height: 8),
               _NetworkDiagCard(report: _netDiag!),
             ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _echoBusy
+                  ? null
+                  : () async {
+                      setState(() {
+                        _echoBusy = true;
+                        _echoResult = null;
+                      });
+                      try {
+                        final turnId =
+                            'echo-${DateTime.now().millisecondsSinceEpoch}';
+                        var sawText = false;
+                        await for (final evt
+                            in MuseRunner.instance.runPrompt(
+                          MusePromptRequest(
+                            prompt: 'ping',
+                            workspacePath: '',
+                            provider: 'echo',
+                          ),
+                          turnId,
+                        )) {
+                          if (evt is AgyTextDeltaEvent &&
+                              evt.delta.trim().isNotEmpty) {
+                            sawText = true;
+                          }
+                          if (evt is AgyTurnResultEvent) {
+                            if (mounted) {
+                              setState(() {
+                                _echoResult =
+                                    'Echo OK — agent pipeline works offline on this phone. Reply: ${(evt.response.trim().isNotEmpty ? evt.response.trim() : '(streamed)').substring(0, (evt.response.trim().isNotEmpty ? evt.response.trim() : '(streamed)').length.clamp(0, 120))}';
+                              });
+                            }
+                            break;
+                          }
+                          if (evt is AgyErrorEvent) {
+                            if (mounted) {
+                              setState(() {
+                                _echoResult =
+                                    'Echo FAILED: ${evt.message}';
+                              });
+                            }
+                            break;
+                          }
+                        }
+                        if (mounted && _echoResult == null) {
+                          setState(() {
+                            _echoResult = sawText
+                                ? 'Echo produced output but no turn result — see Runtime Logs.'
+                                : 'Echo produced no output — see Runtime Logs ([muse-auth], [muse-turn]).';
+                          });
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          setState(() {
+                            _echoResult = 'Echo error: $e';
+                          });
+                        }
+                      } finally {
+                        if (mounted) {
+                          setState(() => _echoBusy = false);
+                        }
+                        await MuseRunner.instance.cancelActive();
+                      }
+                    },
+              icon: const Icon(Icons.bug_report_outlined, size: 18),
+              label: Text(
+                _echoBusy ? 'Running echo self-test…' : 'Run echo self-test (no login needed)',
+              ),
+            ),
+            if (_echoResult != null) ...[
+              const SizedBox(height: 8),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SelectableText(
+                    _echoResult!,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final pre = await ref
+                    .read(museAuthProvider.notifier)
+                    .runPreflight();
+                final net = await ref
+                    .read(museAuthProvider.notifier)
+                    .runNetworkDiag();
+                final ca = await ref
+                    .read(museAuthProvider.notifier)
+                    .caBundleStatus();
+                final fs = await RuntimeBridge.instance.museFsSnapshot();
+                if (!context.mounted) return;
+                final buf = StringBuffer()
+                  ..writeln('=== muse preflight ===');
+                pre.forEach((k, v) => buf.writeln('$k: $v'));
+                buf.writeln('=== network diag ===');
+                net.forEach((k, v) => buf.writeln('$k: $v'));
+                buf
+                  ..writeln('=== CA bundle ===')
+                  ..writeln('$ca')
+                  ..writeln('=== FS snapshot (app workspace) ===')
+                  ..writeln('$fs');
+                final text = buf.toString();
+                Clipboard.setData(ClipboardData(text: text));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Full diagnosis copied — paste it to the developer',
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.content_copy_outlined, size: 18),
+              label: const Text('Copy full diagnosis for developer'),
+            ),
             if (_showLogs) ...[
               const SizedBox(height: 8),
               _MuseAuthLogView(),
@@ -630,6 +758,16 @@ class _PreflightCard extends StatelessWidget {
               report['homeDir']?.toString(),
             ),
             row(
+              'Inherited CA env (system)',
+              true,
+              'TBH_CA_CERTIFICATES=${report['systemTbCaCerts'] ?? '(unset)'} | SSL_CERT_FILE=${report['systemSslCertFile'] ?? '(unset)'}',
+            ),
+            row(
+              'Loopback proxy for muse (DNS fix)',
+              (report['proxyPort'] as num? ?? -1) > 0,
+              'port=${report['proxyPort'] ?? '?'} ${report['proxyError'] ?? ''}',
+            ),
+            row(
               'CA bundle for `muse` (${report['caBundleCerts'] ?? '?'} certs)',
               okOf('caBundleOk'),
               (report['caBundleError']?.toString().isNotEmpty == true)
@@ -808,7 +946,8 @@ class _NetworkDiagCard extends StatelessWidget {
                       'tcp',
                       'tls',
                       'devicePost',
-                      'api'
+                      'api',
+                      'resolvConf'
                     ]) {
                       final raw = report[k];
                       final m = raw is Map
@@ -835,6 +974,7 @@ class _NetworkDiagCard extends StatelessWidget {
             stage('3 · TLS handshake + cert dates', 'tls'),
             stage('4 · Device-flow POST (login first step)', 'devicePost'),
             stage('5 · api.meta.ai (turns path)', 'api'),
+            stage('6 · /etc/resolv.conf (native DNS for muse)', 'resolvConf'),
             const SizedBox(height: 6),
             Text(
               'Recommendation: ${report['recommendation']?.toString() ?? '-'}',

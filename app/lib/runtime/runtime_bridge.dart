@@ -424,6 +424,29 @@ class RuntimeBridge {
     }
   }
 
+  Future<void> runMuseEchoSelfTest({
+    required String turnId,
+    String prompt = 'ping',
+  }) async {
+    await _method.invokeMethod<void>('museEchoSelfTest', {
+      'turnId': turnId,
+      'prompt': prompt,
+    });
+  }
+
+  Future<Map<String, dynamic>> museFsSnapshot({String? path}) async {
+    try {
+      final raw = await _method.invokeMethod<Map<Object?, Object?>>(
+        'museFsSnapshot',
+        {'path': ?path},
+      );
+      if (raw == null) return const {};
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
   Future<void> museLogout() async {
     await _method.invokeMethod<void>('museLogout');
   }
@@ -441,6 +464,7 @@ class RuntimeBridge {
     bool? contributorMode,
     String? metaApiKey,
     List<String> attachments = const [],
+    String? provider,
   }) async {
     await _method.invokeMethod<void>('museStartTurn', {
       'turnId': turnId,
@@ -452,6 +476,7 @@ class RuntimeBridge {
       'approvalMode': ?approvalMode,
       'contributorMode': ?contributorMode,
       'metaApiKey': ?metaApiKey,
+      'provider': ?provider,
       if (attachments.isNotEmpty) 'attachments': attachments,
     });
   }

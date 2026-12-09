@@ -72,6 +72,14 @@ class RuntimeController private constructor(private val appContext: Context) {
     val homeDir: File get() = File(runtimeDir, "home")
     val accountsDir: File get() = File(runtimeDir, "accounts")
     val workspaceDir: File get() = File(runtimeDir, "workspace")
+
+    /**
+     * Clean staging workspace for `muse` turns whose requested workspace
+     * is unusable. Unlike [workspaceDir] it never contains toolchain
+     * symlinks (`phone_storage` -> whole shared storage), so `muse`
+     * agent-definition loading cannot be poisoned by linked trees.
+     */
+    val museWorkspaceDir: File get() = File(runtimeDir, "muse-workspace")
     val settingsFile: File get() = File(homeDir, ".gemini/antigravity-cli/settings.json")
     val authMarkerFile: File get() = File(homeDir, ".gemini/antigravity-go-auth.json")
     val museBinaryFile: File get() = File(runtimeDir, "bin/muse")
@@ -541,6 +549,7 @@ class RuntimeController private constructor(private val appContext: Context) {
         for ((_, stream) in museTurns) {
             runCatching { stream.cancel() }
         }
+        runCatching { MuseLocalProxy.stop() }
         museTurns.clear()
         museTurnMeta.clear()
         for ((_, proc) in activeTurns) {
@@ -866,10 +875,49 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         }
         // `muse` is a Linux static binary: it never sees Android's trust
         // store, so point it at our PEM bundle built from system cacerts.
-        // A user-provided SSL_CERT_FILE always wins.
+        // Its native client checks TBH_CA_CERTIFICATES, SSL_CERT_FILE,
+        // SSL_CERT_DIR, ca_bundle, then the OS store — feed all file-based
+        // slots with the same bundle.
+        //
+        // A user-provided value wins ONLY when it is non-blank AND points at
+        // a readable non-empty file. A blank/stale inherited value must NOT
+        // shadow our bundle: the CLI explicitly skips the whole platform
+        // trust store when SSL_CERT_FILE is set-but-empty, which surfaces as
+        // `device flow transport error: error sending request` with zero
+        // further detail.
+        // Loopback CONNECT proxy: lets the static `muse` binary reach Meta
+        // even when its own libc DNS cannot work (no /etc/resolv.conf on
+        // Android). DNS+TCP happen in Java (Android netd); the proxy only
+        // relays TLS to auth.meta.com/api.meta.ai. An explicit user proxy
+        // (HTTPS_PROXY/HTTP_PROXY already in env) always wins.
+        val hasUserProxy = !env["HTTPS_PROXY"].isNullOrBlank() ||
+            !env["HTTP_PROXY"].isNullOrBlank() ||
+            !env["https_proxy"].isNullOrBlank() ||
+            !env["http_proxy"].isNullOrBlank()
+        if (!hasUserProxy) {
+            val p = runCatching { MuseLocalProxy.ensureStarted() }.getOrDefault(-1)
+            if (p > 0) {
+                val url = "http://127.0.0.1:$p"
+                env.putIfAbsent("HTTPS_PROXY", url)
+                env.putIfAbsent("HTTP_PROXY", url)
+                env.putIfAbsent("https_proxy", url)
+                env.putIfAbsent("http_proxy", url)
+                env.putIfAbsent("NO_PROXY", "localhost,127.0.0.1")
+                env.putIfAbsent("no_proxy", "localhost,127.0.0.1")
+            }
+        }
         runCatching { museCaBundleFile() }.getOrNull()?.let { bundle ->
-            if (bundle.exists() && bundle.length() > 1024) {
-                env.putIfAbsent("SSL_CERT_FILE", bundle.absolutePath)
+            MuseCaBundle.resolveEnvValue(env["TBH_CA_CERTIFICATES"], bundle)?.let { v ->
+                if (env["TBH_CA_CERTIFICATES"] != v) {
+                    log("[muse-auth] CA env TBH_CA_CERTIFICATES=${env["TBH_CA_CERTIFICATES"]} -> $v")
+                }
+                env["TBH_CA_CERTIFICATES"] = v
+            }
+            MuseCaBundle.resolveEnvValue(env["SSL_CERT_FILE"], bundle)?.let { v ->
+                if (env["SSL_CERT_FILE"] != v) {
+                    log("[muse-auth] CA env SSL_CERT_FILE=${env["SSL_CERT_FILE"]} -> $v")
+                }
+                env["SSL_CERT_FILE"] = v
             }
         }
         env["HOME"] = homeDir.absolutePath
@@ -2228,6 +2276,59 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
      * failure is diagnosable from the runtime logs alone.
      */
     fun museNetworkDiag(): Map<String, Any?> = MuseNetworkDiag.diagnose()
+    /**
+     * Captures a filesystem snapshot relevant to `muse` agent-definition
+     * loading: the requested workspace (readable? writable? listable?
+     * canonical path? symlink?), plus the HOME tree muse needs
+     * (~/.config/muse, ~/.local/share/muse) and TMPDIR. Attached to turn
+     * failures so an `IoError` can be diagnosed from logs, not guessed.
+     */
+    fun museFsSnapshot(workspace: File): Map<String, Any?> {
+        fun snapDir(label: String, dir: File, depth: Int = 1): Map<String, Any?> {
+            val m = LinkedHashMap<String, Any?>()
+            m["path"] = dir.absolutePath
+            m["exists"] = dir.exists()
+            m["isDir"] = dir.isDirectory
+            m["canRead"] = runCatching { dir.canRead() }.getOrDefault(false)
+            m["canWrite"] = runCatching { dir.canWrite() }.getOrDefault(false)
+            m["isSymlink"] = runCatching {
+                java.nio.file.Files.isSymbolicLink(dir.toPath())
+            }.getOrDefault(false)
+            m["canonical"] = runCatching { dir.canonicalPath }.getOrDefault("?")
+            m["entries"] = runCatching {
+                dir.listFiles()?.take(12)?.map {
+                    (if (it.isDirectory) "d:" else if (java.nio.file.Files.isSymbolicLink(it.toPath())) "l:" else "f:") + it.name
+                }
+            }.getOrDefault(null)
+            if (depth > 0) {
+                m["children"] = runCatching {
+                    dir.listFiles()
+                        ?.filter { it.isDirectory && !java.nio.file.Files.isSymbolicLink(it.toPath()) }
+                        ?.take(4)
+                        ?.associate { it.name to snapDir(it.name, it, depth - 1) }
+                }.getOrDefault(null)
+            }
+            m["label"] = label
+            return m
+        }
+        val home = homeDir
+        return mapOf(
+            "workspace" to snapDir("workspace", workspace, 1),
+            "workspaceParent" to snapDir("workspaceParent", workspace.parentFile ?: workspace, 0),
+            "home" to snapDir("home", home, 1),
+            "museConfig" to snapDir("museConfig", File(home, ".config/muse"), 1),
+            "museData" to snapDir("museData", File(home, ".local/share/muse"), 1),
+            "tmpDir" to snapDir("tmpDir", tmpDir, 0),
+            "tmpWritableProbe" to runCatching {
+                val probe = File(tmpDir, ".muse-write-probe")
+                probe.writeText("ok")
+                val ok = probe.exists()
+                probe.delete()
+                ok
+            }.getOrDefault(false),
+        )
+    }
+
 
     private fun museConfigDir(): File =
         File(homeDir, ".config/muse").apply { mkdirs() }
@@ -2322,6 +2423,10 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         } catch (t: Throwable) {
             netDetail = (t.message ?: t.toString()).take(300)
         }
+        val proxyPort = runCatching { MuseLocalProxy.ensureStarted() }.getOrDefault(-1)
+        report["proxyPort"] = proxyPort
+        report["proxyError"] = MuseLocalProxy.lastError
+        report["proxyOk"] = proxyPort > 0
         report["networkOk"] = netOk
         report["networkDetail"] = netDetail
         val caStatus = museCaBundleStatus()
@@ -2329,7 +2434,9 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         report["caBundleCerts"] = caStatus["certCount"]
         report["caBundleError"] = caStatus["error"]
         report["caBundleOk"] = (caStatus["certCount"] as? Number)?.toInt()?.let { it > 0 } ?: false
-        log("[muse-auth] preflight: CA bundle path=${caStatus["path"]} certs=${caStatus["certCount"]} error=${caStatus["error"]}")
+        val resolv = MuseNetworkDiag.resolvConfStatus()
+                log("[muse-auth] preflight: resolv.conf path=${resolv["path"]} readable=${resolv["readable"]} nameservers=${resolv["nameservers"]}")
+                log("[muse-auth] preflight: CA bundle path=${caStatus["path"]} certs=${caStatus["certCount"]} error=${caStatus["error"]}")
         report["recommendation"] = when {
             !bin.canExecute() -> "Install the muse binary first (Settings → Muse Code Subscription → Install)."
             !(report["versionOk"] as Boolean) -> "The muse binary exists but does not execute (exit=$versionCode). Reinstall it; output: $versionOut"
@@ -2393,6 +2500,9 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                 log("[muse-auth] preflight: home=${pre["homeDir"]} writable=${pre["homeWritable"]}")
                 log("[muse-auth] preflight: --version exit=${pre["versionExitCode"]} output=${pre["versionOutput"]}")
                 log("[muse-auth] preflight: network ok=${pre["networkOk"]} (${pre["networkDetail"]})")
+                val effEnv = buildEnv()
+                log("[muse-auth] env for muse: TBH_CA_CERTIFICATES=${effEnv["TBH_CA_CERTIFICATES"]} SSL_CERT_FILE=${effEnv["SSL_CERT_FILE"]} HOME=${effEnv["HOME"]} PATH_HEAD=${effEnv["PATH"]?.take(120)}")
+                emit(mapOf("kind" to "muse_auth_log", "logLine" to "env: TBH_CA_CERTIFICATES=${effEnv["TBH_CA_CERTIFICATES"]} SSL_CERT_FILE=${effEnv["SSL_CERT_FILE"]} HTTPS_PROXY=${effEnv["HTTPS_PROXY"]}"))
                 if (pre["versionOk"] != true) {
                     val msg = "muse preflight FAILED: ${pre["recommendation"]}"
                     log("[muse-auth] $msg")
@@ -2522,6 +2632,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         contributorMode: Boolean? = null,
         metaApiKey: String? = null,
         attachments: List<String> = emptyList(),
+        provider: String? = null,
     ) {
         val bin = museBinaryFile
         if (!bin.canExecute()) {
@@ -2531,14 +2642,17 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         cancelledTurns.remove(turnId)
         turnStartedAt[turnId] = System.currentTimeMillis()
         turnReceivedOutput[turnId] = false
-        // Canonicalize the session workspace (symlinks like /sdcard,
-        // ~/sdcard, phone_storage/...), and fall back to the app-private
-        // workspace when it is missing/unreadable or has broken agent
-        // sources — otherwise `muse` fails the turn before any output
-        // ("could not use the workspace folder as its agent source").
+        // `muse` validates its Agent Definition source root strictly:
+        // a symlinked cwd (e.g. /sdcard -> /storage/emulated/0), a reparse
+        // point, or a cwd escaping its repository aborts the turn with
+        // `Agent Definition filesystem source failed: IoError`. Canonicalize
+        // (resolving symlinks, expanding /sdcard + ~/sdcard aliases and
+        // relative paths), verify readability and agent-source sanity, and
+        // fall back to the clean staging workspace when unusable — never
+        // pass the raw picker string (or a missing cwd) to the binary.
         val resolved = MuseRuntime.resolveWorkspace(
             requested = cwd,
-            fallbackDir = workspaceDir,
+            fallbackDir = museWorkspaceDir,
             homeDir = homeDir,
             externalRoot = Environment.getExternalStorageDirectory()?.absolutePath
                 ?: "/storage/emulated/0",
@@ -2549,7 +2663,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                 "muse: workspace '${resolved.requested}' is not usable " +
                     "(${resolved.reason}); using app workspace " +
                     "'${effectiveCwd.absolutePath}' for this turn"
-            log("[muse] $msg")
+            log("[muse-turn] $msg")
             emit(
                 mapOf(
                     "kind" to "turn_stderr",
@@ -2557,6 +2671,14 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                     "stderrLine" to msg,
                 ),
             )
+        } else if (effectiveCwd.absolutePath != cwd) {
+            log("[muse-turn] canonical cwd: $cwd -> ${effectiveCwd.absolutePath}")
+        }
+        runCatching {
+            val snap = museFsSnapshot(effectiveCwd)
+            @Suppress("UNCHECKED_CAST")
+            val ws = snap["workspace"] as? Map<String, Any?>
+            log("[muse-turn] fs: exists=${ws?.get("exists")} isDir=${ws?.get("isDir")} readable=${ws?.get("canRead")} writable=${ws?.get("canWrite")} symlink=${ws?.get("isSymlink")} canonical=${ws?.get("canonical")} tmpWritable=${snap["tmpWritableProbe"]}")
         }
         val env = buildEnv()
         if (!metaApiKey.isNullOrBlank()) {
@@ -2568,6 +2690,11 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             env
         }
         val sessionId = museSessionId?.takeIf { it.isNotBlank() } ?: MuseRuntime.newSessionId()
+        log("[muse-turn] spawn: cwd=${effectiveCwd.absolutePath} session=$sessionId model=${model ?: "(default)"} effort=${reasoningEffort ?: "(default)"}")
+        runCatching {
+            val ls = effectiveCwd.listFiles()?.map { (if (it.isDirectory) "d:" else "f:") + it.name }?.sorted()?.take(12)
+            log("[muse-turn] cwd listing (${effectiveCwd.listFiles()?.size ?: -1} entries): $ls")
+        }
         val cmd = MuseRuntime.buildExecCommand(
             binaryPath = bin.absolutePath,
             prompt = prompt,
@@ -2577,6 +2704,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             approvalMode = approvalMode,
             contributorMode = contributorMode,
             imagePaths = attachments,
+            workspacePath = effectiveCwd.absolutePath,
+            provider = provider,
         )
         museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
         emitBackgroundTasks()

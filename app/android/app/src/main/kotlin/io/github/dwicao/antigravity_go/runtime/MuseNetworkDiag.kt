@@ -168,7 +168,9 @@ object MuseNetworkDiag {
             apiDetail = "unreachable: ${(t.message ?: t.toString()).take(300)}"
         }
         report["api"] = mapOf("ok" to apiOk, "detail" to apiDetail)
+        report["resolvConf"] = resolvConfStatus()
 
+        val resolvOk = (report["resolvConf"] as? Map<*, *>)?.get("ok") == true
         report["allOk"] = dnsOk && tcpOk && tlsOk && postOk
         report["recommendation"] = when {
             !dnsOk -> "DNS cannot resolve $host. Check Wi-Fi/mobile data, disable private-DNS/VPN/ad-blocker, or try the other network (Wi-Fi ↔ mobile data)."
@@ -176,6 +178,7 @@ object MuseNetworkDiag {
             !tlsOk -> "TLS fails. Fix phone date/time (automatic), disable TLS-intercepting VPN/ad-block, then retry."
             !postOk -> "TLS works but the device-flow request fails ($postDetail). Retry; if stable, your network may proxy/filter POSTs — try mobile data."
             !apiOk -> "Login endpoint OK but api.meta.ai unreachable ($apiDetail) — turns/usage may fail; same network advice applies."
+            !resolvOk -> "Java networking works, but /etc/resolv.conf is missing/unreadable, so libc DNS inside the static muse binary will fail. Run in the in-app terminal: cat /etc/resolv.conf ; getprop net.dns1, then report the output."
             else -> "All network stages pass — the login failure is not the network. See the error tails for the CLI-side cause."
         }
         return report
@@ -207,6 +210,40 @@ object MuseNetworkDiag {
             }
         }
         return out
+    }
+
+    /**
+     * What the *native* `muse` binary sees for DNS: glibc/musl resolvers read
+     * /etc/resolv.conf, which does not exist on stock Android (bionic uses
+     * netd). If this file is missing or has no nameserver, libc-based DNS
+     * inside `muse` fails even while Java networking works fine.
+     */
+    fun resolvConfStatus(): Map<String, Any?> {
+        val candidates = listOf("/etc/resolv.conf", "/system/etc/resolv.conf")
+        for (path in candidates) {
+            val f = java.io.File(path)
+            if (!f.isFile || !f.canRead()) continue
+            val content = runCatching { f.readText() }.getOrDefault("")
+            val servers = content.lines()
+                .map { it.trim() }
+                .filter { it.startsWith("nameserver") }
+                .mapNotNull { it.split(Regex("\\s+")).getOrNull(1) }
+            return mapOf(
+                "path" to path,
+                "readable" to true,
+                "nameserverCount" to servers.size,
+                "nameservers" to servers.take(4),
+                "ok" to servers.isNotEmpty(),
+            )
+        }
+        return mapOf(
+            "path" to null,
+            "readable" to false,
+            "nameserverCount" to 0,
+            "nameservers" to emptyList<String>(),
+            "ok" to false,
+            "detail" to "no readable resolv.conf — libc DNS inside muse will fail; use the terminal (`getprop net.dns1`) to confirm phone DNS",
+        )
     }
 
     fun sha256Hex(bytes: ByteArray): String {

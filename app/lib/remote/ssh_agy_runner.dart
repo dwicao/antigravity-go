@@ -661,6 +661,8 @@ class SshAgyRunner {
         '--json',
         '--session-id',
         _shellQuote(sessionId),
+        '--workspace',
+        _shellQuote(cwd.trim().isEmpty ? '.' : cwd.trim()),
         if (modelId != null && modelId.trim().isNotEmpty) ...[
           '--model',
           _shellQuote(modelId.trim()),

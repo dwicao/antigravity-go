@@ -190,7 +190,11 @@ class MuseExecParser {
     final lower = text.toLowerCase();
     final hit = lower.contains('agent definition filesystem source failed') ||
         lower.contains('could not use the workspace') ||
-        (lower.contains('agent source') && lower.contains('ioerror'));
+        (lower.contains('agent source') && lower.contains('ioerror')) ||
+        (lower.contains('agent definition') &&
+            (lower.contains('filesystem') ||
+                lower.contains('ioerror') ||
+                lower.contains('io error')));
     if (!hit) return null;
     return 'muse could not use the workspace folder as its agent source '
         '(Agent Definition filesystem source failed: IoError). '

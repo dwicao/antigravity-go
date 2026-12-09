@@ -2,13 +2,60 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
-## [1.0.78] - 2026-12-09
+## [1.0.85] - 2026-12-09
 
-### Fixed (Muse Chat `Agent Definition filesystem source failed: IoError` + Live Ember/Wonder Models)
-- **Workspace resolution for `muse exec` (`MuseRuntime.resolveWorkspace`, `RuntimeController.startMuseTurn`):** session/project workspace strings were passed verbatim as the `muse` process cwd, so symlink aliases (`/sdcard/...`, `~/sdcard/...`, `phone_storage/...`), relative paths, missing folders, and unreadable shared-storage folders made `muse` fail every turn before any output with `muse could not use the workspace folder as its agent source: Agent Definition filesystem source failed: IoError` (a missing cwd even fell through to the app process cwd). The workspace is now canonicalized (symlinks resolved, `/sdcard` and `$HOME/sdcard` rewritten to the real external root, relative paths resolved against the app workspace), verified as a readable folder without broken-symlink or unreadable `.muse`/`.agents`/`.codex`/`.claude` agent-source entries, and otherwise falls back to the app-private workspace with a logged warning instead of failing the turn.
-- **Actionable residual error hint (`MuseExecParser`):** if `muse` still reports the agent-source IoError (e.g. SSH workspaces), the chat now shows a plain-language explanation and the retry/switch-workspace guidance instead of a bare exit code. Applies to both on-device and SSH Muse turns.
+### Fixed (Muse IoError Residual Gaps + Live Ember/Wonder Models)
+- **Workspace resolution hardening (`MuseRuntime.resolveWorkspace`, `RuntimeController.startMuseTurn`):** builds on the 1.0.81 canonicalization and 1.0.82 `--workspace` pinning. `/sdcard` and `$HOME/sdcard` aliases are rewritten to the real external root *before* canonicalization (realpath through a symlink the app UID cannot traverse previously fell back to the raw picker string), `~/`/`$HOME/` and relative paths are expanded against the app workspace instead of the process cwd, and the folder must be readable with no broken-symlink or unreadable `.muse`/`.agents`/`.codex`/`.claude` agent-source entries and no unreadable top-level symlinked folders (the toolchain `phone_storage` trap). Unusable workspaces fall back to a clean symlink-free staging workspace (`runtime/muse-workspace`) with a logged warning and in-chat notice, instead of failing every turn with `Agent Definition filesystem source failed: IoError`.
 - **Live Muse model catalog (`MuseModelCatalog`, `MuseBackendState`):** the picker only offered Muse Spark models. It now mirrors the live provider catalog's visible coding rows — `muse-ember-1.1` (new default), `muse-wonder-1.0`, `muse-ember-1.0`, `muse-spark-1.3`, `muse-spark-1.2` — plus contributor variants (`muse-wonder-1.0-contributor` added; Spark contributors retained) and legacy `muse-spark-1.1` for saved preferences. The hidden `muse-image-1.0` image-generation model is intentionally excluded (not a coding model, no reasoning-effort variants). Persisted model choices are unchanged.
-- Added regression tests: Dart catalog/Ember + workspace-hint parser tests (`muse_exec_parser_test.dart`) and Kotlin `resolveWorkspace` canonicalization/fallback tests (`MuseRuntimeTest`).
+- **Parser hint** now also matches terminal-failure payloads and broader agent-definition phrasings, on both on-device and SSH turns.
+- Regression tests: Dart catalog/Ember + workspace-hint tests and Kotlin `resolveWorkspace` canonicalization/fallback tests (alias, symlink, missing, file, root, relative, broken agent entry, unreadable symlinked folder).
+
+## [1.0.84] - 2026-12-04
+
+### Added (Filesystem Evidence for the Agent IoError)
+- **FS snapshot instrumentation for `muse` turns (`museFsSnapshot`):** every turn logs workspace readability/writability/symlink/canonical-path plus HOME CA/data dirs and a TMPDIR write probe; a new `museFsSnapshot` channel + one-tap copy in the login sheet includes the full snapshot so an `Agent Definition filesystem source failed: IoError` can be diagnosed from facts, plus a regression test for workspace pinning.
+
+## [1.0.83] - 2026-12-03
+
+### Added (Offline Echo Self-Test Pinpoints the IoError Layer)
+- **One-tap `muse exec --provider echo` self-test in the login sheet** (`MuseLocalProxyTest`-style, no login needed): exercises the exact native spawn path, agent-definition load, and sandbox setup. Success proves the on-device environment is fine (problem = auth/session layer); failure with `IoError` + tails pinpoints the environment layer.
+- Threaded a `provider` override through `startMuseTurn` (Dart bridge → native) so echo/preset runs reuse the production turn path.
+
+## [1.0.82] - 2026-12-03
+
+### Fixed (Pin Explicit `--workspace` for `muse exec`)
+- **Pass `--workspace <physical-path>` explicitly on every `muse exec`** (on-device + SSH) instead of relying on the child process cwd: the static binary strictly validates its agent-definition source root, and an explicit root avoids symlink/sdcardfs cwd mismatches that abort turns with `Agent Definition filesystem source failed: IoError`.
+- Turn spawn now logs cwd, session, model, effort + a short cwd listing for diagnosis.
+- Added `buildExecCommand` workspace-flag unit test.
+
+## [1.0.81] - 2026-12-03
+
+### Fixed (`muse exec` Agent Definition Filesystem IoError)
+- **Canonicalize the `muse` working directory before every turn (`RuntimeController`):** `muse` strictly validates its agent-definition source root — a symlinked cwd (e.g. `/sdcard` → `/storage/emulated/0`), reparse point, or unavailable dir aborts the turn with `Agent Definition filesystem source failed: IoError`. The app now resolves to the canonical (physical) path, logs the mapping, and falls back to the app workspace when the requested dir is unusable.
+- **Actionable error hint** in `MuseExecParser.exitEvent` for agent-definition/filesystem failures (retry + workspace guidance) with a unit test.
+
+## [1.0.80] - 2026-12-03
+
+### Fixed (Loopback CONNECT Proxy for `muse` DNS on Android)
+- **Root cause cornered:** the static `muse` binary does its own libc DNS, but stock Android has no `/etc/resolv.conf` (confirmed missing on the reporter's phone) — while Java networking works. Binary forensics also confirmed reqwest honors `HTTPS_PROXY`/`HTTP_PROXY`.
+- New `MuseLocalProxy`: in-app 127.0.0.1 CONNECT proxy (allowlist: `auth.meta.com:443`, `api.meta.ai:443` only; 403/405 otherwise). DNS + TCP happen in Java via Android netd; the proxy only relays TLS bytes. Auto-started for every `muse` child process unless the user already set an explicit proxy.
+- Preflight reports the proxy port, login logs the effective `HTTPS_PROXY`, and the login sheet shows a proxy status row.
+- Added `MuseLocalProxyTest` (start/env, 403/405 guards, full CONNECT-200 byte relay against a loopback stub).
+
+## [1.0.79] - 2026-12-03
+
+### Fixed (Blank Inherited CA Env Silently Killed `muse` TLS)
+- **Proven by direct binary reproduction:** with an unreadable `SSL_CERT_FILE`, `muse login` fails with exactly `device flow transport error` + exit 1; with no usable CA at all it reports `error sending request`.
+- `buildEnv` no longer lets a blank/stale inherited `TBH_CA_CERTIFICATES`/`SSL_CERT_FILE` shadow the PEM bundle (the CLI skips the whole platform trust store when the var is set-but-empty). Pure `MuseCaBundle.resolveEnvValue` + unit test; effective values are logged on every login.
+- Preflight/login sheet now show inherited system CA env values.
+
+## [1.0.78] - 2026-12-03
+
+### Fixed (Corner the Real `muse login` Transport Failure)
+- **Cover every remaining cause after binary forensics (`RuntimeController`, `MuseNetworkDiag`, login sheet):**
+  - Feed **all** file-based CA env slots (`TBH_CA_CERTIFICATES`, `SSL_CERT_FILE`) with the PEM bundle and **log the effective values** on every login attempt, so a missing bundle is visible instead of silent.
+  - New `/etc/resolv.conf` check: the static `muse` binary does libc DNS while Java uses Android netd — the diagnostic, preflight log, and login sheet now surface whether native DNS config exists, with a terminal command to confirm phone DNS.
+  - One-tap **Copy full diagnosis** (preflight + network + CA bundle) in the login sheet for fast developer round-trips.
 
 ## [1.0.77] - 2026-12-03
 
