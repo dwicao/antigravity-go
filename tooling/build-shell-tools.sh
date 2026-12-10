@@ -384,7 +384,7 @@ PTYEOF
       # openat2 et al.; mirror that mechanism with a static build
       # (musl + static talloc) shipped as libproot.so like the other tools.
       ls /usr/lib/libtalloc.a >/dev/null 2>&1 || apk add --no-cache talloc-static || true
-      (cd /tmp && wget -q https://github.com/termux/proot/archive/313522956f1b189a231ae26e06b345c323eb8f44.tar.gz -O proot.tar.gz && tar xzf proot.tar.gz && sed -i "s/struct rlimit64/struct rlimit/; s/prlimit64(0,/prlimit(0,/g" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/syscall/rlimit.c && sed -i "s/struct statfs64/struct statfs/; s/statfs64(path,/statfs(path,/" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/tracee/seccomp.c && cd proot-313522956f1b189a231ae26e06b345c323eb8f44/src && make -j"$(nproc)" LDFLAGS="-static -ltalloc -Wl,-z,noexecstack" && cp proot /out/libproot.so)
+      (cd /tmp && wget -q https://github.com/termux/proot/archive/313522956f1b189a231ae26e06b345c323eb8f44.tar.gz -O proot.tar.gz && tar xzf proot.tar.gz && sed -i "s/struct rlimit64/struct rlimit/; s/prlimit64(0,/prlimit(0,/g" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/syscall/rlimit.c && sed -i "s/struct statfs64/struct statfs/; s/statfs64(path,/statfs(path,/" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/tracee/seccomp.c && cd proot-313522956f1b189a231ae26e06b345c323eb8f44/src && make -j"$(nproc)" CFLAGS="-DMSG_COPY=040000" LDFLAGS="-static -ltalloc -Wl,-z,noexecstack" && cp proot /out/libproot.so)
       strip /out/libproot.so
       chmod 0755 /out/libproot.so
 
