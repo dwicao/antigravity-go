@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -172,6 +173,88 @@ class MuseRuntimeTest {
         assertEquals(cmd, MuseRuntime.wrapWithSeccompShim(cmd, null))
         assertEquals(cmd, MuseRuntime.wrapWithSeccompShim(cmd, "  "))
         assertEquals(emptyList<String>(), MuseRuntime.wrapWithSeccompShim(emptyList(), "/bin/shim"))
+    }
+
+    @Test
+    fun wrapWithProotMirrorsTwilightGuestLayout() {
+        val files = File("/data/user/0/pkg/files")
+        val runtime = File(files, "runtime")
+        val bin = File(runtime, "bin")
+        val home = File(runtime, "home")
+        val cwd = File(runtime, "muse-workspace")
+        val cmd = listOf("/host/bin/muse", "exec", "--workspace", "/w", "hi")
+        val wrapped = MuseRuntime.wrapWithProot(
+            cmd = cmd,
+            prootPath = "/host/bin/proot",
+            filesDir = files,
+            runtimeDir = runtime,
+            binDir = bin,
+            homeDir = home,
+            hostCwd = cwd,
+            hostDirExists = { it == "/data" || it == "/storage" },
+        )
+        assertNotNull(wrapped)
+        val binds = wrapped!!.filterIndexed { i, a -> a == "-b" }
+            .map { wrapped[it + 1] }
+        assertTrue(wrapped.first() == "/host/bin/proot")
+        assertTrue("--kill-on-exit" in wrapped)
+        assertTrue("${runtime.absolutePath}:/usr" in binds)
+        assertTrue("${bin.absolutePath}:/bin" in binds)
+        assertTrue("${home.absolutePath}:/home" in binds)
+        assertTrue("/data:/data" in binds)
+        assertTrue("/storage:/storage" in binds)
+        assertTrue("/system:/system" !in binds)
+        assertTrue("/dev:/dev" in binds && "/proc:/proc" in binds)
+        assertTrue("-r" in wrapped && wrapped[wrapped.indexOf("-r") + 1] == files.absolutePath)
+        assertTrue("--cwd=/runtime/muse-workspace" in wrapped)
+        // Guest binary then the original exec args (host binary dropped).
+        val gi = wrapped.indexOf("/usr/bin/muse")
+        assertEquals(listOf("exec", "--workspace", "/w", "hi"), wrapped.drop(gi + 1))
+        assertTrue("/host/bin/muse" !in wrapped)
+        // Fallbacks.
+        assertEquals(
+            null,
+            MuseRuntime.wrapWithProot(cmd, null, files, runtime, bin, home, cwd),
+        )
+        assertEquals(
+            null,
+            MuseRuntime.wrapWithProot(emptyList(), "/host/bin/proot", files, runtime, bin, home, cwd),
+        )
+    }
+
+    @Test
+    fun guestPathAndEnvMapHomeAndFilesDir() {
+        val files = File("/data/user/0/pkg/files")
+        val home = File(files, "runtime/home")
+        assertEquals("/home", MuseRuntime.guestPath(home.absolutePath, files, home))
+        assertEquals(
+            "/home/.config/muse",
+            MuseRuntime.guestPath("${home.absolutePath}/.config/muse", files, home),
+        )
+        assertEquals(
+            "/runtime/workspace",
+            MuseRuntime.guestPath("${files.absolutePath}/runtime/workspace", files, home),
+        )
+        assertEquals(
+            "/storage/emulated/0/proj",
+            MuseRuntime.guestPath("/storage/emulated/0/proj", files, home),
+        )
+        val env = MuseRuntime.guestEnv(
+            mapOf(
+                "HOME" to "/whatever",
+                "XDG_CONFIG_HOME" to "${home.absolutePath}/.config",
+                "TMPDIR" to "${files.absolutePath}/runtime/tmp",
+                "PATH" to "${files.absolutePath}/runtime/bin:/system/bin",
+            ),
+            files,
+            home,
+        )
+        assertEquals("/home", env["HOME"])
+        assertEquals("1", env["PROOT_ACTIVE"])
+        assertEquals("/home/.config", env["XDG_CONFIG_HOME"])
+        // TMPDIR stays host-form for proot itself.
+        assertEquals("${files.absolutePath}/runtime/tmp", env["TMPDIR"])
+        assertEquals("/runtime/bin:/system/bin", env["PATH"])
     }
 
     @Test

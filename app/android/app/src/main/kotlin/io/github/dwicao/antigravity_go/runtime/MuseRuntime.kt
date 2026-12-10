@@ -262,6 +262,90 @@ object MuseRuntime {
     }
 
     /**
+     * Maps a host path to its guest (proot) form, mirroring
+     * Twilight0/muse-code's launcher: the app HOME bind becomes `/home`,
+     * other app-files paths lose the filesDir prefix (Twilight strips
+     * its PROOT_ROOT the same way). Paths outside the app files dir
+     * (e.g. /storage/...) pass through: the matching host roots are
+     * bind-mounted at the same guest paths.
+     */
+    fun guestPath(hostPath: String, filesDir: File, homeDir: File): String {
+        val hp = File(hostPath).absolutePath
+        val home = homeDir.absolutePath
+        val files = filesDir.absolutePath
+        return when {
+            hp == home -> "/home"
+            hp.startsWith("$home/") -> "/home" + hp.drop(home.length)
+            hp == files -> "/"
+            hp.startsWith("$files/") -> hp.drop(files.length)
+            else -> hp
+        }
+    }
+
+    /**
+     * Wraps an exec command line through proot, copying Twilight0/
+     * muse-code's Android mechanism: guest root = app filesDir,
+     * runtime/ bound at /usr (guest binary /usr/bin/muse), bin/ at /bin
+     * (bash also bound as /bin/sh), HOME bound at /home, host roots
+     * (/system, /data, /storage, ...) bound at themselves, cwd mapped
+     * into the guest. Returns null when proot is unavailable so the
+     * caller can fall back to the seccomp shim / native spawn.
+     */
+    fun wrapWithProot(
+        cmd: List<String>,
+        prootPath: String?,
+        filesDir: File,
+        runtimeDir: File,
+        binDir: File,
+        homeDir: File,
+        hostCwd: File,
+        hostDirExists: (String) -> Boolean = { File(it).exists() },
+    ): List<String>? {
+        if (cmd.isEmpty() || prootPath.isNullOrBlank()) return null
+        val out = mutableListOf(prootPath, "--kill-on-exit")
+        for (root in listOf("/system", "/vendor", "/data", "/apex", "/storage")) {
+            if (hostDirExists(root)) out.addAll(listOf("-b", "$root:$root"))
+        }
+        out.addAll(listOf("-b", "${runtimeDir.absolutePath}:/usr"))
+        out.addAll(listOf("-b", "${binDir.absolutePath}:/bin"))
+        val bash = File(binDir, "bash")
+        if (bash.exists()) out.addAll(listOf("-b", "${bash.absolutePath}:/bin/sh"))
+        out.addAll(listOf("-b", "${homeDir.absolutePath}:/home"))
+        out.addAll(listOf("-b", "/dev:/dev", "-b", "/proc:/proc"))
+        out.addAll(listOf("-r", filesDir.absolutePath))
+        out.addAll(listOf("--cwd=${guestPath(hostCwd.absolutePath, filesDir, homeDir)}"))
+        out.add("/usr/bin/muse")
+        out.addAll(cmd.drop(1))
+        return out
+    }
+
+    /** Guest-form environment for a proot spawn (HOME=/home etc.). */
+    fun guestEnv(
+        env: Map<String, String>,
+        filesDir: File,
+        homeDir: File,
+    ): Map<String, String> {
+        val out = LinkedHashMap(env)
+        out["HOME"] = "/home"
+        out["PROOT_ACTIVE"] = "1"
+        // TMPDIR intentionally stays host-form: proot itself uses it
+        // on the host side, and the guest reaches it via the /data bind.
+        for (key in listOf(
+            "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
+            "SSL_CERT_FILE", "TBH_CA_CERTIFICATES", "SHELL", "CONFIG_SHELL",
+            "PREFIX",
+        )) {
+            out[key]?.let { out[key] = guestPath(it, filesDir, homeDir) }
+        }
+        out["PATH"]?.let { path ->
+            out["PATH"] = path.split(':').joinToString(":") { segment ->
+                if (segment.isBlank()) segment else guestPath(segment, filesDir, homeDir)
+            }
+        }
+        return out
+    }
+
+    /**
      * Moves a symlink aside (rename) so `muse` agent/skill scanning of its
      * workspace cannot follow it into a huge/unreadable tree (the toolchain
      * `phone_storage` -> whole shared-storage link). Returns true only when

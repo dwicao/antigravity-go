@@ -2,6 +2,14 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.91] - 2026-12-10
+
+### Fixed (Copy Twilight0/muse-code proot Mechanism for On-Device muse Turns)
+- **Adopt the proven Termux mechanism:** Twilight0/muse-code runs the static `muse` binary under proot on Android because zygote seccomp blocks `openat2` et al., and canonicalizes `HOME`→`/home` and the cwd into the guest so host paths do not leak into workspace trust resolution. 1.0.89/1.0.90 turns on-device still failed with `Agent Definition filesystem source failed: IoError`, so the app now copies that mechanism instead of relying only on the minimal shim.
+- **Bundled static proot (`tooling/build-shell-tools.sh` → `libproot.so`):** Termux proot fork pinned by commit (`313522956f1b`), built statically (musl + static talloc) in the existing shell-tools docker build, verified static alongside the other tools, symlink `bin/proot` during toolchain init.
+- **proot launch (`MuseRuntime.wrapWithProot`/`guestPath`/`guestEnv`, `RuntimeController.startMuseTurn`):** guest root = app filesDir; binds mirror Twilight's (`/system`, `/vendor`, `/data`, `/apex`, `/storage` at themselves when present, runtime→`/usr` so the guest binary is `/usr/bin/muse`, bin→`/bin` with bash also at `/bin/sh`, HOME→`/home`, `/dev`, `/proc`); `--cwd` and `--workspace` mapped to guest paths; env guest-mapped (`HOME=/home`, XDG/CA/SHELL/PATH) with `PROOT_ACTIVE=1`. proot is preferred when executable; the seccomp shim (1.0.89/1.0.90 fixes retained) and native spawn remain fallbacks. Log line `[muse-turn] proot: …` marks the path taken.
+- Regression tests: Kotlin guest-layout/env mapping tests.
+
 ## [1.0.90] - 2026-12-10
 
 ### Fixed (1.0.89 Shim Translation Never Dispatched on arm64 — NT_ARM_SYSTEM_CALL)

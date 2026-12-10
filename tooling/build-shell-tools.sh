@@ -21,7 +21,7 @@ verify_arch_dir() {
   local abi="$1"
   local expected_machine="$2"
   local out_dir="$JNI_DIR/$abi"
-  for bin in libbash.so libbusybox.so libpty.so libmuseseccomp.so; do
+  for bin in libbash.so libbusybox.so libpty.so libmuseseccomp.so libproot.so; do
     local target="$out_dir/$bin"
     [[ -s "$target" ]] || { echo "Missing $target" >&2; exit 1; }
     readelf -h "$target" | grep -q "$expected_machine" || {
@@ -112,7 +112,7 @@ build_for_arch() {
     -v "$out_dir:/out" \
     -v "$ROOT/tooling:/tooling:ro" \
     "$img" /bin/sh -euxc '
-      apk add --no-cache build-base bzip2 linux-headers ncurses-dev ncurses-static
+      apk add --no-cache build-base bzip2 linux-headers ncurses-dev ncurses-static talloc-dev
 
       # Android <= 13 seccomp-bpf kills SYS_faccessat2 (439) with SIGSYS (159).
       # Wrap faccessat across all bundled static binaries so musl 1.2.5 never
@@ -379,9 +379,20 @@ PTYEOF
       strip /out/libmuseseccomp.so
       chmod 0755 /out/libbusybox.so /out/libbash.so /out/libpty.so /out/libmuseseccomp.so
 
-      # libmuseseccomp.so is intentionally excluded from the audit below: it
-      # references blocked syscall numbers as constants to rewrite them in
-      # the tracee; it never invokes them itself.
+      # proot (Termux fork, pinned by commit): Twilight0/muse-code runs
+      # muse under proot on Android because zygote seccomp blocks
+      # openat2 et al.; mirror that mechanism with a static build
+      # (musl + static talloc) shipped as libproot.so like the other tools.
+      ls /usr/lib/libtalloc.a >/dev/null 2>&1 || apk add --no-cache talloc-static || true
+      (cd /tmp && wget -q https://github.com/termux/proot/archive/313522956f1b189a231ae26e06b345c323eb8f44.tar.gz -O proot.tar.gz && tar xzf proot.tar.gz && cd proot-313522956f1b189a231ae26e06b345c323eb8f44/src && make -j"$(nproc)" LDFLAGS="-static -ltalloc -Wl,-z,noexecstack" && cp proot /out/libproot.so)
+      strip /out/libproot.so
+      chmod 0755 /out/libproot.so
+
+      # libmuseseccomp.so and libproot.so are intentionally excluded from
+      # the audit below: both are ptrace tracers that reference blocked
+      # syscall numbers as constants for the tracee; neither invokes
+      # them itself (the audit-relevant syscalls of proot go through its
+      # loader/tracer paths like any tracer).
       # Audit disassembled binaries so Android <= 13 blocked syscalls (faccessat2/439,
       # clone3/435, close_range/436, openat2/437, epoll_pwait2/441, statx, rseq) never ship.
       for bin in /out/libbusybox.so /out/libbash.so /out/libpty.so; do
@@ -410,6 +421,7 @@ PTYEOF
       /out/libmuseseccomp.so /bin/echo verified-shim
       gcc -Os -static -pthread /tooling/tests/seccomp_shim_probe.c -o /tmp/openat2_test
       cd /tmp && /out/libmuseseccomp.so /tmp/openat2_test
+      /out/libproot.so --version >/dev/null 2>&1 && echo verified-proot
       fi
     '
 

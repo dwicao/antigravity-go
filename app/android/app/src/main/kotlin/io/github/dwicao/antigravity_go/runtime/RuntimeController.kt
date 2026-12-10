@@ -70,6 +70,7 @@ class RuntimeController private constructor(private val appContext: Context) {
     val bashFile: File get() = File(binDir, "bash")
     val ptyHostFile: File get() = File(binDir, "pty-host")
     val museSeccompShimFile: File get() = File(binDir, "muse-seccomp-shim")
+    val museProotFile: File get() = File(binDir, "proot")
     val homeDir: File get() = File(runtimeDir, "home")
     val accountsDir: File get() = File(runtimeDir, "accounts")
     val workspaceDir: File get() = File(runtimeDir, "workspace")
@@ -718,6 +719,11 @@ class RuntimeController private constructor(private val appContext: Context) {
 
                 if (bundledShim != null) {
                     ensureSymlink(museSeccompShimFile, bundledShim.absolutePath)
+                }
+
+                val bundledProot = nativeLibDir?.let { File(it, "libproot.so") }?.takeIf { it.isFile }
+                if (bundledProot != null) {
+                    ensureSymlink(museProotFile, bundledProot.absolutePath)
                 }
 
                 if (bundledBusybox != null && isBusyboxHealthy(bundledBusybox)) {
@@ -2793,6 +2799,17 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             bin, spawnCwd, fullEnv, "--disable-sandbox",
         )
         log("[muse-turn] exec flags: noForeignPersonalContext=$noForeignOk disableSandbox=$disableSandboxOk")
+        // Preferred on-device launch (Twilight0/muse-code mechanism):
+        // run muse under proot with a guest VFS (HOME=/home, cwd and
+        // workspace mapped into the guest) when the bundled proot is
+        // executable. The seccomp shim remains the fallback.
+        val prootPath = museProotFile.absolutePath.takeIf { museProotFile.canExecute() }
+        val useProot = prootPath != null
+        val workspaceArg = if (useProot) {
+            MuseRuntime.guestPath(effectiveCwd.absolutePath, appContext.filesDir, homeDir)
+        } else {
+            effectiveCwd.absolutePath
+        }
         val cmd = MuseRuntime.buildExecCommand(
             binaryPath = bin.absolutePath,
             prompt = prompt,
@@ -2802,7 +2819,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             approvalMode = approvalMode,
             contributorMode = contributorMode,
             imagePaths = attachments,
-            workspacePath = effectiveCwd.absolutePath,
+            workspacePath = workspaceArg,
             provider = provider,
             noForeignPersonalContext = noForeignOk,
             disableSandbox = disableSandboxOk,
@@ -2816,8 +2833,24 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         val shimPath = museSeccompShimFile.absolutePath.takeIf {
             museSeccompShimFile.canExecute()
         }
-        val spawnCmd = MuseRuntime.wrapWithSeccompShim(cmd, shimPath)
-        if (shimPath != null) {
+        val prootCmd = MuseRuntime.wrapWithProot(
+            cmd = cmd,
+            prootPath = prootPath,
+            filesDir = appContext.filesDir,
+            runtimeDir = runtimeDir,
+            binDir = binDir,
+            homeDir = homeDir,
+            hostCwd = spawnCwd,
+        )
+        val spawnCmd = prootCmd ?: MuseRuntime.wrapWithSeccompShim(cmd, shimPath)
+        val spawnEnv = if (prootCmd != null) {
+            MuseRuntime.guestEnv(fullEnv, appContext.filesDir, homeDir)
+        } else {
+            fullEnv
+        }
+        if (prootCmd != null) {
+            log("[muse-turn] proot: $prootPath workspaceArg=$workspaceArg")
+        } else if (shimPath != null) {
             log("[muse-turn] seccomp shim: $shimPath")
         }
         val stream = MuseTurnStream { payload -> handleAcpOrProcessEvent(payload) }
@@ -2826,7 +2859,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             turnId = turnId,
             binaryPath = bin.absolutePath,
             cwd = spawnCwd,
-            env = fullEnv,
+            env = spawnEnv,
             args = spawnCmd,
         )
         // Report the backing muse session id so Dart can resume it next turn.
