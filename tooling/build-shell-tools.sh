@@ -106,11 +106,12 @@ build_for_arch() {
   mkdir -p "$out_dir"
 
   echo "[shell-tools] Building static busybox + bash + pty host for $abi ($platform)..."
+  local img="alpine-local-${platform#linux/}"
   docker run --rm --platform "$platform" \
     -v "$CACHE_DIR:/cache:ro" \
     -v "$out_dir:/out" \
     -v "$ROOT/tooling:/tooling:ro" \
-    alpine:3.20 /bin/sh -euxc '
+    "$img" /bin/sh -euxc '
       apk add --no-cache build-base bzip2 linux-headers ncurses-dev ncurses-static
 
       # Android <= 13 seccomp-bpf kills SYS_faccessat2 (439) with SIGSYS (159).
@@ -431,6 +432,14 @@ OPENAT2EOF
 
   verify_arch_dir "$abi" "$expected_machine"
 }
+
+# Pre-pull per-platform images under distinct local tags first: running the
+# two arch builds in parallel against the same alpine:3.20 tag races (the
+# second pull overwrites the first platform variant).
+docker pull --platform linux/amd64 alpine:3.20
+docker tag alpine:3.20 alpine-local-amd64
+docker pull --platform linux/arm64 alpine:3.20
+docker tag alpine:3.20 alpine-local-arm64
 
 build_for_arch "x86_64" "linux/amd64" "X86-64" &
 pid_x64=$!
