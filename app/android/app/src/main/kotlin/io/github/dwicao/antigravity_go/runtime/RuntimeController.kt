@@ -159,6 +159,12 @@ class RuntimeController private constructor(private val appContext: Context) {
     private val museTurns = ConcurrentHashMap<String, MuseTurnStream>()
     private val museTurnMeta = ConcurrentHashMap<String, Pair<String, Long>>()
 
+    // Toolchain symlinks temporarily hidden from `muse` during on-device
+    // turns (see hideToolchainWorkspaceLinks), refcounted across turns.
+    private val hiddenLinksLock = Any()
+    private val hiddenLinkCounts = ConcurrentHashMap<String, Int>()
+    private val turnHiddenLinks = ConcurrentHashMap<String, List<File>>()
+
     @Volatile
     private var museLoginProcess: Process? = null
 
@@ -298,6 +304,7 @@ class RuntimeController private constructor(private val appContext: Context) {
                 if (turnId != null) {
                     museTurns.remove(turnId)
                     museTurnMeta.remove(turnId)
+                    restoreToolchainWorkspaceLinks(turnId)
                     onTurnFinished(turnId, exitCode)
                 }
             }
@@ -2621,6 +2628,65 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         log("Signed out of Muse Code subscription (local CLI session cleared)")
     }
 
+    /**
+     * Hides toolchain-created symlinks inside the app workspace itself
+     * (`phone_storage` -> whole shared storage) for the duration of a
+     * `muse` turn: `muse` agent/skill scanning follows top-level symlinked
+     * folders, and walking all of `/storage/emulated/0` hits unreadable
+     * entries and aborts with `Agent Definition filesystem source
+     * failed: IoError`. Refcounted across concurrent turns; restored on
+     * turn exit/cancel. App-owned links only — user project trees are
+     * never mutated. Returns the links hidden for [turnId].
+     */
+    private fun hideToolchainWorkspaceLinks(turnId: String, effectiveDir: File): List<File> {
+        val isAppWorkspace = runCatching {
+            effectiveDir.canonicalPath == workspaceDir.canonicalPath
+        }.getOrDefault(false)
+        if (!isAppWorkspace) return emptyList()
+        val hidden = mutableListOf<File>()
+        synchronized(hiddenLinksLock) {
+            val link = File(effectiveDir, "phone_storage")
+            val isLink = runCatching {
+                java.nio.file.Files.isSymbolicLink(link.toPath())
+            }.getOrDefault(false)
+            if (isLink) {
+                val key = link.absolutePath
+                val prev = hiddenLinkCounts[key] ?: 0
+                var hidOk = prev > 0
+                if (prev == 0) {
+                    val stash = File(runtimeDir, "phone_storage.muse-hidden")
+                    hidOk = MuseRuntime.hideSymlink(link, stash)
+                    if (hidOk) {
+                        log("[muse-turn] hid toolchain symlink ${link.absolutePath} for turn $turnId")
+                    }
+                }
+                if (hidOk) {
+                    hiddenLinkCounts[key] = prev + 1
+                    hidden.add(link)
+                }
+            }
+        }
+        if (hidden.isNotEmpty()) turnHiddenLinks[turnId] = hidden
+        return hidden
+    }
+
+    private fun restoreToolchainWorkspaceLinks(turnId: String) {
+        val links = turnHiddenLinks.remove(turnId) ?: return
+        synchronized(hiddenLinksLock) {
+            for (link in links) {
+                val key = link.absolutePath
+                val next = ((hiddenLinkCounts[key] ?: 1) - 1).coerceAtLeast(0)
+                hiddenLinkCounts[key] = next
+                if (next == 0) {
+                    val stash = File(runtimeDir, "phone_storage.muse-hidden")
+                    if (MuseRuntime.restoreSymlink(link, stash)) {
+                        log("[muse-turn] restored toolchain symlink ${link.absolutePath}")
+                    }
+                }
+            }
+        }
+    }
+
     fun startMuseTurn(
         turnId: String,
         prompt: String,
@@ -2674,6 +2740,22 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         } else if (effectiveCwd.absolutePath != cwd) {
             log("[muse-turn] canonical cwd: $cwd -> ${effectiveCwd.absolutePath}")
         }
+        // Spawn `muse` from the clean staging workspace (never from the
+        // resolved workspace itself): tools stay rooted at the resolved
+        // workspace via --workspace, but any cwd-based agent-source
+        // loading sees a plain app-owned directory with no toolchain
+        // symlinks. Hide the app workspace's own `phone_storage` link
+        // for the turn as well, for --workspace-based scanning.
+        val spawnCwd = museWorkspaceDir.apply { mkdirs() }
+        for (trap in listOf("phone_storage", "sdcard")) {
+            val trapFile = File(spawnCwd, trap)
+            runCatching {
+                if (java.nio.file.Files.isSymbolicLink(trapFile.toPath())) {
+                    trapFile.delete()
+                }
+            }
+        }
+        hideToolchainWorkspaceLinks(turnId, effectiveCwd)
         runCatching {
             val snap = museFsSnapshot(effectiveCwd)
             @Suppress("UNCHECKED_CAST")
@@ -2690,7 +2772,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             env
         }
         val sessionId = museSessionId?.takeIf { it.isNotBlank() } ?: MuseRuntime.newSessionId()
-        log("[muse-turn] spawn: cwd=${effectiveCwd.absolutePath} session=$sessionId model=${model ?: "(default)"} effort=${reasoningEffort ?: "(default)"}")
+        log("[muse-turn] spawn: cwd=${spawnCwd.absolutePath} workspace=${effectiveCwd.absolutePath} session=$sessionId model=${model ?: "(default)"} effort=${reasoningEffort ?: "(default)"}")
         runCatching {
             val ls = effectiveCwd.listFiles()?.map { (if (it.isDirectory) "d:" else "f:") + it.name }?.sorted()?.take(12)
             log("[muse-turn] cwd listing (${effectiveCwd.listFiles()?.size ?: -1} entries): $ls")
@@ -2714,7 +2796,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         stream.start(
             turnId = turnId,
             binaryPath = bin.absolutePath,
-            cwd = effectiveCwd,
+            cwd = spawnCwd,
             env = fullEnv,
             args = cmd,
         )
@@ -2733,6 +2815,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
     fun cancelMuseTurn(turnId: String) {
         cancelledTurns.add(turnId)
         museTurns.remove(turnId)?.cancel()
+        restoreToolchainWorkspaceLinks(turnId)
         museTurnMeta.remove(turnId)
         turnStartedAt.remove(turnId)
         emit(mapOf("kind" to "turn_exit", "turnId" to turnId, "exitCode" to 137))

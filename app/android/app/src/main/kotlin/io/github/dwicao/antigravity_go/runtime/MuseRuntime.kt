@@ -237,6 +237,37 @@ object MuseRuntime {
 
     fun newSessionId(): String = UUID.randomUUID().toString()
 
+    /**
+     * Moves a symlink aside (rename) so `muse` agent/skill scanning of its
+     * workspace cannot follow it into a huge/unreadable tree (the toolchain
+     * `phone_storage` -> whole shared-storage link). Returns true only when
+     * [link] was a symlink and is now parked at [stash]. Never throws.
+     */
+    fun hideSymlink(link: File, stash: File): Boolean {
+        if (!runCatching { Files.isSymbolicLink(link.toPath()) }.getOrDefault(false)) {
+            return false
+        }
+        runCatching {
+            if (stash.exists() || Files.isSymbolicLink(stash.toPath())) {
+                stash.delete()
+            }
+        }
+        return runCatching { link.renameTo(stash) }.getOrDefault(false)
+    }
+
+    /** Restores a symlink parked by [hideSymlink]. Never throws. */
+    fun restoreSymlink(link: File, stash: File): Boolean {
+        if (!runCatching { Files.isSymbolicLink(stash.toPath()) }.getOrDefault(false)) {
+            return false
+        }
+        runCatching {
+            if (link.exists() || Files.isSymbolicLink(link.toPath())) {
+                link.delete()
+            }
+        }
+        return runCatching { stash.renameTo(link) }.getOrDefault(false)
+    }
+
     /** Result of [resolveWorkspace]: the directory `muse` may safely use. */
     data class ResolvedWorkspace(
         val dir: File,

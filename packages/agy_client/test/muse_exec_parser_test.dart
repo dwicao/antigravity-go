@@ -73,7 +73,8 @@ void main() {
     test('maps workspace agent-source IoError to actionable hint', () {
       const detail =
           'muse could not use the workspace folder as its agent source: '
-          'Agent Definition filesystem source failed: IoError';
+          'Agent Definition filesystem source failed: IoError '
+          'at /secret/pathXYZ';
       final evt = MuseExecParser.exitEvent(1, detail);
       expect(evt, isA<AgyErrorEvent>());
       final err = evt! as AgyErrorEvent;
@@ -81,6 +82,7 @@ void main() {
       expect(err.message, contains('agent source'));
       expect(err.message, contains('app workspace'));
       expect(err.message, contains('symlink'));
+      expect(err.message, contains('/secret/pathXYZ'));
 
       final terminal = MuseExecParser.parseLine(
         '{"schema_version":1,"payload_type":"run.terminal.failed","payload":{"kind":"run_terminal","terminal":"failed","reason":"Agent Definition filesystem source failed: IoError"}}',

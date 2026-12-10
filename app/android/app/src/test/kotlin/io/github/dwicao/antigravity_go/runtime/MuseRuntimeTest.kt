@@ -147,6 +147,33 @@ class MuseRuntimeTest {
     }
 
     @Test
+    fun hideAndRestoreSymlinkRoundTrip() {
+        val root = Files.createTempDirectory("muse-hide-link").toFile()
+        val target = File(root, "storage-root").apply { mkdirs() }
+        val ws = File(root, "workspace").apply { mkdirs() }
+        val link = File(ws, "phone_storage")
+        Files.createSymbolicLink(link.toPath(), target.toPath())
+        val stash = File(root, "phone_storage.muse-hidden")
+
+        // Non-symlink files are never hidden.
+        val regular = File(ws, "regular.txt").apply { writeText("x") }
+        assertFalse(MuseRuntime.hideSymlink(regular, stash))
+        assertTrue(regular.exists())
+
+        assertTrue(MuseRuntime.hideSymlink(link, stash))
+        assertFalse(Files.isSymbolicLink(link.toPath()))
+        assertTrue(Files.isSymbolicLink(stash.toPath()))
+
+        assertTrue(MuseRuntime.restoreSymlink(link, stash))
+        assertTrue(Files.isSymbolicLink(link.toPath()))
+        assertEquals(target.canonicalPath, link.canonicalPath)
+        assertFalse(Files.isSymbolicLink(stash.toPath()))
+
+        // Restoring again is a no-op failure, never throws.
+        assertFalse(MuseRuntime.restoreSymlink(link, stash))
+    }
+
+    @Test
     fun parseUsageToMapExtractsPercentages() {
         val parsed = MuseRuntime.parseUsageToMap(
             "Muse Usage\n5-hour allowance: 34% used\nWeekly allowance: 12% used",

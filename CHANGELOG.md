@@ -2,6 +2,14 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.86] - 2026-12-10
+
+### Fixed (Muse IoError Persists on App Workspace — Clean Spawn Environment)
+- **Spawn `muse` from a clean staging cwd on every on-device turn (`RuntimeController.startMuseTurn`):** tools stay rooted at the resolved workspace via the explicit `--workspace` pin, but the process cwd is now always the symlink-free staging dir (`runtime/muse-workspace`, trap symlinks purged), so cwd-based agent-source loading can never trip over the resolved tree. Verified on-device with the real binary: two successive `muse-ember-1.1` turns (session resume) from a staging cwd against a `--workspace` containing a `phone_storage` link both completed.
+- **Hide the app workspace's own `phone_storage` symlink during turns (`MuseRuntime.hideSymlink`/`restoreSymlink`, refcounted in `RuntimeController`):** FS snapshots show the default App Workspace contains only that toolchain link to all of shared storage; `--workspace`-based agent/skill scanning following it walks unreadable sdcard entries and aborts with `Agent Definition filesystem source failed: IoError`. The link is renamed aside before spawn and restored on turn exit/cancel (app-owned links only; user project trees are never mutated).
+- **Raw muse error in the hint (`MuseExecParser`):** the agent-source hint now appends the first 240 chars of muse's raw stderr/terminal detail so residual failures are diagnosable from the chat itself instead of a generic message.
+- Regression tests: Kotlin hide/restore symlink round-trip; Dart hint raw-detail assertion.
+
 ## [1.0.85] - 2026-12-09
 
 ### Fixed (Muse IoError Residual Gaps + Live Ember/Wonder Models)

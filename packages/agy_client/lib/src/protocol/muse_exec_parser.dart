@@ -196,13 +196,17 @@ class MuseExecParser {
                 lower.contains('ioerror') ||
                 lower.contains('io error')));
     if (!hit) return null;
+    final raw = text.trim();
+    final rawLine = raw.isEmpty
+        ? ''
+        : '\nRaw muse error: ${raw.length > 240 ? raw.substring(0, 240) : raw}';
     return 'muse could not use the workspace folder as its agent source '
         '(Agent Definition filesystem source failed: IoError). '
         'The project folder may be a symlink (e.g. /sdcard), unreadable, '
         'or contain a broken .muse/.agents entry. Antigravity Go now '
         'resolves symlinks and falls back to the app workspace '
         'automatically — retry, or switch this session\'s workspace to '
-        'the app workspace or a plain folder, then chat again.';
+        'the app workspace or a plain folder, then chat again.$rawLine';
   }
 
   static bool _looksLikeAuthError(String text) {
