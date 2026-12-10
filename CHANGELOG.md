@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.87] - 2026-12-10
+
+### Fixed (Muse IoError Persists After Workspace Hiding — HOME-Side Source)
+- **Evidence:** 1.0.86 logs show `[muse-turn] restored toolchain symlink …/workspace/phone_storage` on-device yet the turn still failed with `Agent Definition filesystem source failed: IoError`, with a clean staging cwd and an emptied app workspace — so the poisoned filesystem source is HOME-side personal-context loading, not the workspace tree.
+- **Hide the HOME `sdcard` toolchain symlink during on-device muse turns** (same refcounted hide/restore as `phone_storage`; on-device HOME is app-synthetic and its `sdcard` link points at all of shared storage).
+- **Exclude foreign personal context on-device (`--no-foreign-personal-context`), probe-gated once per process via `muse exec --help`:** keeps agent-definition/skill/rule loading off the synthetic HOME (`.gemini/GEMINI.md`, `.config/muse` lock/credential files) while leaving SSH workstation turns untouched. Verified on-device: synthetic HOME with an `sdcard` symlink + copied auth completes a real `muse-ember-1.1` turn with the flag. Regression test added for the command flag.
+
 ## [1.0.86] - 2026-12-10
 
 ### Fixed (Muse IoError Persists on App Workspace — Clean Spawn Environment)

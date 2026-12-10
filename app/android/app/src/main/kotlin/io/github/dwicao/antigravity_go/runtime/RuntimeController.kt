@@ -2642,19 +2642,24 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         val isAppWorkspace = runCatching {
             effectiveDir.canonicalPath == workspaceDir.canonicalPath
         }.getOrDefault(false)
-        if (!isAppWorkspace) return emptyList()
+        // Workspace-side link (app workspace only) plus HOME-side link
+        // (always): on-device HOME is app-synthetic and its `sdcard`
+        // symlink to all of shared storage is traversed by the same
+        // personal-context/agent scanning that the workspace link hit.
+        val candidates = mutableListOf(File(homeDir, "sdcard"))
+        if (isAppWorkspace) candidates.add(File(effectiveDir, "phone_storage"))
         val hidden = mutableListOf<File>()
         synchronized(hiddenLinksLock) {
-            val link = File(effectiveDir, "phone_storage")
-            val isLink = runCatching {
-                java.nio.file.Files.isSymbolicLink(link.toPath())
-            }.getOrDefault(false)
-            if (isLink) {
+            for (link in candidates) {
+                val isLink = runCatching {
+                    java.nio.file.Files.isSymbolicLink(link.toPath())
+                }.getOrDefault(false)
+                if (!isLink) continue
                 val key = link.absolutePath
                 val prev = hiddenLinkCounts[key] ?: 0
                 var hidOk = prev > 0
                 if (prev == 0) {
-                    val stash = File(runtimeDir, "phone_storage.muse-hidden")
+                    val stash = File(runtimeDir, "${link.name}.muse-hidden")
                     hidOk = MuseRuntime.hideSymlink(link, stash)
                     if (hidOk) {
                         log("[muse-turn] hid toolchain symlink ${link.absolutePath} for turn $turnId")
@@ -2678,7 +2683,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                 val next = ((hiddenLinkCounts[key] ?: 1) - 1).coerceAtLeast(0)
                 hiddenLinkCounts[key] = next
                 if (next == 0) {
-                    val stash = File(runtimeDir, "phone_storage.muse-hidden")
+                    val stash = File(runtimeDir, "${link.name}.muse-hidden")
                     if (MuseRuntime.restoreSymlink(link, stash)) {
                         log("[muse-turn] restored toolchain symlink ${link.absolutePath}")
                     }
@@ -2788,6 +2793,11 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             imagePaths = attachments,
             workspacePath = effectiveCwd.absolutePath,
             provider = provider,
+            noForeignPersonalContext = MuseRuntime.supportsNoForeignPersonalContext(
+                binary = bin,
+                cwd = spawnCwd,
+                env = fullEnv,
+            ),
         )
         museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
         emitBackgroundTasks()

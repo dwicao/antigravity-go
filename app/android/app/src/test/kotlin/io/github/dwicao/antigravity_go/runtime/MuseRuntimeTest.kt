@@ -57,6 +57,15 @@ class MuseRuntimeTest {
             prompt = "hi",
         )
         assertTrue(!noWs.contains("--workspace"))
+        // Foreign personal context exclusion is opt-in (probe-gated by caller).
+        val clean = MuseRuntime.buildExecCommand(
+            binaryPath = "/bin/muse",
+            prompt = "hi",
+            workspacePath = "/storage/emulated/0/project",
+            noForeignPersonalContext = true,
+        )
+        assertTrue(clean.contains("--no-foreign-personal-context"))
+        assertFalse(noWs.contains("--no-foreign-personal-context"))
     }
 
     @Test

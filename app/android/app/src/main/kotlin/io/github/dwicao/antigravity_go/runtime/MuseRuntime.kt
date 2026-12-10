@@ -199,6 +199,7 @@ object MuseRuntime {
         imagePaths: List<String> = emptyList(),
         workspacePath: String? = null,
         provider: String? = null,
+        noForeignPersonalContext: Boolean = false,
     ): List<String> {
         val cmd = mutableListOf(binaryPath, "exec", "--json")
         // Echo provider: exercises the full local pipeline (agent definition
@@ -210,6 +211,11 @@ object MuseRuntime {
         // symlinks/sdcardfs on Android and trips the strict Agent Definition
         // source-root validation with `filesystem source failed: IoError`).
         if (!workspacePath.isNullOrBlank()) cmd.addAll(listOf("--workspace", workspacePath))
+        // On-device HOME is app-synthetic (toolchain `sdcard` symlink,
+        // `.gemini/GEMINI.md` from the agy side): excluding foreign
+        // personal context keeps agent-definition filesystem loading off
+        // those trees. Caller probe-gates this on binary support.
+        if (noForeignPersonalContext) cmd.add("--no-foreign-personal-context")
         if (!model.isNullOrBlank()) cmd.addAll(listOf("--model", model))
         if (!reasoningEffort.isNullOrBlank()) {
             cmd.addAll(listOf("--reasoning-effort", reasoningEffort))
@@ -253,6 +259,32 @@ object MuseRuntime {
             }
         }
         return runCatching { link.renameTo(stash) }.getOrDefault(false)
+    }
+
+    @Volatile
+    private var noForeignFlagSupport: Boolean? = null
+
+    /**
+     * Whether this `muse` binary accepts `--no-foreign-personal-context`
+     * (probed once via `muse exec --help`, then cached). Never throws.
+     */
+    fun supportsNoForeignPersonalContext(
+        binary: File,
+        cwd: File,
+        env: Map<String, String>,
+    ): Boolean {
+        noForeignFlagSupport?.let { return it }
+        val ok = runCatching {
+            val (_, out) = runCaptured(
+                args = listOf(binary.absolutePath, "exec", "--help"),
+                cwd = cwd,
+                env = env,
+                timeoutSeconds = 10,
+            )
+            out.contains("--no-foreign-personal-context")
+        }.getOrDefault(false)
+        noForeignFlagSupport = ok
+        return ok
     }
 
     /** Restores a symlink parked by [hideSymlink]. Never throws. */
