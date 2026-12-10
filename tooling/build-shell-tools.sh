@@ -112,7 +112,7 @@ build_for_arch() {
     -v "$out_dir:/out" \
     -v "$ROOT/tooling:/tooling:ro" \
     "$img" /bin/sh -euxc '
-      apk add --no-cache build-base bzip2 linux-headers ncurses-dev ncurses-static talloc-dev
+      apk add --no-cache build-base bzip2 linux-headers ncurses-dev ncurses-static talloc-dev bsd-compat-headers
 
       # Android <= 13 seccomp-bpf kills SYS_faccessat2 (439) with SIGSYS (159).
       # Wrap faccessat across all bundled static binaries so musl 1.2.5 never
