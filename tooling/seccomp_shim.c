@@ -53,6 +53,10 @@
 #ifndef NT_PRSTATUS
 #define NT_PRSTATUS 1
 #endif
+/* arm64 only: regset holding the kernel-cached syscall number. */
+#ifndef NT_ARM_SYSTEM_CALL
+#define NT_ARM_SYSTEM_CALL 0x404
+#endif
 
 #if defined(__aarch64__)
 typedef struct {
@@ -155,6 +159,25 @@ static int set_regs(pid_t tid, regs_t *in) {
     return ptrace(PTRACE_SETREGSET, tid, (void *)(uintptr_t)NT_PRSTATUS, &io) == 0;
 }
 
+/* Change the syscall number the kernel will dispatch.
+ * x86_64 dispatches on orig_rax in the user regs, so REG_NR via
+ * set_regs is enough there. arm64 caches the number in a separate
+ * kernel field (regs->syscallno) copied from regs[8] before the
+ * syscall-entry stop: writing regs[8] alone leaves the kernel
+ * dispatching the original number (verified on arm64: translated
+ * openat2 still returned -EINVAL from the real openat2). The
+ * NT_ARM_SYSTEM_CALL regset exposes that cached number directly. */
+static void set_syscall_nr(pid_t tid, long nr) {
+#if defined(__aarch64__)
+    uint64_t v = (uint64_t)nr;
+    struct iovec io = {.iov_base = &v, .iov_len = sizeof(v)};
+    ptrace(PTRACE_SETREGSET, tid, (void *)(uintptr_t)NT_ARM_SYSTEM_CALL, &io);
+#else
+    (void)tid;
+    (void)nr;
+#endif
+}
+
 static int read_child(pid_t tid, unsigned long addr, void *buf, size_t len) {
     size_t done = 0;
     while (done < len) {
@@ -183,16 +206,19 @@ static void handle_syscall_entry(pid_t tid, tracee_t *t) {
         REG_NR(r) = __NR_openat;
         set_reg_arg(&r, 2, (uint64_t)(uint32_t)how[0]);
         set_reg_arg(&r, 3, how[1]);
+        set_syscall_nr(tid, __NR_openat);
         set_regs(tid, &r);
         translated_openat2++;
     } else if (nr == __NR_faccessat2) {
         REG_NR(r) = __NR_faccessat;
+        set_syscall_nr(tid, __NR_faccessat);
         set_regs(tid, &r);
         translated_faccessat2++;
     } else if (nr == __NR_clone3 || nr == __NR_close_range ||
                nr == __NR_epoll_pwait2) {
         t->emulate_errno = ENOSYS;
         REG_NR(r) = __NR_getpid;
+        set_syscall_nr(tid, __NR_getpid);
         set_regs(tid, &r);
         emulated_enosys++;
     }

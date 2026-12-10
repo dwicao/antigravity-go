@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.90] - 2026-12-10
+
+### Fixed (1.0.89 Shim Translation Never Dispatched on arm64 — NT_ARM_SYSTEM_CALL)
+- **On-device evidence:** 1.0.89 turns still failed with `Agent Definition filesystem source failed: IoError`, but the shim summary showed `openat2=1` — exactly one translated call, then the loader aborted. Reproducing on arm64 showed every translated `openat2` returning `-EINVAL`: the shim correctly rewrote user registers (`regs[8]=openat`, flags/mode args), yet the kernel still dispatched the original `openat2`. arm64 caches the syscall number in a separate kernel field (`regs->syscallno`, copied from `regs[8]` before the syscall-entry stop), so `PTRACE_SETREGSET` on user regs alone cannot renumber it — x86_64 worked because it dispatches on `orig_rax` in the user regs, which is why the 1.0.89 CI smoke (native x86_64 only) passed.
+- **Fix (`tooling/seccomp_shim.c`):** on arm64 also rewrite the number through the `NT_ARM_SYSTEM_CALL` regset, which exposes the kernel-cached syscall number directly (verified on a 5.15 Android kernel: GETREGSET returns 437 at the entry stop, SETREGSET to `openat` makes all probe cases match native). Applied to `openat2`→`openat`, `faccessat2`→`faccessat`, and the `-ENOSYS` emulations (`clone3`/`close_range`/`epoll_pwait2` → `getpid`).
+- **Regression probe (`tooling/tests/seccomp_shim_probe.c`, wired into the `build-shell-tools.sh` native smoke):** covers dirfd-relative `RESOLVE_BENEATH` opens, `"."` directory opens, empty-path, worker-thread calls, `faccessat2` hit/miss, and ENOSYS emulation — the old shim fails 7/7 `openat2` cases on arm64, the fixed shim passes all. Locally validated end-to-end: the real `muse` binary under the fixed shim completes an echo turn (`openat2=5`, no IoError).
+
 ## [1.0.89] - 2026-12-10
 
 ### Fixed (Real Root Cause: Android Seccomp Blocks muse's openat2 — Bundled Ptrace Shim)

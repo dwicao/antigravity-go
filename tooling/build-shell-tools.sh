@@ -408,25 +408,8 @@ PTYEOF
       # target under qemu-user can hang, while x86_64 here is native.
       if [ "'"$abi"'" = "x86_64" ]; then
       /out/libmuseseccomp.so /bin/echo verified-shim
-      cat <<'\''OPENAT2EOF'\'' > /tmp/openat2_test.c
-#define _GNU_SOURCE
-#include <errno.h>
-#include <fcntl.h>
-#include <stdio.h>
-#include <string.h>
-#include <sys/syscall.h>
-#include <unistd.h>
-int main(void) {
-    struct { unsigned long long flags, mode, resolve; } how = {0, 0, 0};
-    long fd = syscall(SYS_openat2, AT_FDCWD, "/tmp", &how, sizeof(how));
-    if (fd < 0) { fprintf(stderr, "openat2 failed: %s\n", strerror(errno)); return 1; }
-    close((int)fd);
-    printf("verified-openat2\n");
-    return 0;
-}
-OPENAT2EOF
-      gcc -Os -static /tmp/openat2_test.c -o /tmp/openat2_test
-      /out/libmuseseccomp.so /tmp/openat2_test
+      gcc -Os -static -pthread /tooling/tests/seccomp_shim_probe.c -o /tmp/openat2_test
+      cd /tmp && /out/libmuseseccomp.so /tmp/openat2_test
       fi
     '
 
