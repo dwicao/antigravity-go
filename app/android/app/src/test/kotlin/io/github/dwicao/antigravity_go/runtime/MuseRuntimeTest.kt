@@ -66,6 +66,13 @@ class MuseRuntimeTest {
         )
         assertTrue(clean.contains("--no-foreign-personal-context"))
         assertFalse(noWs.contains("--no-foreign-personal-context"))
+        val noSandbox = MuseRuntime.buildExecCommand(
+            binaryPath = "/bin/muse",
+            prompt = "hi",
+            disableSandbox = true,
+        )
+        assertTrue(noSandbox.contains("--disable-sandbox"))
+        assertFalse(noWs.contains("--disable-sandbox"))
     }
 
     @Test

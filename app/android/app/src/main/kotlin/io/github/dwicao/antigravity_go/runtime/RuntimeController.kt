@@ -2782,6 +2782,11 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             val ls = effectiveCwd.listFiles()?.map { (if (it.isDirectory) "d:" else "f:") + it.name }?.sorted()?.take(12)
             log("[muse-turn] cwd listing (${effectiveCwd.listFiles()?.size ?: -1} entries): $ls")
         }
+        val noForeignOk = MuseRuntime.supportsNoForeignPersonalContext(bin, spawnCwd, fullEnv)
+        val disableSandboxOk = MuseRuntime.supportsExecFlag(
+            bin, spawnCwd, fullEnv, "--disable-sandbox",
+        )
+        log("[muse-turn] exec flags: noForeignPersonalContext=$noForeignOk disableSandbox=$disableSandboxOk")
         val cmd = MuseRuntime.buildExecCommand(
             binaryPath = bin.absolutePath,
             prompt = prompt,
@@ -2793,11 +2798,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             imagePaths = attachments,
             workspacePath = effectiveCwd.absolutePath,
             provider = provider,
-            noForeignPersonalContext = MuseRuntime.supportsNoForeignPersonalContext(
-                binary = bin,
-                cwd = spawnCwd,
-                env = fullEnv,
-            ),
+            noForeignPersonalContext = noForeignOk,
+            disableSandbox = disableSandboxOk,
         )
         museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
         emitBackgroundTasks()

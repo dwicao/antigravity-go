@@ -5,6 +5,7 @@ import java.io.File
 import java.io.InputStreamReader
 import java.nio.file.Files
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -200,6 +201,7 @@ object MuseRuntime {
         workspacePath: String? = null,
         provider: String? = null,
         noForeignPersonalContext: Boolean = false,
+        disableSandbox: Boolean = false,
     ): List<String> {
         val cmd = mutableListOf(binaryPath, "exec", "--json")
         // Echo provider: exercises the full local pipeline (agent definition
@@ -216,6 +218,10 @@ object MuseRuntime {
         // personal context keeps agent-definition filesystem loading off
         // those trees. Caller probe-gates this on binary support.
         if (noForeignPersonalContext) cmd.add("--no-foreign-personal-context")
+        // On Android the app UID cannot create the mount/user namespaces
+        // bubblewrap needs, so sandbox setup itself fails turns on-device
+        // (agent-source IoError). The app UID sandbox is the boundary.
+        if (disableSandbox) cmd.add("--disable-sandbox")
         if (!model.isNullOrBlank()) cmd.addAll(listOf("--model", model))
         if (!reasoningEffort.isNullOrBlank()) {
             cmd.addAll(listOf("--reasoning-effort", reasoningEffort))
@@ -261,19 +267,20 @@ object MuseRuntime {
         return runCatching { link.renameTo(stash) }.getOrDefault(false)
     }
 
-    @Volatile
-    private var noForeignFlagSupport: Boolean? = null
+    private val execFlagSupport = ConcurrentHashMap<String, Boolean>()
 
     /**
-     * Whether this `muse` binary accepts `--no-foreign-personal-context`
-     * (probed once via `muse exec --help`, then cached). Never throws.
+     * Whether this `muse` binary accepts [flag] on `exec` (probed once via
+     * `muse exec --help`, then cached per flag). Never throws; unknown
+     * flags simply stay off instead of failing every turn with exit 2.
      */
-    fun supportsNoForeignPersonalContext(
+    fun supportsExecFlag(
         binary: File,
         cwd: File,
         env: Map<String, String>,
+        flag: String,
     ): Boolean {
-        noForeignFlagSupport?.let { return it }
+        execFlagSupport[flag]?.let { return it }
         val ok = runCatching {
             val (_, out) = runCaptured(
                 args = listOf(binary.absolutePath, "exec", "--help"),
@@ -281,11 +288,17 @@ object MuseRuntime {
                 env = env,
                 timeoutSeconds = 10,
             )
-            out.contains("--no-foreign-personal-context")
+            out.contains(flag)
         }.getOrDefault(false)
-        noForeignFlagSupport = ok
+        execFlagSupport[flag] = ok
         return ok
     }
+
+    fun supportsNoForeignPersonalContext(
+        binary: File,
+        cwd: File,
+        env: Map<String, String>,
+    ): Boolean = supportsExecFlag(binary, cwd, env, "--no-foreign-personal-context")
 
     /** Restores a symlink parked by [hideSymlink]. Never throws. */
     fun restoreSymlink(link: File, stash: File): Boolean {

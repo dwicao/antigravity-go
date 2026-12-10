@@ -2,6 +2,11 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.88] - 2026-12-10
+
+### Fixed (Muse IoError Persists With Clean Workspace+HOME — Sandbox Layer)
+- **Disable muse's bubblewrap sandbox on-device, probe-gated (`MuseRuntime.supportsExecFlag`, `--disable-sandbox`):** with workspace symlinks hidden, a clean staging cwd, HOME link hidden, and foreign personal context excluded, turns still failed on-device with `Agent Definition filesystem source failed: IoError`. The remaining layer is sandbox setup: the app UID cannot create the mount/user namespaces bubblewrap needs on Android (Termux logs `Bubblewrap is unavailable…` every run; the app UID gets a hard IoError instead of the fallback). The Android app UID sandbox is the actual boundary, so on-device turns skip in-process sandbox setup. Flag support is probed once per flag via `muse exec --help` (generalizing the 1.0.87 probe) and logged per turn (`[muse-turn] exec flags: …`). Verified on-device: a real `muse-ember-1.1` turn with `--disable-sandbox --no-foreign-personal-context` completes and the bubblewrap failure line disappears. SSH workstation turns keep the sandbox untouched.
+
 ## [1.0.87] - 2026-12-10
 
 ### Fixed (Muse IoError Persists After Workspace Hiding — HOME-Side Source)
