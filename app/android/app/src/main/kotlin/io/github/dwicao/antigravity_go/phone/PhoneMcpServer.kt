@@ -1,5 +1,6 @@
 package io.github.dwicao.antigravity_go.phone
 
+import io.github.dwicao.antigravity_go.runtime.BoundedExecutors
 import io.github.dwicao.antigravity_go.runtime.SessionVariableStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,8 +14,9 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
@@ -28,12 +30,18 @@ class PhoneMcpServer(
     private val minimalToolsProvider: () -> Boolean = { false },
     private val onActionLogged: (action: String, target: String, allowed: Boolean, reason: String) -> Unit,
 ) {
+    // Accept loop runs on its own thread (below) — previously it
+    // occupied 1 of 2 core pool threads, and with a blocking queue
+    // the pool never grew past core, leaving effectively ONE request
+    // worker for handlers that block up to 25 s. SynchronousQueue +
+    // core 4 / max 8 gives real concurrency; excess gets a 503.
     private val executor = ThreadPoolExecutor(
-        2,
-        16,
+        4,
+        8,
         30L,
         TimeUnit.SECONDS,
-        ArrayBlockingQueue(32),
+        SynchronousQueue(),
+        BoundedExecutors.namedDaemonFactory("phone-mcp"),
     )
     private var serverSocket: ServerSocket? = null
 
@@ -57,7 +65,7 @@ class PhoneMcpServer(
         val sock = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
         serverSocket = sock
         port = sock.localPort
-        executor.submit {
+        Thread({
             while (!sock.isClosed) {
                 try {
                     val client = sock.accept()
@@ -71,7 +79,7 @@ class PhoneMcpServer(
                     break
                 }
             }
-        }
+        }, "phone-mcp-accept").apply { isDaemon = true }.start()
         return port!!
     }
 
@@ -505,9 +513,24 @@ class PhoneMcpServer(
             return MessageDigest.isEqual(expectedBytes, actualBytes)
         }
 
+        // Built once per (minimal, deferred) combination — previously
+        // ~18 JSONObject trees were rebuilt on every tools/list call.
+        // Callers only read/serialize the result, never mutate it.
+        private val toolDefinitionsCache = ConcurrentHashMap<String, JSONArray>()
+
         fun toolDefinitions(
             minimalCodingOnly: Boolean = false,
             deferredToolSearch: Boolean = false,
+        ): JSONArray {
+            val key = "$minimalCodingOnly|$deferredToolSearch"
+            return toolDefinitionsCache.computeIfAbsent(key) {
+                buildToolDefinitions(minimalCodingOnly, deferredToolSearch)
+            }
+        }
+
+        private fun buildToolDefinitions(
+            minimalCodingOnly: Boolean,
+            deferredToolSearch: Boolean,
         ): JSONArray {
             val screenTool = JSONObject()
                 .put("name", "phone_screen_tree")
@@ -930,7 +953,7 @@ class PhoneMcpServer(
                                                     JSONObject()
                                                         .put("count", matched.length())
                                                         .put("tools", matched)
-                                                        .toString(2),
+                                                        .toString(),
                                                 ),
                                         ),
                                     )
@@ -1010,7 +1033,11 @@ class PhoneMcpServer(
                             val isError = !allowed || actionResp.has("error")
                             val rawText = when {
                                 action == "screen" && allowed -> actionResp.optString("tree", "")
-                                else -> actionResp.toString(2)
+                                // Compact: this text is embedded in a
+                                // JSON-RPC response serialized again by
+                                // the caller — pretty-printing only
+                                // inflated the payload.
+                                else -> actionResp.toString()
                             }
                             val text = if (!isError && SessionVariableStore.enabled && rawText.isNotEmpty()) {
                                 val entry = SessionVariableStore.shared.save(

@@ -70,6 +70,26 @@ BUSYBOX_URLS=(
   "https://distfiles.macports.org/busybox/busybox-${BUSYBOX_VERSION}.tar.bz2"
 )
 
+# Pinned SHA-256 for every downloaded tarball (provenance, not just
+# gzip/bzip2 validity). A cached tarball whose hash doesn't match is
+# discarded and re-downloaded; a fresh download that doesn't match
+# fails the build.
+BASH_SHA256="9599b22ecd1d5787ad7d3b7bf0c59f312b3396d1e281175dd1f8a4014da621ff"
+BUSYBOX_SHA256="b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314"
+
+verify_sha256() {
+  echo "$2  $1" | sha256sum -c - >/dev/null 2>&1
+}
+
+if [[ -s "$BASH_TARBALL" ]] && ! verify_sha256 "$BASH_TARBALL" "$BASH_SHA256"; then
+  echo "[shell-tools] Cached bash tarball hash mismatch; re-downloading..."
+  rm -f "$BASH_TARBALL"
+fi
+if [[ -s "$BUSYBOX_TARBALL" ]] && ! verify_sha256 "$BUSYBOX_TARBALL" "$BUSYBOX_SHA256"; then
+  echo "[shell-tools] Cached busybox tarball hash mismatch; re-downloading..."
+  rm -f "$BUSYBOX_TARBALL"
+fi
+
 if [[ ! -s "$BASH_TARBALL" ]]; then
   for url in "${BASH_URLS[@]}"; do
     echo "[shell-tools] Downloading bash ${BASH_VERSION} from $url..."
@@ -83,6 +103,7 @@ if [[ ! -s "$BASH_TARBALL" ]]; then
   done
 fi
 [[ -s "$BASH_TARBALL" ]] || { echo "Failed to download bash-${BASH_VERSION}.tar.gz" >&2; exit 1; }
+verify_sha256 "$BASH_TARBALL" "$BASH_SHA256" || { echo "bash-${BASH_VERSION}.tar.gz SHA-256 mismatch (expected $BASH_SHA256)" >&2; exit 1; }
 
 if [[ ! -s "$BUSYBOX_TARBALL" ]]; then
   for url in "${BUSYBOX_URLS[@]}"; do
@@ -97,6 +118,7 @@ if [[ ! -s "$BUSYBOX_TARBALL" ]]; then
   done
 fi
 [[ -s "$BUSYBOX_TARBALL" ]] || { echo "Failed to download busybox-${BUSYBOX_VERSION}.tar.bz2" >&2; exit 1; }
+verify_sha256 "$BUSYBOX_TARBALL" "$BUSYBOX_SHA256" || { echo "busybox-${BUSYBOX_VERSION}.tar.bz2 SHA-256 mismatch (expected $BUSYBOX_SHA256)" >&2; exit 1; }
 
 build_for_arch() {
   local abi="$1"
@@ -117,42 +139,7 @@ build_for_arch() {
       # Android <= 13 seccomp-bpf kills SYS_faccessat2 (439) with SIGSYS (159).
       # Wrap faccessat across all bundled static binaries so musl 1.2.5 never
       # invokes SYS_faccessat2.
-      cat <<'\''SECCOMPEOF'\'' > /tmp/seccomp_compat.c
-#define _GNU_SOURCE
-#include <errno.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <sys/syscall.h>
-#include <unistd.h>
-
-int __wrap_faccessat(int fd, const char *path, int amode, int flag) {
-    if ((flag & ~AT_EACCESS) == 0 &&
-        (flag == 0 || (getuid() == geteuid() && getgid() == getegid()))) {
-        return (int)syscall(SYS_faccessat, fd, path, amode);
-    }
-    struct stat st;
-    if (fstatat(fd, path, &st,
-                (flag & AT_SYMLINK_NOFOLLOW) ? AT_SYMLINK_NOFOLLOW : 0) != 0) {
-        return -1;
-    }
-    if (amode == F_OK) return 0;
-    uid_t uid = (flag & AT_EACCESS) ? geteuid() : getuid();
-    gid_t gid = (flag & AT_EACCESS) ? getegid() : getgid();
-    if (uid == 0) {
-        if (!(amode & X_OK) || (st.st_mode & 0111) || S_ISDIR(st.st_mode)) return 0;
-        errno = EACCES;
-        return -1;
-    }
-    mode_t mode = st.st_mode;
-    int shift = (uid == st.st_uid) ? 6 : (gid == st.st_gid ? 3 : 0);
-    int bits = (mode >> shift) & 7;
-    if ((amode & R_OK) && !(bits & 4)) { errno = EACCES; return -1; }
-    if ((amode & W_OK) && !(bits & 2)) { errno = EACCES; return -1; }
-    if ((amode & X_OK) && !(bits & 1)) { errno = EACCES; return -1; }
-    return 0;
-}
-SECCOMPEOF
-      gcc -Os -Wall -Wextra -c /tmp/seccomp_compat.c -o /tmp/seccomp_compat.o
+      gcc -Os -Wall -Wextra -c /tooling/seccomp_compat.c -o /tmp/seccomp_compat.o
       ar rcs /tmp/libseccomp_compat.a /tmp/seccomp_compat.o
 
       # Build BusyBox from source with SUID/syslog/utmp/adjtimex disabled so Android seccomp
@@ -200,180 +187,7 @@ SECCOMPEOF
       strip bash
       cp bash /out/libbash.so
 
-      cat <<'\''PTYEOF'\'' > /tmp/pty_host.c
-#define _GNU_SOURCE
-#include <errno.h>
-#include <fcntl.h>
-#include <poll.h>
-#include <pty.h>
-#include <signal.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/ioctl.h>
-#include <sys/stat.h>
-#include <sys/wait.h>
-#include <unistd.h>
-
-static int write_all(int fd, const char *buf, size_t len) {
-    size_t off = 0;
-    while (off < len) {
-        ssize_t n = write(fd, buf + off, len - off);
-        if (n < 0) {
-            if (errno == EINTR) continue;
-            if (errno == EAGAIN || errno == EWOULDBLOCK) continue;
-            return -1;
-        }
-        off += (size_t)n;
-    }
-    return 0;
-}
-
-int main(int argc, char **argv) {
-    if (argc < 5) {
-        fprintf(stderr, "usage: %s <cols> <rows> <ctrl_fifo_or_dash> <cmd> [args...]\n", argv[0]);
-        return 2;
-    }
-    int cols = atoi(argv[1]);
-    int rows = atoi(argv[2]);
-    if (cols < 1) cols = 80;
-    if (rows < 1) rows = 24;
-    const char *ctrl_path = argv[3];
-
-    struct winsize ws;
-    memset(&ws, 0, sizeof(ws));
-    ws.ws_col = (unsigned short)cols;
-    ws.ws_row = (unsigned short)rows;
-
-    int master_fd = -1;
-    int slave_fd = -1;
-    if (openpty(&master_fd, &slave_fd, NULL, NULL, &ws) != 0) {
-        perror("openpty");
-        return 1;
-    }
-
-    pid_t pid = fork();
-    if (pid < 0) {
-        perror("fork");
-        close(master_fd);
-        close(slave_fd);
-        return 1;
-    }
-
-    if (pid == 0) {
-        close(master_fd);
-        setsid();
-        ioctl(slave_fd, TIOCSCTTY, 0);
-        dup2(slave_fd, STDIN_FILENO);
-        dup2(slave_fd, STDOUT_FILENO);
-        dup2(slave_fd, STDERR_FILENO);
-        if (slave_fd > 2) close(slave_fd);
-        execvp(argv[4], &argv[4]);
-        _exit(127);
-    }
-
-    close(slave_fd);
-
-    int ctrl_fd = -1;
-    if (ctrl_path != NULL && strcmp(ctrl_path, "-") != 0 && ctrl_path[0] != '\0') {
-        mkfifo(ctrl_path, 0600);
-        ctrl_fd = open(ctrl_path, O_RDWR | O_NONBLOCK);
-    }
-
-    int stdin_open = 1;
-    char buf[8192];
-    char ctrl_buf[128];
-    size_t ctrl_len = 0;
-
-    while (1) {
-        struct pollfd fds[3];
-        int nfds = 0;
-        int idx_master = -1, idx_stdin = -1, idx_ctrl = -1;
-
-        idx_master = nfds;
-        fds[nfds].fd = master_fd;
-        fds[nfds].events = POLLIN;
-        fds[nfds].revents = 0;
-        nfds++;
-
-        if (stdin_open) {
-            idx_stdin = nfds;
-            fds[nfds].fd = STDIN_FILENO;
-            fds[nfds].events = POLLIN;
-            fds[nfds].revents = 0;
-            nfds++;
-        }
-
-        if (ctrl_fd >= 0) {
-            idx_ctrl = nfds;
-            fds[nfds].fd = ctrl_fd;
-            fds[nfds].events = POLLIN;
-            fds[nfds].revents = 0;
-            nfds++;
-        }
-
-        int rc = poll(fds, (nfds_t)nfds, -1);
-        if (rc < 0) {
-            if (errno == EINTR) continue;
-            break;
-        }
-
-        if (idx_stdin >= 0 && (fds[idx_stdin].revents & (POLLIN | POLLERR | POLLHUP))) {
-            ssize_t n = read(STDIN_FILENO, buf, sizeof(buf));
-            if (n > 0) {
-                if (write_all(master_fd, buf, (size_t)n) < 0) break;
-            } else if (n == 0 || (n < 0 && errno != EINTR && errno != EAGAIN)) {
-                stdin_open = 0;
-            }
-        }
-
-        if (idx_ctrl >= 0 && (fds[idx_ctrl].revents & POLLIN)) {
-            ssize_t n = read(ctrl_fd, ctrl_buf + ctrl_len, sizeof(ctrl_buf) - 1 - ctrl_len);
-            if (n > 0) {
-                ctrl_len += (size_t)n;
-                ctrl_buf[ctrl_len] = '\0';
-                char *nl = strchr(ctrl_buf, '\n');
-                while (nl != NULL) {
-                    *nl = '\0';
-                    unsigned int nc = 0, nr = 0;
-                    if (sscanf(ctrl_buf, "%u %u", &nc, &nr) == 2 && nc >= 1 && nr >= 1) {
-                        struct winsize nws;
-                        memset(&nws, 0, sizeof(nws));
-                        nws.ws_col = (unsigned short)(nc > 2000 ? 2000 : nc);
-                        nws.ws_row = (unsigned short)(nr > 2000 ? 2000 : nr);
-                        ioctl(master_fd, TIOCSWINSZ, &nws);
-                        kill(-pid, SIGWINCH);
-                    }
-                    size_t remain = ctrl_len - (size_t)(nl - ctrl_buf + 1);
-                    memmove(ctrl_buf, nl + 1, remain);
-                    ctrl_len = remain;
-                    ctrl_buf[ctrl_len] = '\0';
-                    nl = strchr(ctrl_buf, '\n');
-                }
-                if (ctrl_len >= sizeof(ctrl_buf) - 1) ctrl_len = 0;
-            }
-        }
-
-        if (idx_master >= 0 && (fds[idx_master].revents & (POLLIN | POLLERR | POLLHUP))) {
-            ssize_t n = read(master_fd, buf, sizeof(buf));
-            if (n > 0) {
-                write_all(STDOUT_FILENO, buf, (size_t)n);
-            } else if (n == 0 || (n < 0 && errno != EINTR && errno != EAGAIN)) {
-                break;
-            }
-        }
-    }
-
-    close(master_fd);
-    if (ctrl_fd >= 0) close(ctrl_fd);
-    int status = 0;
-    waitpid(pid, &status, 0);
-    if (WIFEXITED(status)) return WEXITSTATUS(status);
-    if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
-    return 1;
-}
-PTYEOF
-      gcc -Os -Wall -Wextra -static -Wl,--wrap=faccessat /tmp/pty_host.c /tmp/seccomp_compat.o -o /out/libpty.so
+      gcc -Os -Wall -Wextra -static -Wl,--wrap=faccessat /tooling/pty_host.c /tmp/seccomp_compat.o -o /out/libpty.so
       strip /out/libpty.so
       gcc -Os -Wall -Wextra -static -Wl,--wrap=faccessat /tooling/seccomp_shim.c /tmp/seccomp_compat.o -o /out/libmuseseccomp.so
       strip /out/libmuseseccomp.so
@@ -384,7 +198,7 @@ PTYEOF
       # openat2 et al.; mirror that mechanism with a static build
       # (musl + static talloc) shipped as libproot.so like the other tools.
       ls /usr/lib/libtalloc.a >/dev/null 2>&1 || apk add --no-cache talloc-static || true
-      (cd /tmp && wget -q https://github.com/termux/proot/archive/313522956f1b189a231ae26e06b345c323eb8f44.tar.gz -O proot.tar.gz && tar xzf proot.tar.gz && sed -i "s/struct rlimit64/struct rlimit/; s/prlimit64(0,/prlimit(0,/g" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/syscall/rlimit.c && sed -i "s/struct statfs64/struct statfs/; s/statfs64(path,/statfs(path,/" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/tracee/seccomp.c && printf "#ifndef TEMP_FAILURE_RETRY\n#define TEMP_FAILURE_RETRY(expression) ({ long __tfr_v; do { __tfr_v = (long)(expression); } while (__tfr_v == -1 && errno == EINTR); __tfr_v; })\n#endif\n" >> proot-313522956f1b189a231ae26e06b345c323eb8f44/src/compat.h && sed -i "/#define HAS_LOADER_32BIT/d" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/arch.h && cd proot-313522956f1b189a231ae26e06b345c323eb8f44/src && make -j"$(nproc)" CFLAGS="-DMSG_COPY=040000" LDFLAGS="-static -ltalloc -Wl,-z,noexecstack" && cp proot /out/libproot.so && cp loader/loader /out/libprootloader.so)
+      (cd /tmp && wget -q https://github.com/termux/proot/archive/313522956f1b189a231ae26e06b345c323eb8f44.tar.gz -O proot.tar.gz && echo "06910966d9435c7ca8b4e12d17f7064adedb8128f693249a3e5cf83d7f28f130  proot.tar.gz" | sha256sum -c - >/dev/null && tar xzf proot.tar.gz && sed -i "s/struct rlimit64/struct rlimit/; s/prlimit64(0,/prlimit(0,/g" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/syscall/rlimit.c && sed -i "s/struct statfs64/struct statfs/; s/statfs64(path,/statfs(path,/" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/tracee/seccomp.c && printf "#ifndef TEMP_FAILURE_RETRY\n#define TEMP_FAILURE_RETRY(expression) ({ long __tfr_v; do { __tfr_v = (long)(expression); } while (__tfr_v == -1 && errno == EINTR); __tfr_v; })\n#endif\n" >> proot-313522956f1b189a231ae26e06b345c323eb8f44/src/compat.h && sed -i "/#define HAS_LOADER_32BIT/d" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/arch.h && cd proot-313522956f1b189a231ae26e06b345c323eb8f44/src && make -j"$(nproc)" CFLAGS="-DMSG_COPY=040000" LDFLAGS="-static -ltalloc -Wl,-z,noexecstack" && cp proot /out/libproot.so && cp loader/loader /out/libprootloader.so)
       strip /out/libproot.so /out/libprootloader.so
       chmod 0755 /out/libproot.so /out/libprootloader.so
 
@@ -431,11 +245,13 @@ PTYEOF
 
 # Pre-pull per-platform images under distinct local tags first: running the
 # two arch builds in parallel against the same alpine:3.20 tag races (the
-# second pull overwrites the first platform variant).
-docker pull --platform linux/amd64 alpine:3.20
-docker tag alpine:3.20 alpine-local-amd64
-docker pull --platform linux/arm64 alpine:3.20
-docker tag alpine:3.20 alpine-local-arm64
+# second pull overwrites the first platform variant). Pinned by digest
+# (per-arch manifest digests of alpine:3.20) so the base image cannot
+# drift under a mutable tag.
+docker pull --platform linux/amd64 alpine@sha256:c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e
+docker tag alpine@sha256:c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e alpine-local-amd64
+docker pull --platform linux/arm64 alpine@sha256:45e09956dc667c5eff3583c9d94830261fb1ca0be10a0a7db36266edf5de9e1d
+docker tag alpine@sha256:45e09956dc667c5eff3583c9d94830261fb1ca0be10a0a7db36266edf5de9e1d alpine-local-arm64
 
 build_for_arch "x86_64" "linux/amd64" "X86-64" &
 pid_x64=$!

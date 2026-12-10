@@ -64,7 +64,9 @@ class VoiceForegroundService : Service() {
                     nm.notify(NOTIFICATION_ID, buildNotification(this, currentStatusText, muted))
                 }
                 notifyListener()
-                return START_STICKY
+                // Session-scoped: a system-kill restart would resurrect
+                // mic/wakelock with a null intent and no session.
+                return START_NOT_STICKY
             }
 
             ACTION_VOICE_SET_MUTE -> {
@@ -74,7 +76,7 @@ class VoiceForegroundService : Service() {
                     nm.notify(NOTIFICATION_ID, buildNotification(this, currentStatusText, muted))
                 }
                 notifyListener()
-                return START_STICKY
+                return START_NOT_STICKY
             }
 
             else -> {
@@ -99,7 +101,7 @@ class VoiceForegroundService : Service() {
                     startForeground(NOTIFICATION_ID, notification)
                 }
                 notifyListener()
-                return START_STICKY
+                return START_NOT_STICKY
             }
         }
     }

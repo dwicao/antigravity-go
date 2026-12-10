@@ -85,6 +85,16 @@ class DiffStatBlocks {
   }
 }
 
+// Derived-data caches keyed by hunk identity (hunks are immutable
+// after parsing; copyWith shares the same lines). Previously every
+// build re-derived rows/pairs/counts from raw lines.
+final Expando<List<DiffLineRow>> _numberedRowsCache =
+    Expando<List<DiffLineRow>>('numberedRows');
+final Expando<List<DiffSplitPair>> _splitPairsCache =
+    Expando<List<DiffSplitPair>>('splitPairs');
+final Expando<int> _addedLinesCache = Expando<int>('addedLines');
+final Expando<int> _removedLinesCache = Expando<int>('removedLines');
+
 /// A single unified diff hunk within a modified file.
 class DiffHunk {
   const DiffHunk({
@@ -114,10 +124,12 @@ class DiffHunk {
   final String? newPath;
 
   int get addedLines =>
-      lines.where((l) => l.startsWith('+') && !l.startsWith('+++')).length;
+      _addedLinesCache[this] ??=
+          lines.where((l) => l.startsWith('+') && !l.startsWith('+++')).length;
 
   int get removedLines =>
-      lines.where((l) => l.startsWith('-') && !l.startsWith('---')).length;
+      _removedLinesCache[this] ??=
+          lines.where((l) => l.startsWith('-') && !l.startsWith('---')).length;
 
   DiffHunk copyWith({DiffHunkStatus? status}) {
     return DiffHunk(
@@ -151,6 +163,8 @@ class DiffHunk {
 
   /// Produces line-numbered [DiffLineRow] entries for GitHub-style unified rendering.
   List<DiffLineRow> toNumberedRows() {
+    final cached = _numberedRowsCache[this];
+    if (cached != null) return cached;
     final rows = <DiffLineRow>[
       DiffLineRow(
         kind: DiffRowKind.hunkHeader,
@@ -193,11 +207,14 @@ class DiffHunk {
         );
       }
     }
+    _numberedRowsCache[this] = rows;
     return rows;
   }
 
   /// Pairs consecutive deletions and additions into side-by-side [DiffSplitPair] rows.
   List<DiffSplitPair> toSplitPairs() {
+    final cached = _splitPairsCache[this];
+    if (cached != null) return cached;
     final numbered = toNumberedRows();
     final pairs = <DiffSplitPair>[];
     var i = 0;
@@ -233,6 +250,7 @@ class DiffHunk {
         );
       }
     }
+    _splitPairsCache[this] = pairs;
     return pairs;
   }
 }

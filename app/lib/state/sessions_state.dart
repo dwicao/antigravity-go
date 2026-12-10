@@ -124,13 +124,21 @@ class SessionsNotifier extends Notifier<SessionsState> {
     state = state.copyWith(activeSessionId: id);
   }
 
+  Timer? _persistDebounceTimer;
+
   Future<void> updateSession(AgySessionSummary updated) async {
     final next = state.sessions
         .map((s) => s.id == updated.id ? updated : s)
         .toList()
       ..sort(_compareSessions);
     state = state.copyWith(sessions: next);
-    await _persist(next);
+    // Called 2-3x per turn; coalesce the full-list JSON encode +
+    // SharedPreferences write into one trailing write (structural
+    // operations above still persist immediately).
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = Timer(const Duration(milliseconds: 400), () {
+      unawaited(_persist(next));
+    });
   }
 
   /// Inserts or replaces multiple sessions in a single atomic state update

@@ -14,7 +14,6 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 enum class RuntimePhase {
@@ -40,9 +39,20 @@ class RuntimeController private constructor(private val appContext: Context) {
                 instance ?: RuntimeController(context.applicationContext).also { instance = it }
             }
         }
+
+        // Precompiled once (was Regex(...) per stderr line).
+        private val GLOG_NOISE_REGEX =
+            Regex("^[IWEF]\\d{4}\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d+.*server_zerog\\.go")
     }
 
-    private val executor = Executors.newCachedThreadPool()
+    // Bounded turn pool (was newCachedThreadPool: unbounded growth,
+    // and nested reader submissions could starve a fixed pool — max
+    // is sized well above the nesting depth of turn+stderr+terminal).
+    private val executor = BoundedExecutors.newTurnPool("agy-runtime")
+
+    // probeAllAccountsUsage: at most 2 accounts probe at once (each
+    // spawns up to 3 parallel agy captures). Was fully unbounded.
+    private val accountProbeSemaphore = java.util.concurrent.Semaphore(2)
     private val listeners = CopyOnWriteArrayList<(Map<String, Any?>) -> Unit>()
     private val logs = ArrayDeque<String>()
     private val runTail = ArrayDeque<String>()
@@ -460,9 +470,26 @@ class RuntimeController private constructor(private val appContext: Context) {
         return count
     }
 
-    fun statusMap(): Map<String, Any?> {
+    // version.txt only changes on install; cache it (keyed by mtime)
+    // instead of re-reading the file on every status poll.
+    @Volatile
+    private var cachedVersionText: String? = null
+
+    @Volatile
+    private var cachedVersionMtime: Long = -1L
+
+    private fun cachedAgyVersion(): String? {
         val versionFile = File(runtimeDir, "version.txt")
-        val version = if (versionFile.exists()) versionFile.readText().trim() else null
+        val mtime = if (versionFile.exists()) versionFile.lastModified() else -1L
+        if (mtime == cachedVersionMtime) return cachedVersionText
+        val text = if (mtime >= 0) runCatching { versionFile.readText().trim() }.getOrNull() else null
+        cachedVersionText = text
+        cachedVersionMtime = mtime
+        return text
+    }
+
+    fun statusMap(): Map<String, Any?> {
+        val version = cachedAgyVersion()
         return mapOf(
             "phase" to phase.name,
             "agyVersion" to version,
@@ -688,6 +715,15 @@ class RuntimeController private constructor(private val appContext: Context) {
     }
 
     fun ensureShellToolchain(force: Boolean = false) {
+        // Lock-free fast path (fields are @Volatile): buildEnv() calls
+        // this on every process spawn, so don't serialize all spawns
+        // behind toolchainLock (held across forced recheck probes).
+        if (
+            !force && toolchainInitialized && bashFile.exists() &&
+            hasStorageAccess() == lastToolchainStorageAccess
+        ) {
+            return
+        }
         synchronized(toolchainLock) {
             val storageAccessNow = hasStorageAccess()
             if (!force &&
@@ -762,6 +798,8 @@ class RuntimeController private constructor(private val appContext: Context) {
                 }
                 toolchainInitialized = true
                 lastToolchainStorageAccess = storageAccessNow
+                // Toolchain (re)installed: env template may be stale.
+                cachedBaseEnv = null
             } catch (_: Throwable) {}
         }
     }
@@ -888,12 +926,44 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
 
     fun syncPhoneMcpRegistration() = customizationsOps.syncPhoneMcpRegistration()
 
+    // Cached base-env template: buildEnv() runs on every process
+    // spawn (every git invocation, probe, status poll). Everything
+    // except the phone-MCP endpoint and caller extras is process-
+    // static; invalidated on toolchain (re)install and when the
+    // loopback proxy port changes.
+    @Volatile
+    private var cachedBaseEnv: Map<String, String>? = null
+
+    @Volatile
+    private var cachedBaseEnvProxyPort: Int = Int.MIN_VALUE
+
+    private val baseEnvLock = Any()
+
     private fun buildEnv(extra: Map<String, String> = emptyMap()): Map<String, String> {
         if (!phoneContextBound) {
             PhoneControlCoordinator.bindContext(appContext)
             phoneContextBound = true
         }
         ensureShellToolchain()
+        val base = cachedBaseEnv?.takeIf {
+            MuseLocalProxy.port == cachedBaseEnvProxyPort
+        } ?: synchronized(baseEnvLock) {
+            cachedBaseEnv?.takeIf { MuseLocalProxy.port == cachedBaseEnvProxyPort }
+                ?: buildBaseEnv().also { built ->
+                    cachedBaseEnvProxyPort = MuseLocalProxy.port
+                    cachedBaseEnv = built
+                }
+        }
+        val env = LinkedHashMap<String, String>(base)
+        PhoneControlCoordinator.currentMcpEndpoint()?.let { ep ->
+            env["AGY_PHONE_MCP_URL"] = ep.url
+            env["AGY_PHONE_MCP_TOKEN"] = ep.authToken
+        }
+        env.putAll(extra)
+        return env
+    }
+
+    private fun buildBaseEnv(): Map<String, String> {
         val env = LinkedHashMap<String, String>()
         env.putAll(System.getenv())
         for ((k, v) in MuseNetworkDiag.proxyEnv()) {
@@ -960,11 +1030,6 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         val basePath = System.getenv("PATH") ?: "/system/bin:/system/xbin"
         env["PATH"] = "${binDir.absolutePath}:$basePath"
         GitCredentialAskpassHelper.applyGitAskpassEnv(env, binDir)
-        PhoneControlCoordinator.currentMcpEndpoint()?.let { ep ->
-            env["AGY_PHONE_MCP_URL"] = ep.url
-            env["AGY_PHONE_MCP_TOKEN"] = ep.authToken
-        }
-        env.putAll(extra)
         return env
     }
 
@@ -1140,7 +1205,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
     private fun isGlogBootstrapNoise(line: String): Boolean {
         val t = line.trim()
         return t.startsWith("ERROR: logging before google.Init:") ||
-            Regex("^[IWEF]\\d{4}\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d+.*server_zerog\\.go").containsMatchIn(t)
+            GLOG_NOISE_REGEX.containsMatchIn(t)
     }
 
     private fun stripGlogNoise(text: String): String =
@@ -1160,8 +1225,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         pb.environment().putAll(buildEnv(extraEnv))
         pb.redirectErrorStream(false)
         val proc = pb.start()
-        val outFuture = executor.submit<String> { proc.inputStream.bufferedReader().use { it.readText() } }
-        val errFuture = executor.submit<String> { proc.errorStream.bufferedReader().use { it.readText() } }
+        val outFuture = executor.submit<String> { readBoundedInput(proc, 2 * 1024 * 1024) }
+        val errFuture = executor.submit<String> { readBoundedStream(proc.errorStream, 2 * 1024 * 1024) }
         if (!proc.waitFor(timeoutSeconds.toLong(), TimeUnit.SECONDS)) proc.destroyForcibly()
         val stdout = runCatching { stripGlogNoise(outFuture.get(2, TimeUnit.SECONDS)) }.getOrDefault("")
         if (stdout.isNotBlank()) return stdout
@@ -1267,6 +1332,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
 
         val futures = accounts.map { acct ->
             executor.submit<Map<String, Any?>> {
+                accountProbeSemaphore.acquire()
+                try {
                 val id = acct["id"]?.toString().orEmpty()
                 val displayName = acct["displayName"]?.toString() ?: "Google Account"
                 val email = acct["email"]?.toString()
@@ -1347,6 +1414,9 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
                 } finally {
                     runCatching { tempHome.deleteRecursively() }
                 }
+                } finally {
+                    accountProbeSemaphore.release()
+                }
             }
         }
 
@@ -1407,9 +1477,22 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             }
             val deadline = System.currentTimeMillis() + timeoutSeconds * 1000L
             var firstQuotaSeenAt = 0L
+            // Only the newly appended suffix is lowercased+scanned per
+            // poll (was: whole-buffer copy + lowercase every 100 ms).
+            // A 128-char overlap guards markers split across appends.
+            var checkedLength = 0
             while (!eof.get() && System.currentTimeMillis() < deadline) {
-                val snapshot = synchronized(streamLock) { collected.toString() }
-                if (hasQuotaSummary(snapshot)) {
+                val newPiece: String? = synchronized(streamLock) {
+                    if (collected.length > checkedLength) {
+                        val from = maxOf(0, checkedLength - 128)
+                        val piece = collected.substring(from, collected.length)
+                        checkedLength = collected.length
+                        piece
+                    } else {
+                        null
+                    }
+                }
+                if (newPiece != null && hasQuotaSummary(newPiece)) {
                     if (firstQuotaSeenAt == 0L) {
                         firstQuotaSeenAt = System.currentTimeMillis()
                     } else if (System.currentTimeMillis() - firstQuotaSeenAt >= 350L) {
@@ -1596,6 +1679,28 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         return res
     }
 
+    /**
+     * Reads a process stream fully (draining past the cap so the
+     * child never blocks on a full pipe) but only retains the first
+     * [maxChars] — chatty commands can't allocate unbounded strings.
+     */
+    private fun readBoundedInput(proc: Process, maxChars: Int): String =
+        readBoundedStream(proc.inputStream, maxChars)
+
+    private fun readBoundedStream(input: java.io.InputStream, maxChars: Int): String {
+        val sb = StringBuilder()
+        input.bufferedReader().use { br ->
+            val chunk = CharArray(8192)
+            var n: Int
+            while (br.read(chunk).also { n = it } > 0) {
+                if (sb.length < maxChars) {
+                    sb.append(chunk, 0, minOf(n, maxChars - sb.length))
+                }
+            }
+        }
+        return sb.toString()
+    }
+
     fun runCapture(
         args: List<String>,
         cwd: String?,
@@ -1608,7 +1713,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         pb.environment().putAll(buildEnv(extraEnv))
         pb.redirectErrorStream(true)
         val proc = pb.start()
-        val readFuture = executor.submit<String> { proc.inputStream.bufferedReader().use { it.readText() } }
+        val readFuture = executor.submit<String> { readBoundedInput(proc, 4 * 1024 * 1024) }
         if (!proc.waitFor(timeoutSeconds.toLong(), TimeUnit.SECONDS)) proc.destroyForcibly()
         return runCatching { readFuture.get(2, TimeUnit.SECONDS) }.getOrDefault("")
     }
@@ -1631,7 +1736,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         pb.environment().putAll(env)
         pb.redirectErrorStream(true)
         val proc = pb.start()
-        val readFuture = executor.submit<String> { proc.inputStream.bufferedReader().use { it.readText() } }
+        val readFuture = executor.submit<String> { readBoundedInput(proc, 4 * 1024 * 1024) }
         if (!proc.waitFor(30, TimeUnit.SECONDS)) proc.destroyForcibly()
         return runCatching { readFuture.get(2, TimeUnit.SECONDS) }.getOrDefault("")
     }
@@ -1675,17 +1780,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             pb.redirectErrorStream(true)
             val proc = pb.start()
             val readFuture = executor.submit<String> {
-                proc.inputStream.bufferedReader().use { br ->
-                    val maxChars = 4 * 1024 * 1024
-                    val buf = StringBuilder()
-                    val chunk = CharArray(8192)
-                    while (buf.length < maxChars) {
-                        val n = br.read(chunk)
-                        if (n <= 0) break
-                        buf.append(chunk, 0, minOf(n, maxChars - buf.length))
-                    }
-                    buf.toString()
-                }
+                readBoundedInput(proc, 4 * 1024 * 1024)
             }
             val finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS)
             val code = if (finished) proc.exitValue() else {

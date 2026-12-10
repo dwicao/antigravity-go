@@ -57,11 +57,24 @@ object HeadlessBrowserHelper {
     @Volatile private var activeNavLatch: CountDownLatch? = null
     @Volatile private var lastLoadError: String? = null
     @Volatile private var lastLoadedUrl: String = ""
+    @Volatile private var lastUsedMs: Long = 0L
+
+    private const val IDLE_EVICT_MS = 2 * 60 * 1000L
 
     fun handle(context: Context, payload: JSONObject): JSONObject {
         val appCtx = context.applicationContext
         val action = payload.optString("action", "").trim().lowercase(Locale.ROOT)
         synchronized(opLock) {
+            // Idle eviction: the singleton WebView retains tens of MB;
+            // destroy it after 2 min unused instead of living until an
+            // explicit close action.
+            if (
+                webView != null && lastUsedMs > 0L &&
+                System.currentTimeMillis() - lastUsedMs > IDLE_EVICT_MS
+            ) {
+                destroyWebViewLocked()
+            }
+            lastUsedMs = System.currentTimeMillis()
             return when (action) {
                 "navigate" -> handleNavigate(appCtx, payload)
                 "eval", "evaluate" -> handleEval(appCtx, payload.optString("script", ""), payload.optLong("timeoutMs", DEFAULT_EVAL_TIMEOUT_MS))
@@ -235,22 +248,35 @@ object HeadlessBrowserHelper {
         outFile.parentFile?.mkdirs()
 
         val errRef = AtomicReference<String?>(null)
+        val bmpRef = AtomicReference<Bitmap?>(null)
+        // Draw must happen on main; PNG compress (slow, ~8 MB bitmap)
+        // runs on this calling (IO) thread afterwards.
         runOnMainSync {
             try {
                 val wv = webView ?: throw IllegalStateException("WebView closed")
                 layoutOffscreen(wv)
                 val bmp = Bitmap.createBitmap(viewportWidth, viewportHeight, Bitmap.Config.ARGB_8888)
+                bmpRef.set(bmp)
                 val canvas = Canvas(bmp)
                 wv.draw(canvas)
-                FileOutputStream(outFile).use { fos ->
-                    bmp.compress(Bitmap.CompressFormat.PNG, 95, fos)
-                }
-                bmp.recycle()
             } catch (t: Throwable) {
                 errRef.set(t.message ?: t.toString())
             }
         }
-        errRef.get()?.let { return err(it) }
+        errRef.get()?.let {
+            bmpRef.get()?.let { bmp -> runCatching { bmp.recycle() } }
+            return err(it)
+        }
+        val bmp = bmpRef.get() ?: return err("Screenshot bitmap unavailable")
+        try {
+            FileOutputStream(outFile).use { fos ->
+                bmp.compress(Bitmap.CompressFormat.PNG, 95, fos)
+            }
+        } catch (t: Throwable) {
+            return err(t.message ?: t.toString())
+        } finally {
+            runCatching { bmp.recycle() }
+        }
         return JSONObject()
             .put("allowed", true)
             .put("ok", true)
@@ -270,6 +296,11 @@ object HeadlessBrowserHelper {
     }
 
     private fun handleClose(): JSONObject {
+        destroyWebViewLocked()
+        return JSONObject().put("allowed", true).put("ok", true).put("closed", true)
+    }
+
+    private fun destroyWebViewLocked() {
         runOnMainSync {
             webView?.let { wv ->
                 runCatching {
@@ -281,7 +312,6 @@ object HeadlessBrowserHelper {
             webView = null
         }
         synchronized(consoleLock) { consoleBuffer.clear() }
-        return JSONObject().put("allowed", true).put("ok", true).put("closed", true)
     }
 
     @SuppressLint("SetJavaScriptEnabled")

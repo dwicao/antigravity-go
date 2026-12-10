@@ -1,5 +1,3 @@
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
 import java.util.Properties
 
 plugins {
@@ -15,10 +13,10 @@ val hasWholeReleaseKey = listOf("storeFile", "keyAlias").all { !keyProps.getProp
     listOf("storePassword", "keyPassword").all { !keyProps.getProperty(it).isNullOrEmpty() } &&
     file(keyProps.getProperty("storeFile")).exists()
 
-fun buildMinuteVersionCode(): Int {
-    val t = OffsetDateTime.now(ZoneOffset.ofHours(8))
-    return (t.year - 2026) * 100_000_000 + t.monthValue * 1_000_000 + t.dayOfMonth * 10_000 + t.hour * 100 + t.minute
-}
+// Version codes are single-sourced in tooling/build_number.py and
+// passed via --build-number by tooling/build-apk.sh. No second
+// formula here: a direct `gradle assemble` without --build-number
+// falls back to flutter.versionCode (pubspec +N).
 
 android {
     namespace = "io.github.dwicao.antigravity_go"
@@ -35,7 +33,7 @@ android {
         minSdk = 26
         // Target 28 so binaries downloaded into app-private filesDir can be executed directly.
         targetSdk = 28
-        versionCode = flutter.versionCode.takeIf { it > 1 } ?: buildMinuteVersionCode()
+        versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
@@ -57,8 +55,12 @@ android {
 
     packaging {
         jniLibs {
+            // Legacy packaging: bundled shell tools are executed from
+            // the extracted native lib dir, which requires stored
+            // (uncompressed) .so entries. All bundled binaries are
+            // stripped at build time (tooling/build-shell-tools.sh),
+            // so no keepDebugSymbols is needed.
             useLegacyPackaging = true
-            keepDebugSymbols += listOf("**/libbash.so", "**/libbusybox.so", "**/libpty.so")
         }
     }
 
@@ -81,7 +83,29 @@ android {
             if (hasWholeReleaseKey) signingConfig = signingConfigs.getByName("release")
         }
         release {
-            signingConfig = signingConfigs.getByName(if (keyProps.isEmpty) "debug" else "release")
+            // Fail closed: never silently sign release builds with the
+            // debug key (a different identity than CI releases). Local
+            // unsigned release builds require the explicit opt-in
+            // `-PallowUnsignedRelease=true` (or in gradle.properties).
+            if (keyProps.isEmpty) {
+                val allowUnsigned =
+                    providers.gradleProperty("allowUnsignedRelease").orNull == "true"
+                if (!allowUnsigned) {
+                    throw GradleException(
+                        "Release build requires android/key.properties with a signing " +
+                            "key (CI provides one). For a local unsigned-signed build " +
+                            "set allowUnsignedRelease=true in gradle.properties.",
+                    )
+                }
+                signingConfig = signingConfigs.getByName("debug")
+            } else {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            // R8 shrink+obfuscate (previously configured but never
+            // enabled: no isMinifyEnabled anywhere and proguard kept
+            // every app class). Narrow keeps live in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles("proguard-rules.pro")
         }
     }

@@ -184,12 +184,16 @@ class RepoMapBuilder {
 
   static RepoMapFileSummary summarizeFile(String relativePath, String source) {
     final ext = relativePath.split('.').last.toLowerCase();
-    final lines = source.replaceAll('\r\n', '\n').split('\n');
+    // Avoid a whole-source replaceAll copy for CRLF files: split raw
+    // and strip a trailing '\r' per line only when present.
+    final lines = source.split('\n');
     final symbols = <RepoSymbol>[];
     var inBlockComment = false;
 
     for (var i = 0; i < lines.length; i++) {
-      final raw = lines[i];
+      final lineText = lines[i];
+      final raw =
+          lineText.endsWith('\r') ? lineText.substring(0, lineText.length - 1) : lineText;
       final trimmed = raw.trim();
       if (trimmed.isEmpty) continue;
 
@@ -388,11 +392,19 @@ class RepoMapBuilder {
   static const Duration _cacheTtl = Duration(seconds: 60);
   static final Map<String, ({String map, DateTime fetchedAt})> _dirCache = {};
 
+  // Per-file summary cache keyed by (path, size, modified): a rebuild
+  // only re-reads/re-parses files that changed, instead of all 120.
+  static final Map<String, ({int size, DateTime modified, RepoMapFileSummary summary})>
+      _fileCache = {};
+  static const int _fileCacheMaxEntries = 512;
+
   static void invalidateCache([String? rootPath]) {
     if (rootPath == null || rootPath.isEmpty) {
       _dirCache.clear();
+      _fileCache.clear();
     } else {
       _dirCache.removeWhere((k, _) => k.startsWith('$rootPath|'));
+      _fileCache.removeWhere((k, _) => k.startsWith('$rootPath|'));
     }
   }
 
@@ -468,12 +480,28 @@ class RepoMapBuilder {
       final results = await Future.wait(
         batch.map((file) async {
           try {
-            if (await file.length() > 256 * 1024) return null;
-            final content = await file.readAsString();
+            final size = await file.length();
+            if (size > 256 * 1024) return null;
             final rel = file.path.startsWith(rootPrefix)
                 ? file.path.substring(rootPrefix.length)
                 : file.path;
-            return summarizeFile(rel.replaceAll('\\', '/'), content);
+            final relNorm = rel.replaceAll('\\', '/');
+            final modified = await file.lastModified();
+            final cacheKey = '${file.path}|$relNorm';
+            if (useCache) {
+              final hit = _fileCache[cacheKey];
+              if (hit != null && hit.size == size && hit.modified == modified) {
+                return hit.summary;
+              }
+            }
+            final content = await file.readAsString();
+            final summary = summarizeFile(relNorm, content);
+            if (useCache) {
+              if (_fileCache.length >= _fileCacheMaxEntries) _fileCache.clear();
+              _fileCache[cacheKey] =
+                  (size: size, modified: modified, summary: summary);
+            }
+            return summary;
           } catch (_) {
             return null;
           }

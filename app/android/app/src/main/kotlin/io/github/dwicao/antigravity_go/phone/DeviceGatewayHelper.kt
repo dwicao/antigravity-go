@@ -41,6 +41,8 @@ object DeviceGatewayHelper {
     const val CHANNEL_TASKS = "agy_tasks"
     const val CHANNEL_ALERTS = "agy_alerts"
 
+    private val INVALID_TAG_CHARS_REGEX = Regex("""[^a-zA-Z0-9._:*@-]""")
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun systemInfo(context: Context): JSONObject {
@@ -348,7 +350,7 @@ object DeviceGatewayHelper {
 
     fun shizukuLogcat(context: Context, filterTag: String = "", lines: Int = 120): JSONObject {
         val clampedLines = lines.coerceIn(10, 500)
-        val cleanTag = filterTag.trim().replace(Regex("""[^a-zA-Z0-9._:*@-]"""), "")
+        val cleanTag = filterTag.trim().replace(INVALID_TAG_CHARS_REGEX, "")
         val filterSpec = if (cleanTag.isNotEmpty()) "-s $cleanTag:V" else ""
         val cmd = "logcat -d -t $clampedLines $filterSpec".trim()
         val res = shizukuExec(context, cmd)

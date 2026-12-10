@@ -145,21 +145,21 @@ class HarnessState {
 final harnessProvider =
     NotifierProvider<HarnessNotifier, HarnessState>(HarnessNotifier.new);
 
-final Expando<List<String>> _completedMsgToolStringsCache =
-    Expando<List<String>>('completedMsgToolStrings');
+// Keyed by the tools LIST identity (published lists are immutable;
+// a new list is published per tool event), so this also hits for
+// the streaming message during pure text/thought deltas — previously
+// jsonEncode+interpolation ran per tool on every 48ms emit.
+final Expando<List<String>> _toolsListStringsCache =
+    Expando<List<String>>('toolsListStrings');
 
 List<String> _toolStringsForMessage(ChatMessage m) {
-  if (!m.isStreaming) {
-    final cached = _completedMsgToolStringsCache[m];
-    if (cached != null) return cached;
-  }
+  final cached = _toolsListStringsCache[m.tools];
+  if (cached != null) return cached;
   final out = [
     for (final t in m.tools)
       '${t.toolName} ${t.parameters.isEmpty ? '' : jsonEncode(t.parameters)} ${t.output ?? ''} ${t.error ?? ''}',
   ];
-  if (!m.isStreaming) {
-    _completedMsgToolStringsCache[m] = out;
-  }
+  _toolsListStringsCache[m.tools] = out;
   return out;
 }
 

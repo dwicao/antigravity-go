@@ -291,9 +291,22 @@ internal class WorkspaceOps(
         }
         val (_, headRaw) = runCapturedArgs(gitCmd(null, "rev-parse", "--short", "HEAD"), dir, emptyMap(), 30)
         val headHash = headRaw.trim()
-        val (_, numstat) = runCapturedArgs(gitCmd(null, "show", "--numstat", "--format="), dir, emptyMap(), 30)
-        val (_, nameStatus) = runCapturedArgs(gitCmd(null, "show", "--name-status", "--format="), dir, emptyMap(), 30)
         val (_, commitDiffRaw) = runCapturedArgs(gitCmd(null, "show", "--format="), dir, emptyMap(), 30)
+        // Derive numstat/name-status from the patch we already have
+        // (one spawn instead of three); fall back to native git for
+        // quoted/space paths the derivation cannot handle exactly.
+        val derived = GitShowSummary.derive(commitDiffRaw)
+        val numstat: String
+        val nameStatus: String
+        if (derived != null) {
+            numstat = derived.numstat
+            nameStatus = derived.nameStatus
+        } else {
+            val (nCode, nOut) = runCapturedArgs(gitCmd(null, "show", "--numstat", "--format="), dir, emptyMap(), 30)
+            val (sCode, sOut) = runCapturedArgs(gitCmd(null, "show", "--name-status", "--format="), dir, emptyMap(), 30)
+            numstat = if (nCode == 0) nOut else ""
+            nameStatus = if (sCode == 0) sOut else ""
+        }
         val commitDiff = commitDiffRaw.lineSequence().take(800).joinToString("\n")
         var pushOk = !push
         if (push && commitOk) {

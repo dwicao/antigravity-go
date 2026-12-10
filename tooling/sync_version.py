@@ -79,9 +79,15 @@ def check_synced(repo: str | None = None) -> None:
         if not path.exists():
             sys.exit(f"Missing synced version file: {path} (run python3 tooling/sync_version.py)")
         actual = json.loads(path.read_text(encoding="utf-8"))
-        if actual.get("version") != expected["version"] or actual.get("buildNumber") != expected["buildNumber"]:
+        # Full-manifest equality (tag/changelogUrl/releaseNotes too),
+        # not just version+buildNumber.
+        mismatched = [
+            key for key, value in expected.items() if actual.get(key) != value
+        ]
+        if mismatched:
             sys.exit(
-                f"{path} is out of sync ({actual.get('version')}+{actual.get('buildNumber')}) "
+                f"{path} is out of sync on {', '.join(mismatched)} "
+                f"({actual.get('version')}+{actual.get('buildNumber')}) "
                 f"vs pubspec.yaml ({expected['version']}+{expected['buildNumber']}). "
                 "Run python3 tooling/sync_version.py"
             )

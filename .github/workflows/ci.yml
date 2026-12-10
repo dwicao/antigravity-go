@@ -82,10 +82,52 @@ jobs:
       - working-directory: app/android
         run: gradle --stacktrace :app:testArm64DebugUnitTest -x :app:compileFlutterBuildArm64Debug
 
+  android-release-compile:
+    name: Android release compile + lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Prepare Flutter & local.properties
+        working-directory: app
+        run: |
+          flutter pub get
+          printf 'sdk.dir=%s\nflutter.sdk=%s\n' "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" "$FLUTTER_ROOT" > android/local.properties
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      # Release breakage (R8 rules, signing config, flavors) must be
+      # caught on PRs, not at tag time. Unsigned local opt-in is used
+      # here only to compile/link-check the release variant.
+      - working-directory: app/android
+        run: gradle --stacktrace -PallowUnsignedRelease=true :app:compileArm64ReleaseKotlin :app:lintArm64Release -x :app:compileFlutterBuildArm64Release
+
+  native-tools:
+    name: Native shell-tools syntax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax-check shell scripts and C sources
+        run: |
+          bash -n tooling/build-shell-tools.sh tooling/build-apk.sh
+          gcc -fsyntax-only -Wall -Wextra tooling/seccomp_shim.c tooling/seccomp_compat.c tooling/pty_host.c tooling/tests/seccomp_shim_probe.c
+          python3 tooling/sync_version.py --check
+          python3 tooling/build_number.py --check 12110002
+
   ci-ok:
     name: CI OK
     if: always()
-    needs: [dart-package, flutter-app, android-jvm]
+    needs: [dart-package, flutter-app, android-jvm, android-release-compile, native-tools]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

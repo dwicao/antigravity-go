@@ -240,9 +240,28 @@ class DextopGeminiProtocol {
 
   /// Returns the safe prefix end index before any incomplete/starting `<tool_call`
   /// or fenced tool block so live UI streaming never flashes partial JSON tags.
+  // Polling calls this with an append-only growing reply; cache the
+  // lowercased prefix and only lowercase the new suffix.
+  static String _cachedLowerText = '';
+  static String _cachedLower = '';
+
+  static String _lowerFor(String text) {
+    if (_cachedLowerText.isNotEmpty && text.startsWith(_cachedLowerText)) {
+      final suffix = text.substring(_cachedLowerText.length).toLowerCase();
+      final lower = '$_cachedLower$suffix';
+      _cachedLowerText = text;
+      _cachedLower = lower;
+      return lower;
+    }
+    final lower = text.toLowerCase();
+    _cachedLowerText = text;
+    _cachedLower = lower;
+    return lower;
+  }
+
   static int computeSafeStreamEndIndex(String text) {
     if (text.isEmpty) return 0;
-    final lower = text.toLowerCase();
+    final lower = _lowerFor(text);
     const markers = <String>[
       '<tool_call',
       '&lt;tool_call',

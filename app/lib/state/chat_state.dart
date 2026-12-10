@@ -47,6 +47,11 @@ class _SessionTurnRuntime {
 
   StreamSubscription<AgyChatEvent>? sub;
   Timer? stallWatchdog;
+  DateTime? lastWatchdogResetAt;
+  // Accumulated estimated tokens since last rate computation; folded
+  // into rateSamples once per flush instead of per token delta.
+  double pendingRateTokens = 0;
+  DateTime? pendingRateAt;
   final HarnessLoopDetector loopDetector = HarnessLoopDetector();
   final Set<String> seenLoopCallIds = <String>{};
   bool receivedTurnContent = false;
@@ -155,18 +160,33 @@ class ChatNotifier extends Notifier<ChatThreadState> {
   ) =>
       ChatTurnHelpers.extractChangedFilesFromTools(tools);
 
+  /// Per-token entry point: only accumulates the estimated token
+  /// count (cheap). The sample list prune/fold runs once per flush
+  /// in [_foldPendingRate] instead of on every streaming delta.
   double _recordRateSample(String sessionId, String delta) {
     final rt = _sessionRuntimes[sessionId];
     if (rt == null || delta.isEmpty) return state.tokensPerSecond;
-    final now = DateTime.now();
     // Empirical estimate (~0.35 tok/char).
     final est = delta.trim().length * 0.35;
-    if (est <= 0) return state.tokensPerSecond;
+    if (est <= 0) return rt.latestTokensPerSec;
+    rt.pendingRateTokens += est;
+    rt.pendingRateAt = DateTime.now();
+    return rt.latestTokensPerSec;
+  }
+
+  /// Folds accumulated per-token estimates into [latestTokensPerSec].
+  /// Called once per delta flush (≤21fps), not per token.
+  void _foldPendingRate(String sessionId) {
+    final rt = _sessionRuntimes[sessionId];
+    if (rt == null || rt.pendingRateTokens <= 0) return;
+    final now = rt.pendingRateAt ?? DateTime.now();
     if (rt.rateSamples.isEmpty ||
         now.difference(rt.rateSamples.last.at).inMilliseconds > 1500) {
       rt.streamBurstStart = now;
     }
-    rt.rateSamples.add((at: now, tokens: est));
+    rt.rateSamples.add((at: now, tokens: rt.pendingRateTokens));
+    rt.pendingRateTokens = 0;
+    rt.pendingRateAt = null;
     final cutoff = now.subtract(const Duration(milliseconds: 2500));
     rt.rateSamples.removeWhere((s) => s.at.isBefore(cutoff));
     final start = rt.streamBurstStart != null && rt.streamBurstStart!.isAfter(cutoff)
@@ -175,7 +195,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     final elapsedMs = now.difference(start).inMilliseconds;
     final secs = (elapsedMs < 500 ? 500 : elapsedMs) / 1000.0;
     final sum = rt.rateSamples.fold<double>(0, (a, s) => a + s.tokens);
-    return sum / secs;
+    rt.latestTokensPerSec = sum / secs;
   }
 
   static List<ChatMilestoneStep> _appendTextStep(
@@ -276,10 +296,24 @@ class ChatNotifier extends Notifier<ChatThreadState> {
   void _resetWatchdog(String sessionId) {
     final rt = _sessionRuntimes[sessionId];
     if (rt == null) return;
-    rt.stallWatchdog?.cancel();
     if (_pendingPermissionsBySession[sessionId] != null) {
+      rt.stallWatchdog?.cancel();
+      rt.stallWatchdog = null;
+      rt.lastWatchdogResetAt = null;
       return;
     }
+    // Throttle: token events arrive far faster than the 180 s stall
+    // window needs resetting. Skip cancel+recreate when the timer
+    // was armed <30 s ago (the pending-permission transition above
+    // always cancels immediately).
+    final lastReset = rt.lastWatchdogResetAt;
+    if (rt.stallWatchdog != null &&
+        lastReset != null &&
+        DateTime.now().difference(lastReset).inSeconds < 30) {
+      return;
+    }
+    rt.stallWatchdog?.cancel();
+    rt.lastWatchdogResetAt = DateTime.now();
     rt.stallWatchdog = Timer(const Duration(seconds: 180), () {
       if (!_sessionRuntimes.containsKey(sessionId) ||
           _pendingPermissionsBySession[sessionId] != null ||
@@ -516,7 +550,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       _completeRunningSubagents(sessionId);
     }
     final msgs = _messagesForSession(sessionId);
-    final idx = msgs.indexWhere((m) => m.id == assistantId);
+    final idx = _indexOfMessage(msgs, assistantId);
     if (idx >= 0 && msgs[idx].isStreaming) {
       final cur = msgs[idx];
       final finalizedTools = _finalizeTools(cur.tools);
@@ -801,6 +835,13 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       }
     }
     return jsonEncode(compact);
+  }
+
+  /// Streaming events almost always target the last message; avoid
+  /// the linear scan on that common path.
+  static int _indexOfMessage(List<ChatMessage> msgs, String id) {
+    if (msgs.isNotEmpty && msgs.last.id == id) return msgs.length - 1;
+    return msgs.indexWhere((m) => m.id == id);
   }
 
   List<ChatMessage> _messagesForSession(String sessionId) {
@@ -1336,7 +1377,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     if (resolvedCustom.appliedRules.isNotEmpty ||
         resolvedCustom.appliedSkills.isNotEmpty) {
       final curMsgs = _messagesForSession(session.id);
-      final aIdx = curMsgs.indexWhere((m) => m.id == assistantId);
+      final aIdx = _indexOfMessage(curMsgs, assistantId);
       if (aIdx >= 0) {
         final stamped = [...curMsgs];
         stamped[aIdx] = stamped[aIdx].copyWith(
@@ -1817,7 +1858,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     if (assistantId == null) return;
 
     final msgs = _messagesForSession(sessionId);
-    final idx = msgs.indexWhere((m) => m.id == assistantId);
+    final idx = _indexOfMessage(msgs, assistantId);
     if (idx < 0) return;
     final current = msgs[idx];
     if (!current.isStreaming || current.completedAt != null) return;
@@ -1845,6 +1886,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       nextSteps = _appendTextStep(nextSteps, textDelta);
     }
     final nextUsage = ChatTurnHelpers.mergeStepUsage(current.usage, stepUsage);
+    _foldPendingRate(sessionId);
     _replaceMessageInSession(
       sessionId,
       idx,
@@ -1886,7 +1928,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       _flushPendingDeltas(session.id);
     }
     final msgs = _messagesForSession(session.id);
-    final idx = msgs.indexWhere((m) => m.id == assistantId);
+    final idx = _indexOfMessage(msgs, assistantId);
     if (idx < 0) return;
     final current = msgs[idx];
     if (!current.isStreaming || current.completedAt != null) return;
@@ -2446,7 +2488,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
   }) {
     _flushPendingDeltas(session.id);
     final msgs = _messagesForSession(session.id);
-    final idx = msgs.indexWhere((m) => m.id == assistantId);
+    final idx = _indexOfMessage(msgs, assistantId);
     if (idx >= 0) {
       final cur = msgs[idx];
       final stats = _computeTurnStats(
@@ -2732,7 +2774,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       if (summary == null) return;
 
       final msgs = [..._messagesForSession(sessionId)];
-      final idx = msgs.indexWhere((m) => m.id == assistantId);
+      final idx = _indexOfMessage(msgs, assistantId);
       if (idx < 0) return;
       final target = msgs[idx];
       msgs[idx] = target.copyWith(quotaSummary: summary);

@@ -1071,7 +1071,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final chat = ref.watch(chatProvider);
+    // Slow-changing chrome fields only. The message list and status
+    // bar watch their own slices below — watching all of chatProvider
+    // here rebuilt the entire screen (composer, menus, AppBar) on
+    // every 48ms streaming emit.
+    final chatChrome = ref.watch(
+      chatProvider.select((c) => (
+            isStreaming: c.isStreaming,
+            loadedSessionId: c.loadedSessionId,
+            hasMessages: c.messages.isNotEmpty,
+            hasCheckpointTurn: c.messages.any(
+              (m) => m.role == ChatRole.user && m.checkpointRef != null,
+            ),
+            stallWarning: c.stallWarning,
+            loopWarning: c.loopWarning,
+            pendingPermission: c.pendingPermission,
+            queuedPrompts: c.queuedPrompts,
+          )),
+    );
     final bgTasks = ref.watch(backgroundTasksProvider);
     final activeSessionId =
         ref.watch(sessionsProvider.select((s) => s.activeSessionId)) ??
@@ -1083,7 +1100,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           t.kind != BackgroundTaskKind.ci &&
           (t.sessionId == null || t.sessionId == activeSessionId),
     );
-    final isCurrentSessionBusy = chat.isStreaming || hasCurrentSessionRunningTool;
+    final isCurrentSessionBusy =
+        chatChrome.isStreaming || hasCurrentSessionRunningTool;
 
     final auth = ref.watch(
       authProvider.select((a) => (
@@ -1180,11 +1198,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       });
     }
-    if (chat.messages.isNotEmpty) {
-      final readyForActive = chat.loadedSessionId == null ||
-          chat.loadedSessionId == activeSessionId;
+    if (chatChrome.hasMessages) {
+      final readyForActive = chatChrome.loadedSessionId == null ||
+          chatChrome.loadedSessionId == activeSessionId;
       if (readyForActive) {
-        final sessionKey = chat.loadedSessionId ?? activeSessionId;
+        final sessionKey = chatChrome.loadedSessionId ?? activeSessionId;
         if (_lastAutoScrolledSessionKey != sessionKey) {
           _scheduleInitialBottomSnap(sessionKey);
         } else if (_followLatest && !_userActivelyScrollingUp) {
@@ -1311,10 +1329,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ],
           ),
           actions: [
-            if (!isCurrentSessionBusy &&
-                chat.messages.any(
-                  (m) => m.role == ChatRole.user && m.checkpointRef != null,
-                ))
+            if (!isCurrentSessionBusy && chatChrome.hasCheckpointTurn)
               IconButton(
                 tooltip: 'Undo Last Turn (Restore Checkpoint)',
                 onPressed: () async {
@@ -1380,7 +1395,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       : null,
                 ),
               ),
-              if (chat.messages.isNotEmpty)
+              if (chatChrome.hasMessages)
                 IconButton(
                   tooltip: 'Share transcript',
                   onPressed: () {
@@ -1431,7 +1446,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           ref.read(chatProvider.notifier).exportMarkdown();
                       SharePlus.instance.share(ShareParams(text: md));
                     case 'multi_copy':
-                      _showMultiSelectCopySheet(context, chat.messages);
+                      _showMultiSelectCopySheet(
+                        context,
+                        ref.read(chatProvider).messages,
+                      );
                   }
                 },
                 itemBuilder: (_) => [
@@ -1506,7 +1524,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       title: Text('Toggle Side Panel'),
                     ),
                   ),
-                  if (chat.messages.isNotEmpty) ...[
+                  if (chatChrome.hasMessages) ...[
                     const PopupMenuItem(
                       value: 'multi_copy',
                       child: ListTile(
@@ -1570,8 +1588,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           child: Stack(
             children: [
               Positioned.fill(
-                child: chat.messages.isEmpty
-                    ? ChatEmptyHero(
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    // Localized rebuild: only the message list (and
+                    // its streaming-only params) rebuilds per emit.
+                    final chat = ref.watch(
+                      chatProvider.select((c) => (
+                            messages: c.messages,
+                            isStreaming: c.isStreaming,
+                            tokensPerSecond: c.tokensPerSecond,
+                            activeSubagents: c.activeSubagents,
+                          )),
+                    );
+                    return chat.messages.isEmpty
+                        ? ChatEmptyHero(
                         onPickSuggestion: (s) {
                           _inputController.text = s;
                           _inputController.selection =
@@ -1928,7 +1958,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               ),
                           ],
                         );
-                      })(),
+                      })();
+                  },
+                ),
               ),
               if (_showSlashMenu && slashMatches.isNotEmpty)
                 Positioned(
@@ -2202,10 +2234,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ),
         if (isCurrentSessionBusy)
           wrapCentered(
-            _StreamingAgentStatusBar(
-              key: const ValueKey('bottom-agent-working-bar'),
-              tokensPerSecond: chat.tokensPerSecond,
-              messages: chat.messages,
+            Consumer(
+              builder: (context, ref, _) {
+                final s = ref.watch(
+                  chatProvider.select((c) => (
+                        messages: c.messages,
+                        tokensPerSecond: c.tokensPerSecond,
+                      )),
+                );
+                return _StreamingAgentStatusBar(
+                  key: const ValueKey('bottom-agent-working-bar'),
+                  tokensPerSecond: s.tokensPerSecond,
+                  messages: s.messages,
+                );
+              },
             ),
           ),
         wrapCentered(
@@ -2213,7 +2255,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             onOpenSheet: () => RsiControlSheet.show(context, ref),
           ),
         ),
-        if (chat.stallWarning != null)
+        if (chatChrome.stallWarning != null)
           wrapCentered(
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -2229,7 +2271,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      chat.stallWarning!,
+                      chatChrome.stallWarning!,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onErrorContainer,
                       ),
@@ -2240,7 +2282,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           ),
         if (ctxSnap.shouldCompact &&
-            !chat.isStreaming &&
+            !chatChrome.isStreaming &&
             !_compactBannerDismissed)
           wrapCentered(
             Container(
@@ -2294,7 +2336,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
             ),
           ),
-        if (chat.loopWarning != null)
+        if (chatChrome.loopWarning != null)
           wrapCentered(
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -2316,7 +2358,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Doom-loop guard: ${chat.loopWarning!.reason}',
+                          'Doom-loop guard: ${chatChrome.loopWarning!.reason}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onErrorContainer,
                             fontWeight: FontWeight.w600,
@@ -2352,15 +2394,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
             ),
           ),
-        if (chat.pendingPermission != null)
+        if (chatChrome.pendingPermission != null)
           wrapCentered(
             ToolApprovalCard(
-              request: chat.pendingPermission!,
+              request: chatChrome.pendingPermission!,
               onSelectOption: (id) =>
                   ref.read(chatProvider.notifier).resolvePermission(id),
             ),
           ),
-        if (chat.queuedPrompts.isNotEmpty)
+        if (chatChrome.queuedPrompts.isNotEmpty)
           wrapCentered(
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -2375,7 +2417,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Queued (${chat.queuedPrompts.length}): ${chat.queuedPrompts.first}',
+                      'Queued (${chatChrome.queuedPrompts.length}): ${chatChrome.queuedPrompts.first}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2485,16 +2527,56 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           ),
         wrapCentered(
-          Builder(
-            builder: (_) {
+          Consumer(
+            builder: (context, ref, _) {
+              // Rebuild the composer only when routing-relevant
+              // aggregates change (tool/file counts, last-assistant
+              // failure, previous effort) — not per streaming token.
+              final routingSig = ref.watch(
+                chatProvider.select((c) {
+                  var toolCalls = 0;
+                  var changedFiles = 0;
+                  String? lastEffort;
+                  for (final m in c.messages) {
+                    toolCalls += m.tools.length;
+                    changedFiles += m.changedFiles.length;
+                    if (m.role == ChatRole.assistant &&
+                        (m.reasoningEffort?.isNotEmpty ?? false)) {
+                      lastEffort = m.reasoningEffort;
+                    }
+                  }
+                  var hasFailure = false;
+                  for (var i = c.messages.length - 1; i >= 0; i--) {
+                    final m = c.messages[i];
+                    if (m.role != ChatRole.assistant) continue;
+                    hasFailure = m.tools.any(
+                      (t) =>
+                          t.state == ToolCallState.failed ||
+                          (t.error?.isNotEmpty ?? false),
+                    );
+                    break;
+                  }
+                  return (
+                    sig: Object.hash(
+                      c.messages.length,
+                      toolCalls,
+                      changedFiles,
+                      lastEffort,
+                      hasFailure,
+                    ),
+                    isStreaming: c.isStreaming,
+                    hasLoopWarning: c.loopWarning != null,
+                  );
+                }),
+              );
               final routingCtx = ChatNotifier.summarizeSessionRoutingContext(
-                chat.messages,
-                hasLoopWarning: chat.loopWarning != null,
+                ref.read(chatProvider).messages,
+                hasLoopWarning: routingSig.hasLoopWarning,
               );
               return ChatComposerBar(
                 inputController: _inputController,
                 isBusy: isCurrentSessionBusy,
-                isStreamingCurrentSession: chat.isStreaming,
+                isStreamingCurrentSession: routingSig.isStreaming,
                 listeningVoice: _listeningVoice,
                 isDesktopMode: widget.isDesktopMode,
                 enterToSend: _enterToSend,

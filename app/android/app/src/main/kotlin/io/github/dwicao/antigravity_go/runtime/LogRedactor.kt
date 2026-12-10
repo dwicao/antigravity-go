@@ -65,19 +65,40 @@ class LogRedactor {
         private val JWT = Regex("""(?<![A-Za-z0-9_])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}""")
 
         fun redact(raw: String): String {
-            var text = ANSI.replace(raw, "")
+            // Cheap trigger pre-guards: redact() runs on hot stderr
+            // paths (often 2x per line via log() + event handling), and
+            // most lines contain none of the secret shapes — skip the
+            // six regex passes unless a trigger substring is present.
+            var text = if (raw.contains('\u001B')) ANSI.replace(raw, "") else raw
             if (text.length > MAX_LINE_LENGTH) {
                 text = text.substring(0, MAX_LINE_LENGTH) + "…"
             }
-            text = KEY_BLOCK.replace(text, "-----PRIVATE KEY REDACTED-----")
-            text = URL_PASSWORD.replace(text) { m -> "${m.groupValues[1]}$MASK${m.groupValues[3]}" }
-            text = AUTH_HEADER.replace(text) { m -> "${m.groupValues[1]} $MASK" }
-            text = PROVIDER_TOKENS.replace(text) { m ->
-                val v = m.value
-                val keep = if (v.length > 8) v.substring(0, 6) else ""
-                "$keep$MASK"
+            if (text.contains("-----BEGIN")) {
+                text = KEY_BLOCK.replace(text, "-----PRIVATE KEY REDACTED-----")
             }
-            text = JWT.replace(text, "eyJ$MASK")
+            if (text.contains("://")) {
+                text = URL_PASSWORD.replace(text) { m -> "${m.groupValues[1]}$MASK${m.groupValues[3]}" }
+            }
+            if (text.contains("Bearer", ignoreCase = true) || text.contains("Basic", ignoreCase = true)) {
+                text = AUTH_HEADER.replace(text) { m -> "${m.groupValues[1]} $MASK" }
+            }
+            if (
+                text.contains("AIza") || text.contains("sk-") ||
+                text.contains("ghp_") || text.contains("gho_") || text.contains("ghu_") ||
+                text.contains("ghs_") || text.contains("ghr_") ||
+                text.contains("github_pat_") || text.contains("glpat-") ||
+                text.contains("hf_") || text.contains("npm_") ||
+                text.contains("AKIA") || text.contains("ASIA")
+            ) {
+                text = PROVIDER_TOKENS.replace(text) { m ->
+                    val v = m.value
+                    val keep = if (v.length > 8) v.substring(0, 6) else ""
+                    "$keep$MASK"
+                }
+            }
+            if (text.contains("eyJ")) {
+                text = JWT.replace(text, "eyJ$MASK")
+            }
             return text
         }
     }

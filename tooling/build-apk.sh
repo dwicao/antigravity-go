@@ -41,6 +41,34 @@ platform_of() {
 
 echo "Antigravity Go $name ($code) · $mode · ${flavors[*]}"
 python3 "$ROOT/tooling/sync_version.py" >/dev/null
+
+# Fail fast: a clean-clone APK without jniLibs silently ships a
+# degraded shell-wrapper fallback (no bash/busybox/pty toolchain).
+for f in "${flavors[@]}"; do
+  jni_abi=$([[ "$f" == "x64" ]] && echo "x86_64" || echo "arm64-v8a")
+  for bin in libbash.so libbusybox.so libpty.so libmuseseccomp.so libproot.so libprootloader.so; do
+    if [[ ! -s "$APP/android/app/src/main/jniLibs/$jni_abi/$bin" ]]; then
+      echo "error: bundled shell tool missing: jniLibs/$jni_abi/$bin" >&2
+      echo "Run: bash tooling/build-shell-tools.sh   (requires Docker)" >&2
+      exit 1
+    fi
+  done
+done
+
+# Fail fast on unsigned release builds (Gradle also refuses; this
+# gives the friendly message before a multi-minute build starts).
+if [[ "$mode" == "release" && ! -f "$APP/android/key.properties" && "${AGY_ALLOW_UNSIGNED_RELEASE:-}" != "1" ]]; then
+  echo "error: release build requires android/key.properties (signing key)." >&2
+  echo "For a local unsigned-signed build: AGY_ALLOW_UNSIGNED_RELEASE=1 bash tooling/build-apk.sh --release" >&2
+  exit 1
+fi
+
+# Publish the actual APK versionCode for tooling/release_assets.py
+# (in CI this persists to later steps via GITHUB_ENV).
+export ANTIGRAVITY_BUILD_NUMBER="$code"
+if [[ -n "${GITHUB_ENV:-}" ]]; then
+  echo "ANTIGRAVITY_BUILD_NUMBER=$code" >> "$GITHUB_ENV"
+fi
 for f in "${flavors[@]}"; do
   (
     cd "$APP"

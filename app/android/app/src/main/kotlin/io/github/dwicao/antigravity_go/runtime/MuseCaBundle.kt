@@ -24,6 +24,30 @@ import java.util.Base64
 object MuseCaBundle {
     const val BUNDLE_NAME = "muse-ca-bundle.pem"
 
+    // In-memory cache: ensureBundle() is called from buildEnv() on
+    // nearly every process spawn, so the store fingerprint scan and
+    // the bundle cert-count must not be recomputed each time. Keyed by
+    // (configDir path, fingerprint); invalidated when the bundle is
+    // regenerated or the fingerprint changes (checked cheaply below —
+    // the fingerprint itself is cached with a short TTL so the dir
+    // listing isn't repeated on every spawn either).
+    @Volatile
+    private var cachedFingerprint: String? = null
+
+    @Volatile
+    private var cachedFingerprintAtMs: Long = 0L
+
+    @Volatile
+    private var cachedBundlePath: String? = null
+
+    @Volatile
+    private var cachedBundleCount: Int = 0
+
+    @Volatile
+    private var cachedBundleFingerprint: String? = null
+
+    private const val FINGERPRINT_TTL_MS = 30_000L
+
     data class BundleResult(
         val file: File,
         val certCount: Int,
@@ -49,12 +73,29 @@ object MuseCaBundle {
         configDir.mkdirs()
         val bundle = File(configDir, BUNDLE_NAME)
         val marker = File(configDir, "$BUNDLE_NAME.fingerprint")
-        val fingerprint = storeFingerprint()
+        val fingerprint = cachedStoreFingerprint()
+        // Fast path: bundle already built for this fingerprint and the
+        // cert count is cached — no marker read, no PEM re-read/split.
+        if (
+            bundle.absolutePath == cachedBundlePath &&
+            fingerprint == cachedBundleFingerprint &&
+            bundle.isFile && bundle.length() > 1024
+        ) {
+            return BundleResult(bundle, cachedBundleCount, regenerated = false)
+        }
         val prevFingerprint = runCatching { marker.readText().trim() }.getOrNull()
         if (bundle.exists() && bundle.length() > 1024 && prevFingerprint == fingerprint) {
-            val count = runCatching {
-                bundle.readText().split("-----BEGIN CERTIFICATE-----").size - 1
-            }.getOrDefault(0)
+            // Legacy marker bundles don't store the count; recover it
+            // once from the marker's sibling count file if present,
+            // else count markers streaming (still one pass) and cache.
+            val countFile = File(configDir, "$BUNDLE_NAME.count")
+            val count = runCatching { countFile.readText().trim().toInt() }.getOrNull()
+                ?: countCertMarkers(bundle).also { c ->
+                    runCatching { countFile.writeText(c.toString()) }
+                }
+            cachedBundlePath = bundle.absolutePath
+            cachedBundleFingerprint = fingerprint
+            cachedBundleCount = count
             return BundleResult(bundle, count, regenerated = false)
         }
         val pem = buildPemBundle()
@@ -65,7 +106,47 @@ object MuseCaBundle {
         }
         bundle.writeText(pem.first)
         runCatching { marker.writeText(fingerprint) }
+        runCatching {
+            File(configDir, "$BUNDLE_NAME.count").writeText(pem.second.toString())
+        }
+        cachedBundlePath = bundle.absolutePath
+        cachedBundleFingerprint = fingerprint
+        cachedBundleCount = pem.second
         return BundleResult(bundle, pem.second, regenerated = true)
+    }
+
+    private fun cachedStoreFingerprint(): String {
+        val now = System.currentTimeMillis()
+        val cached = cachedFingerprint
+        if (cached != null && now - cachedFingerprintAtMs < FINGERPRINT_TTL_MS) {
+            return cached
+        }
+        val fresh = storeFingerprint()
+        cachedFingerprint = fresh
+        cachedFingerprintAtMs = now
+        return fresh
+    }
+
+    /** Counts cert blocks without materializing the whole PEM as a split list. */
+    private fun countCertMarkers(bundle: File): Int {
+        var count = 0
+        bundle.bufferedReader().use { reader ->
+            val buf = CharArray(8192)
+            var tail = ""
+            var n: Int
+            while (reader.read(buf).also { n = it } > 0) {
+                val text = tail + String(buf, 0, n)
+                var idx = 0
+                while (true) {
+                    val found = text.indexOf("-----BEGIN CERTIFICATE-----", idx)
+                    if (found < 0) break
+                    count++
+                    idx = found + 1
+                }
+                tail = text.takeLast(32)
+            }
+        }
+        return count
     }
 
     /** Fingerprint of the system store: names + sizes (cheap change detector). */

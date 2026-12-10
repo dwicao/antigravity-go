@@ -6,6 +6,7 @@ import java.io.File
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 
 /**
@@ -25,6 +26,20 @@ internal class AcpFsTerminalHandler(
         rawValue: String,
     ) -> Unit = { _, _, _, _, _ -> },
 ) {
+    // terminal/output is polled repeatedly over unchanged output;
+    // compress+offload+var-save results are cached per terminal keyed
+    // by output length (output only ever appends, so length is an
+    // exact version).
+    private data class CachedTerminalOutput(
+        val rawLength: Int,
+        val varEnabled: Boolean,
+        val finalOut: String,
+        val varName: String?,
+        val offloadedPath: String?,
+        val truncated: Boolean,
+    )
+
+    private val terminalOutputCache = ConcurrentHashMap<String, CachedTerminalOutput>()
     fun handleTerminalRpc(
         active: ActiveAcp,
         method: String,
@@ -139,44 +154,74 @@ internal class AcpFsTerminalHandler(
                 "terminal/output" -> {
                     val termId = params?.optString("terminalId", "") ?: ""
                     val tp = active.terminals[termId]
-                    val rawUnfiltered = tp?.output?.toString() ?: ""
-                    val rawOut = CommandSafetyGuard.compressTerminalOutput(rawUnfiltered)
-                    val offloaded = CommandSafetyGuard.offloadIfLarge(
-                        outputDir = outputOffloadDir,
-                        callId = termId.ifBlank { "term" },
-                        rawOutput = rawOut,
-                    )
-                    var finalOut = offloaded.text
-                    var savedVarName: String? = null
-                    if (SessionVariableStore.enabled && rawOut.isNotEmpty()) {
-                        val entry = SessionVariableStore.shared.save(
-                            toolName = "terminal",
+                    val rawLength = tp?.output?.length ?: 0
+                    val varEnabled = SessionVariableStore.enabled
+                    val cached = terminalOutputCache[termId]?.takeIf {
+                        it.rawLength == rawLength && it.varEnabled == varEnabled
+                    }
+                    val finalOut: String
+                    val savedVarName: String?
+                    val offloadedPath: String?
+                    val truncatedFlag: Boolean
+                    if (cached != null) {
+                        finalOut = cached.finalOut
+                        savedVarName = cached.varName
+                        offloadedPath = cached.offloadedPath
+                        truncatedFlag = cached.truncated
+                    } else {
+                        val rawUnfiltered = tp?.output?.toString() ?: ""
+                        val rawOut = CommandSafetyGuard.compressTerminalOutput(rawUnfiltered)
+                        val offloaded = CommandSafetyGuard.offloadIfLarge(
+                            outputDir = outputOffloadDir,
+                            callId = termId.ifBlank { "term" },
                             rawOutput = rawOut,
-                            target = tp?.command ?: termId,
                         )
-                        savedVarName = entry.name
-                        emitVarSaved(
-                            active.currentTurnId,
-                            entry.name,
-                            "terminal",
-                            tp?.command ?: termId,
-                            rawOut,
-                        )
-                        if (rawOut.length > 1_200) {
-                            finalOut = SessionVariableStore.shared.formatCompactHandle(
-                                entry = entry,
-                                offloadedPath = offloaded.filePath,
+                        var computedOut = offloaded.text
+                        var computedVar: String? = null
+                        if (varEnabled && rawOut.isNotEmpty()) {
+                            val entry = SessionVariableStore.shared.save(
+                                toolName = "terminal",
+                                rawOutput = rawOut,
+                                target = tp?.command ?: termId,
                             )
+                            computedVar = entry.name
+                            emitVarSaved(
+                                active.currentTurnId,
+                                entry.name,
+                                "terminal",
+                                tp?.command ?: termId,
+                                rawOut,
+                            )
+                            if (rawOut.length > 1_200) {
+                                computedOut = SessionVariableStore.shared.formatCompactHandle(
+                                    entry = entry,
+                                    offloadedPath = offloaded.filePath,
+                                )
+                            }
                         }
+                        finalOut = computedOut
+                        savedVarName = computedVar
+                        offloadedPath = offloaded.filePath
+                        truncatedFlag = rawLength >= 262_144 || offloaded.offloaded ||
+                            (varEnabled && rawOut.length > 1_200)
+                        if (terminalOutputCache.size > 32) terminalOutputCache.clear()
+                        terminalOutputCache[termId] = CachedTerminalOutput(
+                            rawLength = rawLength,
+                            varEnabled = varEnabled,
+                            finalOut = finalOut,
+                            varName = savedVarName,
+                            offloadedPath = offloadedPath,
+                            truncated = truncatedFlag,
+                        )
                     }
                     val res = JSONObject()
                         .put("output", finalOut)
-                        .put("truncated", (tp?.output?.length ?: 0) >= 262_144 || offloaded.offloaded || (SessionVariableStore.enabled && rawOut.length > 1_200))
+                        .put("truncated", truncatedFlag)
                     if (savedVarName != null) {
                         res.put("variable", "\$$savedVarName")
                     }
-                    if (offloaded.filePath != null) {
-                        res.put("offloadedPath", offloaded.filePath)
+                    if (offloadedPath != null) {
+                        res.put("offloadedPath", offloadedPath)
                     }
                     tp?.exitCode?.let { code ->
                         res.put("exitStatus", JSONObject().put("exitCode", code))
@@ -280,7 +325,19 @@ internal class AcpFsTerminalHandler(
             file: File,
             startLine: Int = 0,
             limit: Int = 0,
-        ): String {
+        ): String = readBoundedContentAndFull(file, startLine, limit).first
+
+        /**
+         * Returns (boundedView, fullTextOrNull). fullText is non-null
+         * only on the whole-file path (≤512 KB) where the bounded view
+         * was derived from a single read — callers storing the full
+         * text in a var reuse it instead of re-reading the file.
+         */
+        internal fun readBoundedContentAndFull(
+            file: File,
+            startLine: Int = 0,
+            limit: Int = 0,
+        ): Pair<String, String?> {
             if (startLine > 0 || limit > 0) {
                 val from = (startLine - 1).coerceAtLeast(0)
                 val maxLines = if (limit > 0) limit else Int.MAX_VALUE
@@ -313,11 +370,11 @@ internal class AcpFsTerminalHandler(
                     }
                 }
                 val joined = selected.joinToString("\n")
-                return if (truncatedPartial) {
+                return (if (truncatedPartial) {
                     "$joined\n... [TRUNCATED partial read at 24,000 chars — narrow line/limit range]"
                 } else {
                     joined
-                }
+                }) to null
             }
 
             val fileBytes = file.length()
@@ -334,22 +391,22 @@ internal class AcpFsTerminalHandler(
                 }
                 val head = String(headBytes, 0, headLen, Charsets.UTF_8)
                 val tail = String(tailBytes, 0, tailLen, Charsets.UTF_8)
-                return "$head\n\n... [TRUNCATED large file ($fileBytes bytes total) — re-call fs/read_text_file with line & limit to inspect specific sections] ...\n\n$tail"
+                return ("$head\n\n... [TRUNCATED large file ($fileBytes bytes total) — re-call fs/read_text_file with line & limit to inspect specific sections] ...\n\n$tail") to null
             }
 
             val rawText = file.readText()
             if (rawText.length > 24_000) {
                 val lines = rawText.lines()
-                return if (lines.size > 320) {
+                return (if (lines.size > 320) {
                     val head = lines.take(220).joinToString("\n")
                     val tail = lines.takeLast(60).joinToString("\n")
                     val omitted = lines.size - 280
                     "$head\n\n... [TRUNCATED $omitted middle lines (${lines.size} lines / ${rawText.length} chars total) — re-call fs/read_text_file with line & limit to inspect specific sections] ...\n\n$tail"
                 } else {
                     rawText.take(16_000) + "\n\n... [TRUNCATED ${rawText.length - 20_000} middle chars] ...\n\n" + rawText.takeLast(4_000)
-                }
+                }) to rawText
             }
-            return rawText
+            return rawText to rawText
         }
 
         private val INSTRUCTION_FILE_NAMES = setOf(
@@ -432,7 +489,12 @@ internal class AcpFsTerminalHandler(
             val limit = params?.optInt("limit", 0) ?: 0
             val forceReread = params?.optBoolean("force_reread", false) ?: false
             val canonPath = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
-            var content = readBoundedFileContent(file, startLine = startLine, limit = limit)
+            val (boundedContent, reusableFullText) = readBoundedContentAndFull(
+                file,
+                startLine = startLine,
+                limit = limit,
+            )
+            var content = boundedContent
             val mtimeMs = file.lastModified()
             if (SessionVariableStore.enabled && !forceReread && content.length > 2_000) {
                 val hit = SessionVariableStore.shared.checkFileRead(
@@ -456,7 +518,9 @@ internal class AcpFsTerminalHandler(
             }
             if (SessionVariableStore.enabled && file.length() <= 2L * 1024L * 1024L && content.length > 2_000) {
                 val fullText = if (startLine == 0 && limit == 0 && file.length() > 24_000L) {
-                    runCatching { file.readText() }.getOrNull() ?: content
+                    // Reuse the single read when available (≤512 KB);
+                    // only large files need the second full read here.
+                    reusableFullText ?: runCatching { file.readText() }.getOrNull() ?: content
                 } else {
                     content
                 }

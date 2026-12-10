@@ -41,6 +41,8 @@ class CustomizationsOps(
         private val ANTIGRAVITY_INCLUDE_REGEX = Regex("""@\[[^\]]+\]\(([^)\s]+)\)""")
         private val CLAUDE_AT_INCLUDE_REGEX = Regex("""(?:^|\s)@([~./A-Za-z0-9_-]+(?:/[A-Za-z0-9._-]+|\.[A-Za-z0-9]{1,8}))""")
         private val RESOURCE_DIRS = listOf("scripts", "references", "examples", "resources")
+        private val FRONTMATTER_CLOSE_REGEX = Regex("""^---\s*$""", RegexOption.MULTILINE)
+        private val NON_SLUG_CHARS_REGEX = Regex("[^a-z0-9_-]+")
 
         private fun unquoteYaml(raw: String): String {
             val v = raw.trim()
@@ -94,7 +96,7 @@ class CustomizationsOps(
                 return SkillFrontmatterMeta(name = fallbackName, description = "SKILL.md loaded")
             }
             val rest = normalized.substring(afterOpen + 1)
-            val closeMatch = Regex("""^---\s*$""", RegexOption.MULTILINE).find(rest)
+            val closeMatch = FRONTMATTER_CLOSE_REGEX.find(rest)
                 ?: return SkillFrontmatterMeta(name = fallbackName, description = "SKILL.md loaded")
             val yamlLines = rest.substring(0, closeMatch.range.first).split('\n')
 
@@ -480,7 +482,7 @@ class CustomizationsOps(
     ): String {
         val slug = name.trim()
             .lowercase()
-            .replace(Regex("[^a-z0-9_-]+"), "-")
+            .replace(NON_SLUG_CHARS_REGEX, "-")
             .trim('-')
             .ifEmpty { "custom-skill" }
         val projectDir = if (!cwd.isNullOrBlank()) File(cwd) else workspaceDir

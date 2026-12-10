@@ -124,6 +124,24 @@ class AgyService : Service() {
             }
 
             else -> {
+                // Sticky redelivery (null intent after process death):
+                // if we were idle, don't resurrect the wakelock + OAuth
+                // keep-alive loop indefinitely — foreground briefly
+                // (required for FGS restart) and stop.
+                if (intent == null && latestStatusText == IDLE_STATUS_TEXT) {
+                    val notification = buildNotification(this, latestStatusText)
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        startForeground(
+                            NOTIFICATION_ID,
+                            notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                        )
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification)
+                    }
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 activeInstance = this
                 val statusText = intent?.getStringExtra(EXTRA_STATUS_TEXT)
                     ?: latestStatusText
@@ -178,7 +196,10 @@ class AgyService : Service() {
                 setReferenceCounted(false)
             }
         }
-        runCatching { wakeLock?.acquire(60 * 60 * 1000L) }
+        // 15-min slices (refreshed per turn/tool activity): a stuck
+        // turn keeps the CPU awake at most 15 min past last activity
+        // instead of a rolling 60-min window.
+        runCatching { wakeLock?.acquire(15 * 60 * 1000L) }
     }
 
     private fun releaseWakeLock() {
@@ -187,12 +208,19 @@ class AgyService : Service() {
         }
     }
 
+    @Volatile
+    private var lastLinkDnsCount: Int = -1
+
     private fun registerNetworkCallback(controller: RuntimeController) {
         if (networkCallback != null) return
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+                // The system callback fires very frequently; only
+                // note real changes (each note logs + emits to Dart).
                 val dnsCount = linkProperties.dnsServers.size
+                if (dnsCount == lastLinkDnsCount) return
+                lastLinkDnsCount = dnsCount
                 controller.noteNetworkChange("Network updated ($dnsCount DNS servers)")
             }
 

@@ -47,7 +47,12 @@ def build_release_notes_markdown(
 
 
 def main() -> None:
-    version, build_number = parse_pubspec_version()
+    version, pubspec_build_number = parse_pubspec_version()
+    # Prefer the actual APK versionCode computed by build-apk.sh
+    # (exported via ANTIGRAVITY_BUILD_NUMBER / GITHUB_ENV); the
+    # pubspec +N is not what ends up in the APK.
+    env_build = os.environ.get("ANTIGRAVITY_BUILD_NUMBER", "").strip()
+    build_number = int(env_build) if env_build.isdigit() else pubspec_build_number
     repo = os.environ.get("GITHUB_REPOSITORY", "dwicao/antigravity-go")
     tag = os.environ.get("INPUT_TAG") or f"v{version}"
     commit_sha = os.environ.get("GITHUB_SHA", "").strip()

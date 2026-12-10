@@ -17,7 +17,10 @@ String formatUpdateBytes(int bytes) {
 }
 
 class AppUpdateState {
-  static const String fallbackVersion = '1.0.32';
+  // Unknown until the native/manifest version loads; empty (not a
+  // stale hardcoded version) so hasNewerVersion stays false instead
+  // of showing a phantom update on asset-load failure.
+  static const String fallbackVersion = '';
 
   const AppUpdateState({
     this.currentVersion = fallbackVersion,
@@ -46,7 +49,9 @@ class AppUpdateState {
   final DateTime? lastCheckedAt;
 
   bool get hasNewerVersion =>
-      latest != null && compareSemver(latest!.versionName, currentVersion) > 0;
+      latest != null &&
+      currentVersion.isNotEmpty &&
+      compareSemver(latest!.versionName, currentVersion) > 0;
 
   bool get isUpToDate => latest != null && !hasNewerVersion;
 

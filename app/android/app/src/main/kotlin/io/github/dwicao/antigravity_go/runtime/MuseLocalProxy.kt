@@ -5,8 +5,9 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -37,9 +38,12 @@ object MuseLocalProxy {
     @Volatile
     var allowedHostsOverride: Set<String>? = null
 
-    private val executor = Executors.newCachedThreadPool { r ->
-        Thread(r, "muse-local-proxy").apply { isDaemon = true }
-    }
+    private val executor = BoundedExecutors.newPool(
+        name = "muse-local-proxy",
+        core = 2,
+        max = 16,
+        queueCapacity = 64,
+    )
     private val running = AtomicBoolean(false)
 
     @Volatile
@@ -156,19 +160,30 @@ object MuseLocalProxy {
     }
 
     private fun relay(a: Socket, b: Socket) {
-        val t = Thread {
-            try {
-                a.getInputStream().copyTo(b.getOutputStream())
-            } catch (_: Throwable) {}
-            runCatching { a.close() }
-            runCatching { b.close() }
-        }.apply { isDaemon = true }
-        t.start()
+        // One direction on the pool (was: a raw Thread per connection),
+        // both with 64 KB buffers (was: copyTo's 8 KB default).
+        val future = runCatching {
+            executor.submit {
+                copyBuffered(a.getInputStream(), b.getOutputStream())
+                runCatching { a.close() }
+                runCatching { b.close() }
+            }
+        }.getOrNull()
         try {
-            b.getInputStream().copyTo(a.getOutputStream())
+            copyBuffered(b.getInputStream(), a.getOutputStream())
         } catch (_: Throwable) {}
         runCatching { a.close() }
         runCatching { b.close() }
-        runCatching { t.join(1000) }
+        runCatching { future?.get(1000, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
+
+    private fun copyBuffered(input: InputStream, output: OutputStream) {
+        val buf = ByteArray(64 * 1024)
+        var n: Int
+        while (input.read(buf).also { n = it } >= 0) {
+            if (n == 0) continue
+            output.write(buf, 0, n)
+        }
+        output.flush()
     }
 }

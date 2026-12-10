@@ -6,7 +6,6 @@ import java.io.InputStreamReader
 import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
@@ -30,8 +29,16 @@ object MuseRuntime {
     const val BINARY_NAME = "muse"
     private const val MIN_BINARY_SIZE = 256L
 
-    private val executor = Executors.newCachedThreadPool()
+    private val executor = BoundedExecutors.newIoPool("muse-runtime")
     private val emailRegex = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+    private val VERSION_REGEX = Regex("(\\d+\\.\\d+\\.\\d+)")
+    private val PCT_REGEX = Regex("(\\d+(?:\\.\\d+)?)\\s*%")
+
+    @Volatile
+    private var cachedVersionKey: String? = null
+
+    @Volatile
+    private var cachedVersion: String? = null
 
     data class MuseStatus(
         val installed: Boolean,
@@ -47,30 +54,29 @@ object MuseRuntime {
         return bin.exists() && bin.canExecute() && bin.length() > MIN_BINARY_SIZE
     }
 
-    /** `muse --version` (short timeout, never throws). */
+    /**
+     * `muse --version` (short timeout, never throws). Cached by binary
+     * path+size+mtime: status polls previously spawned the binary on
+     * every call, and read the stream before `waitFor` so a silent
+     * hang blocked indefinitely — now via the capped async reader.
+     */
     fun version(binary: File, homeDir: File, env: Map<String, String>): String? {
         if (!binary.canExecute()) return null
-        return runCatching {
-            val pb = ProcessBuilder(listOf(binary.absolutePath, "--version"))
-            pb.environment().putAll(env)
-            pb.redirectErrorStream(true)
-            val proc = pb.start()
-            val out = StringBuilder()
-            BufferedReader(InputStreamReader(proc.inputStream)).use { r ->
-                val buf = CharArray(1024)
-                while (out.length < 2048) {
-                    val n = r.read(buf)
-                    if (n < 0) break
-                    out.append(buf, 0, n)
-                }
-            }
-            if (!proc.waitFor(10, TimeUnit.SECONDS)) {
-                proc.destroyForcibly()
-                return null
-            }
-            Regex("(\\d+\\.\\d+\\.\\d+)").find(out.toString())?.groupValues?.getOrNull(1)
-                ?: out.toString().trim().takeIf { it.isNotEmpty() }
+        val key = "${binary.absolutePath}:${binary.length()}:${binary.lastModified()}"
+        cachedVersionKey?.let { if (it == key) return cachedVersion }
+        val result = runCatching {
+            val (_, out) = runCaptured(
+                args = listOf(binary.absolutePath, "--version"),
+                cwd = homeDir,
+                env = env,
+                timeoutSeconds = 10,
+            )
+            VERSION_REGEX.find(out)?.groupValues?.getOrNull(1)
+                ?: out.trim().takeIf { it.isNotEmpty() }
         }.getOrNull()
+        cachedVersionKey = key
+        cachedVersion = result
+        return result
     }
 
     /**
@@ -365,10 +371,35 @@ object MuseRuntime {
 
     private val execFlagSupport = ConcurrentHashMap<String, Boolean>()
 
+    // One `exec --help` capture per binary version serves every flag
+    // probe; previously each flag spawned its own --help process.
+    @Volatile
+    private var cachedHelpKey: String? = null
+
+    @Volatile
+    private var cachedHelpText: String? = null
+
+    private fun execHelpText(binary: File, cwd: File, env: Map<String, String>): String {
+        val key = "${binary.absolutePath}:${binary.length()}:${binary.lastModified()}"
+        cachedHelpKey?.let { if (it == key) return cachedHelpText.orEmpty() }
+        val text = runCatching {
+            val (_, out) = runCaptured(
+                args = listOf(binary.absolutePath, "exec", "--help"),
+                cwd = cwd,
+                env = env,
+                timeoutSeconds = 10,
+            )
+            out
+        }.getOrDefault("")
+        cachedHelpKey = key
+        cachedHelpText = text
+        return text
+    }
+
     /**
      * Whether this `muse` binary accepts [flag] on `exec` (probed once via
-     * `muse exec --help`, then cached per flag). Never throws; unknown
-     * flags simply stay off instead of failing every turn with exit 2.
+     * `muse exec --help`, then cached per flag+binary). Never throws;
+     * unknown flags simply stay off instead of failing every turn exit 2.
      */
     fun supportsExecFlag(
         binary: File,
@@ -376,17 +407,10 @@ object MuseRuntime {
         env: Map<String, String>,
         flag: String,
     ): Boolean {
-        execFlagSupport[flag]?.let { return it }
-        val ok = runCatching {
-            val (_, out) = runCaptured(
-                args = listOf(binary.absolutePath, "exec", "--help"),
-                cwd = cwd,
-                env = env,
-                timeoutSeconds = 10,
-            )
-            out.contains(flag)
-        }.getOrDefault(false)
-        execFlagSupport[flag] = ok
+        val cacheKey = "${binary.absolutePath}:${binary.length()}:${binary.lastModified()}:$flag"
+        execFlagSupport[cacheKey]?.let { return it }
+        val ok = execHelpText(binary, cwd, env).contains(flag)
+        execFlagSupport[cacheKey] = ok
         return ok
     }
 
@@ -576,7 +600,7 @@ object MuseRuntime {
         if (text.isEmpty()) return mapOf("rawOutput" to "")
         var fiveHour: Double? = null
         var weekly: Double? = null
-        val pctRe = Regex("(\\d+(?:\\.\\d+)?)\\s*%")
+        val pctRe = PCT_REGEX
         var sawWeekly = false
         for (line in text.split("\n")) {
             val lower = line.lowercase()
@@ -612,7 +636,15 @@ class MuseTurnStream(
 ) {
     @Volatile
     private var proc: Process? = null
-    private val executor = Executors.newCachedThreadPool()
+
+    companion object {
+        // One shared bounded pool for all turns (was: a fresh unbounded
+        // cached pool per turn, never shut down). Long-lived by design:
+        // a turn occupies 2 threads (stdout reader + stderr reader).
+        val sharedExecutor = BoundedExecutors.newTurnPool("muse-turn")
+    }
+
+    private val executor = sharedExecutor
 
     fun start(
         turnId: String,

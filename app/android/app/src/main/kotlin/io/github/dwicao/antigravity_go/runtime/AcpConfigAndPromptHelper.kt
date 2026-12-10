@@ -59,8 +59,10 @@ internal data class ActiveAcp(
  * (including image attachments and live Phone Control MCP server registration).
  */
 internal object AcpConfigAndPromptHelper {
+    private val WHITESPACE_RUN_RE = Regex("\\s+")
+
     fun summarizeCommand(raw: String, maxLen: Int = 80): String {
-        val singleLine = raw.trim().replace(Regex("\\s+"), " ")
+        val singleLine = raw.trim().replace(WHITESPACE_RUN_RE, " ")
         if (singleLine.isEmpty()) return "Shell command"
         return if (singleLine.length > maxLen) "${singleLine.take(maxLen - 1)}…" else singleLine
     }

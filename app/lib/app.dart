@@ -21,11 +21,23 @@ class _NoTransitionsBuilder extends PageTransitionsBuilder {
       child;
 }
 
-class AntigravityGoApp extends ConsumerWidget {
+class AntigravityGoApp extends ConsumerStatefulWidget {
   const AntigravityGoApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AntigravityGoApp> createState() => _AntigravityGoAppState();
+}
+
+class _AntigravityGoAppState extends ConsumerState<AntigravityGoApp> {
+  // Cache built themes: build() previously constructed BOTH light
+  // and dark ThemeData on every root rebuild though only one is used.
+  Object? _themeCacheKey;
+  ThemeData? _lightTheme;
+  ThemeData? _darkTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final themeSettings = ref.watch(
       settingsProvider.select(
         (s) => (
@@ -56,25 +68,32 @@ class AntigravityGoApp extends ConsumerWidget {
         ? base
         : base.copyWith(pageTransitionsTheme: transitionsTheme);
 
+    final themeCacheKey = (
+      themeSettings.accent,
+      dynamicSeed,
+      transitionsTheme != null,
+    );
+    if (_themeCacheKey != themeCacheKey) {
+      _themeCacheKey = themeCacheKey;
+      _lightTheme = applyMotion(AgyTheme.build(
+        brightness: Brightness.light,
+        accent: themeSettings.accent,
+        customSeed: dynamicSeed,
+      ));
+      _darkTheme = applyMotion(AgyTheme.build(
+        brightness: Brightness.dark,
+        accent: themeSettings.accent,
+        customSeed: dynamicSeed,
+      ));
+    }
+
     return MaterialApp(
       title: 'Antigravity Go',
       debugShowCheckedModeBanner: false,
       locale: Locale(themeSettings.localeCode),
       themeMode: themeSettings.themeMode,
-      theme: applyMotion(
-        AgyTheme.build(
-          brightness: Brightness.light,
-          accent: themeSettings.accent,
-          customSeed: dynamicSeed,
-        ),
-      ),
-      darkTheme: applyMotion(
-        AgyTheme.build(
-          brightness: Brightness.dark,
-          accent: themeSettings.accent,
-          customSeed: dynamicSeed,
-        ),
-      ),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
       supportedLocales: const [
         Locale('en'),
         Locale('id'),

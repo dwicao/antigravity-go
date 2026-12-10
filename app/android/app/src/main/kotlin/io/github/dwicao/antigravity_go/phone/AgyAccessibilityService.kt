@@ -31,24 +31,47 @@ class AgyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun currentPackageName(): String? = rootInActiveWindow?.packageName?.toString()
+    fun currentPackageName(): String? {
+        val root = rootInActiveWindow ?: return null
+        return try {
+            root.packageName?.toString()
+        } finally {
+            runCatching { root.recycle() }
+        }
+    }
 
     fun isFocusedInputPassword(): Boolean {
         val root = rootInActiveWindow ?: return false
-        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-        return focused.isPassword
+        return try {
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            try {
+                focused.isPassword
+            } finally {
+                runCatching { focused.recycle() }
+            }
+        } finally {
+            runCatching { root.recycle() }
+        }
     }
 
     fun describeFocusedInput(): Pair<String, Boolean> {
         val root = rootInActiveWindow ?: return "" to false
-        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "" to false
-        val label = listOfNotNull(
-            focused.hintText?.toString(),
-            focused.contentDescription?.toString(),
-            focused.text?.toString(),
-            focused.viewIdResourceName,
-        ).filter { it.isNotBlank() }.joinToString(" ")
-        return label to focused.isPassword
+        return try {
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "" to false
+            try {
+                val label = listOfNotNull(
+                    focused.hintText?.toString(),
+                    focused.contentDescription?.toString(),
+                    focused.text?.toString(),
+                    focused.viewIdResourceName,
+                ).filter { it.isNotBlank() }.joinToString(" ")
+                label to focused.isPassword
+            } finally {
+                runCatching { focused.recycle() }
+            }
+        } finally {
+            runCatching { root.recycle() }
+        }
     }
 
     fun describeNodeAt(x: Float, y: Float): Pair<String, Boolean> {
@@ -59,27 +82,34 @@ class AgyAccessibilityService : AccessibilityService() {
         var bestPassword = false
         var bestArea = Long.MAX_VALUE
         var visited = 0
+        val rect = Rect()
         fun walk(node: AccessibilityNodeInfo?) {
-            if (node == null || visited >= 120) return
+            if (node == null || visited >= 120) {
+                runCatching { node?.recycle() }
+                return
+            }
             visited++
-            val rect = Rect()
-            node.getBoundsInScreen(rect)
-            if (rect.contains(ix, iy)) {
-                val area = rect.width().toLong() * rect.height().toLong()
-                val label = listOfNotNull(
-                    node.text?.toString(),
-                    node.contentDescription?.toString(),
-                    node.hintText?.toString(),
-                    node.viewIdResourceName,
-                ).filter { it.isNotBlank() }.joinToString(" ")
-                if ((label.isNotEmpty() || node.isPassword) && area <= bestArea) {
-                    bestArea = area
-                    if (label.isNotEmpty()) bestLabel = label
-                    if (node.isPassword) bestPassword = true
+            try {
+                node.getBoundsInScreen(rect)
+                if (rect.contains(ix, iy)) {
+                    val area = rect.width().toLong() * rect.height().toLong()
+                    val label = listOfNotNull(
+                        node.text?.toString(),
+                        node.contentDescription?.toString(),
+                        node.hintText?.toString(),
+                        node.viewIdResourceName,
+                    ).filter { it.isNotBlank() }.joinToString(" ")
+                    if ((label.isNotEmpty() || node.isPassword) && area <= bestArea) {
+                        bestArea = area
+                        if (label.isNotEmpty()) bestLabel = label
+                        if (node.isPassword) bestPassword = true
+                    }
+                    for (i in 0 until node.childCount) {
+                        walk(node.getChild(i))
+                    }
                 }
-                for (i in 0 until node.childCount) {
-                    walk(node.getChild(i))
-                }
+            } finally {
+                runCatching { node.recycle() }
             }
         }
         walk(root)
@@ -90,23 +120,31 @@ class AgyAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return "(no active window)"
         val sb = StringBuilder()
         var count = 0
+        val rect = Rect()
+        val indents = Array(7) { depth -> "  ".repeat(depth) }
         fun walk(node: AccessibilityNodeInfo?, depth: Int) {
-            if (node == null || count >= maxNodes) return
-            count++
-            val rect = Rect()
-            node.getBoundsInScreen(rect)
-            val text = node.text?.toString().orEmpty()
-            val desc = node.contentDescription?.toString().orEmpty()
-            if (text.isNotEmpty() || desc.isNotEmpty() || node.isClickable) {
-                sb.append("  ".repeat(depth.coerceAtMost(6)))
-                sb.append("[${node.className?.toString()?.substringAfterLast('.') ?: "View"}]")
-                if (text.isNotEmpty()) sb.append(" text=\"$text\"")
-                if (desc.isNotEmpty()) sb.append(" desc=\"$desc\"")
-                if (node.isClickable) sb.append(" (clickable)")
-                sb.append(" @${rect.centerX()},${rect.centerY()}\n")
+            if (node == null || count >= maxNodes) {
+                runCatching { node?.recycle() }
+                return
             }
-            for (i in 0 until node.childCount) {
-                walk(node.getChild(i), depth + 1)
+            count++
+            try {
+                node.getBoundsInScreen(rect)
+                val text = node.text?.toString().orEmpty()
+                val desc = node.contentDescription?.toString().orEmpty()
+                if (text.isNotEmpty() || desc.isNotEmpty() || node.isClickable) {
+                    sb.append(indents[depth.coerceAtMost(6)])
+                    sb.append("[${node.className?.toString()?.substringAfterLast('.') ?: "View"}]")
+                    if (text.isNotEmpty()) sb.append(" text=\"$text\"")
+                    if (desc.isNotEmpty()) sb.append(" desc=\"$desc\"")
+                    if (node.isClickable) sb.append(" (clickable)")
+                    sb.append(" @${rect.centerX()},${rect.centerY()}\n")
+                }
+                for (i in 0 until node.childCount) {
+                    walk(node.getChild(i), depth + 1)
+                }
+            } finally {
+                runCatching { node.recycle() }
             }
         }
         walk(root, 0)
@@ -122,10 +160,18 @@ class AgyAccessibilityService : AccessibilityService() {
 
     fun inputText(text: String): Boolean {
         val root = rootInActiveWindow ?: return false
-        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-        val args = Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        return try {
+            val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            try {
+                val args = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+                }
+                focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            } finally {
+                runCatching { focused.recycle() }
+            }
+        } finally {
+            runCatching { root.recycle() }
         }
-        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
 }

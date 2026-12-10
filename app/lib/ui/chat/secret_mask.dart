@@ -33,8 +33,19 @@ class AgySecretMask {
   static const List<int> _bearerUnits = [98, 101, 97, 114, 101, 114];
   static const List<int> _basicUnits = [98, 97, 115, 105, 99];
 
+  // Masking runs on hot build paths (every milestone/message build);
+  // the function is pure, so memoize by content for short-ish texts.
+  static final Map<String, String> _cache = <String, String>{};
+  static const int _cacheMaxEntries = 256;
+  static const int _cacheMaxTextLength = 8192;
+
   static String mask(String text) {
     if (text.length < 8) return text;
+    final cacheable = text.length <= _cacheMaxTextLength;
+    if (cacheable) {
+      final hit = _cache[text];
+      if (hit != null) return hit;
+    }
     var out = text;
     // URL password
     if (out.contains('://') && out.contains('@')) {
@@ -65,6 +76,10 @@ class AgySecretMask {
     // JWTs
     if (out.contains('eyJ')) {
       out = out.replaceAll(_patterns[3], 'eyJ••••');
+    }
+    if (cacheable) {
+      if (_cache.length >= _cacheMaxEntries) _cache.clear();
+      _cache[text] = out;
     }
     return out;
   }

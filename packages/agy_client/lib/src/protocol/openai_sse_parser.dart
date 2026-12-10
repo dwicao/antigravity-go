@@ -168,7 +168,9 @@ class OpenAiSseParser {
       return null;
     }
     if (decoded is! Map) return null;
-    final root = decoded.map((k, v) => MapEntry(k.toString(), v));
+    // jsonDecode object keys are already strings; cast is a lazy
+    // view (the previous .map() copied every nested map per chunk).
+    final root = decoded.cast<String, dynamic>();
 
     final err = root['error'];
     if (err is Map) {
@@ -193,7 +195,7 @@ class OpenAiSseParser {
 
     final firstChoice = choices.first;
     if (firstChoice is! Map) return null;
-    final choice = firstChoice.map((k, v) => MapEntry(k.toString(), v));
+    final choice = firstChoice.cast<String, dynamic>();
     final choiceFinish = choice['finish_reason']?.toString();
     if (choiceFinish != null && choiceFinish.isNotEmpty) {
       finishReason = choiceFinish;
@@ -201,14 +203,14 @@ class OpenAiSseParser {
 
     final deltaRaw = choice['delta'] ?? choice['message'];
     final delta = deltaRaw is Map
-        ? deltaRaw.map((k, v) => MapEntry(k.toString(), v))
+        ? deltaRaw.cast<String, dynamic>()
         : const <String, dynamic>{};
 
     final toolList = delta['tool_calls'];
     if (toolList is List) {
       for (final item in toolList) {
         if (item is! Map) continue;
-        final tm = item.map((k, v) => MapEntry(k.toString(), v));
+        final tm = item.cast<String, dynamic>();
         final idx = (tm['index'] as num?)?.toInt() ?? 0;
         final acc = toolCalls.putIfAbsent(
           idx,

@@ -10,8 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'chat_models.dart';
 
-String _encodeChatMessagesJson(List<Map<String, dynamic>> raw) =>
-    jsonEncode(raw);
+/// Runs in the compute isolate: toJson (incl. secret masking of every
+/// string) + jsonEncode happen off the UI isolate. Previously only
+/// jsonEncode was offloaded; the full-transcript toJson/mask ran on
+/// the caller isolate at every save.
+String _encodeChatMessagesJson(List<ChatMessage> msgs) =>
+    jsonEncode(msgs.map((m) => m.toJson()).toList(growable: false));
 
 List<ChatMessage> _decodeChatMessagesJson(String raw) {
   final decoded = jsonDecode(raw);
@@ -130,7 +134,6 @@ class ChatMessageStore {
   }
 
   Future<void> _writeSnapshot(String sessionId, List<ChatMessage> msgs) async {
-    final jsonItems = msgs.map((m) => m.toJson()).toList(growable: false);
     final isFlutterTest = Platform.environment.containsKey('FLUTTER_TEST');
     final offload = !isFlutterTest &&
         (msgs.length > 4 ||
@@ -141,8 +144,8 @@ class ChatMessageStore {
                   m.tools.length > 3,
             ));
     final encoded = offload
-        ? await compute(_encodeChatMessagesJson, jsonItems)
-        : jsonEncode(jsonItems);
+        ? await compute(_encodeChatMessagesJson, msgs)
+        : _encodeChatMessagesJson(msgs);
     final dir = await _sessionsDir();
     if (dir == null) {
       final prefs = await SharedPreferences.getInstance();

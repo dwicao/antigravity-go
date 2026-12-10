@@ -7,17 +7,61 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import java.util.concurrent.Executors
-
 class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private lateinit var appContext: Context
     private lateinit var methodChannel: MethodChannel
     private lateinit var eventChannel: EventChannel
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val ioExecutor = Executors.newCachedThreadPool()
+    private val ioExecutor = BoundedExecutors.newIoPool("agy-runtime")
 
     private var eventSink: EventChannel.EventSink? = null
     private var controllerListener: ((Map<String, Any?>) -> Unit)? = null
+
+    // Streaming kinds are coalesced for 32 ms before hitting the main
+    // looper + Flutter codec; all other kinds flush immediately (and
+    // flush any pending queue first, preserving order).
+    private val pendingEvents = mutableListOf<Map<String, Any?>>()
+    private var pendingFlushScheduled = false
+    private val flushPending = Runnable {
+        pendingFlushScheduled = false
+        val batch = synchronized(pendingEvents) {
+            if (pendingEvents.isEmpty()) null else ArrayList(pendingEvents).also { pendingEvents.clear() }
+        } ?: return@Runnable
+        val sink = eventSink ?: return@Runnable
+        for (payload in batch) sink.success(payload)
+    }
+
+    private fun postEvent(payload: Map<String, Any?>) {
+        val kind = payload["kind"] as? String
+        if (kind !in STREAMING_KINDS) {
+            mainHandler.removeCallbacks(flushPending)
+            pendingFlushScheduled = false
+            val batch = synchronized(pendingEvents) {
+                ArrayList(pendingEvents).also { pendingEvents.clear() }
+            }
+            val sink = eventSink
+            mainHandler.post {
+                if (sink != null) {
+                    for (p in batch) sink.success(p)
+                    sink.success(payload)
+                }
+            }
+            return
+        }
+        val schedule: Boolean
+        synchronized(pendingEvents) {
+            pendingEvents.add(payload)
+            schedule = !pendingFlushScheduled
+            if (schedule) pendingFlushScheduled = true
+        }
+        if (schedule) mainHandler.postDelayed(flushPending, STREAMING_COALESCE_MS)
+    }
+
+    private fun clearPendingEvents() {
+        mainHandler.removeCallbacks(flushPending)
+        pendingFlushScheduled = false
+        synchronized(pendingEvents) { pendingEvents.clear() }
+    }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -33,14 +77,14 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
         eventChannel.setStreamHandler(null)
         controllerListener?.let { RuntimeController.get(appContext).removeListener(it) }
         controllerListener = null
+        clearPendingEvents()
+        ioExecutor.shutdownNow()
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         controllerListener?.let { RuntimeController.get(appContext).removeListener(it) }
         eventSink = events
-        val listener: (Map<String, Any?>) -> Unit = { payload ->
-            mainHandler.post { eventSink?.success(payload) }
-        }
+        val listener: (Map<String, Any?>) -> Unit = { payload -> postEvent(payload) }
         controllerListener = listener
         RuntimeController.get(appContext).addListener(listener)
     }
@@ -64,6 +108,7 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
     override fun onCancel(arguments: Any?) {
         controllerListener?.let { RuntimeController.get(appContext).removeListener(it) }
         controllerListener = null
+        clearPendingEvents()
         eventSink = null
     }
 
@@ -71,8 +116,10 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         val ctrl = RuntimeController.get(appContext)
         when (call.method) {
-            "status" -> result.success(ctrl.statusMap())
-            "logs" -> result.success(ctrl.getLogs())
+            // statusMap()/getLogs() do file IO + redaction; keep them off
+            // the platform thread like every other heavy method.
+            "status" -> runAsync(result) { ctrl.statusMap() }
+            "logs" -> runAsync(result) { ctrl.getLogs() }
             "install" -> {
                 val url = call.argument<String>("manifestUrl")
                 runAsync(result) {
@@ -194,19 +241,50 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
                 null
             }
             "museStartTurn" -> {
-                ctrl.startMuseTurn(
-                    turnId = call.argument<String>("turnId") ?: "",
-                    prompt = call.argument<String>("prompt") ?: "",
-                    cwd = call.argument<String>("cwd"),
-                    museSessionId = call.argument<String>("museSessionId"),
-                    model = call.argument<String>("model"),
-                    reasoningEffort = call.argument<String>("reasoningEffort"),
-                    approvalMode = call.argument<String>("approvalMode"),
-                    contributorMode = call.argument<Boolean>("contributorMode"),
-                    metaApiKey = call.argument<String>("metaApiKey"),
-                    attachments = call.argument<List<String>>("attachments") ?: emptyList(),
-                    provider = call.argument<String>("provider"),
-                )
+                // startMuseTurn does workspace canonicalization, FS
+                // snapshots, env building and (first turn) `muse exec
+                // --help` process probes — it must never run on the
+                // platform thread. Reply immediately (as before); any
+                // setup failure surfaces as a turn_exit event.
+                val turnId = call.argument<String>("turnId") ?: ""
+                val prompt = call.argument<String>("prompt") ?: ""
+                val cwd = call.argument<String>("cwd")
+                val museSessionId = call.argument<String>("museSessionId")
+                val model = call.argument<String>("model")
+                val reasoningEffort = call.argument<String>("reasoningEffort")
+                val approvalMode = call.argument<String>("approvalMode")
+                val contributorMode = call.argument<Boolean>("contributorMode")
+                val metaApiKey = call.argument<String>("metaApiKey")
+                val attachments = call.argument<List<String>>("attachments") ?: emptyList()
+                val provider = call.argument<String>("provider")
+                ioExecutor.submit {
+                    runCatching {
+                        ctrl.startMuseTurn(
+                            turnId = turnId,
+                            prompt = prompt,
+                            cwd = cwd,
+                            museSessionId = museSessionId,
+                            model = model,
+                            reasoningEffort = reasoningEffort,
+                            approvalMode = approvalMode,
+                            contributorMode = contributorMode,
+                            metaApiKey = metaApiKey,
+                            attachments = attachments,
+                            provider = provider,
+                        )
+                    }.onFailure { t ->
+                        postEvent(
+                            mapOf(
+                                "kind" to "turn_stderr",
+                                "turnId" to turnId,
+                                "stderrLine" to (t.message ?: t.toString()),
+                            ),
+                        )
+                        postEvent(
+                            mapOf("kind" to "turn_exit", "turnId" to turnId, "exitCode" to 1),
+                        )
+                    }
+                }
                 result.success(null)
             }
             "museCancelTurn" -> {
@@ -336,7 +414,7 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
                 val sid = call.argument<String>("sessionId") ?: ""
                 runAsync(result) { ctrl.closeSessionWorker(sid) }
             }
-            "backgroundTasks" -> result.success(ctrl.listBackgroundTasks())
+            "backgroundTasks" -> runAsync(result) { ctrl.listBackgroundTasks() }
             "cancelBackgroundTask" -> {
                 val taskId = call.argument<String>("taskId") ?: ""
                 runAsync(result) { ctrl.cancelBackgroundTask(taskId) }
@@ -427,5 +505,17 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
             }
             else -> result.notImplemented()
         }
+    }
+
+    companion object {
+        private const val STREAMING_COALESCE_MS = 32L
+        private val STREAMING_KINDS = setOf(
+            "turn_stdout",
+            "turn_acp_line",
+            "turn_stderr",
+            "log",
+            "muse_auth_log",
+            "terminal_output",
+        )
     }
 }

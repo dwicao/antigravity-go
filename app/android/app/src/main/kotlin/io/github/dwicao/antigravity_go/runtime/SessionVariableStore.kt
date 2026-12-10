@@ -83,7 +83,13 @@ class SessionVariableStore(
             return h
         }
 
+        private const val MAX_READ_CACHE_ENTRIES = 256
+
         private val VALID_NAME_RE = Regex("""^[A-Za-z_][A-Za-z0-9_]*$""")
+        private val NON_IDENT_RUN_RE = Regex("""[^A-Za-z0-9_]+""")
+        private val UNDERSCORE_RUN_RE = Regex("""_+""")
+        private val WHITESPACE_RUN_RE = Regex("""\s+""")
+        private val NON_SLUG_RUN_RE = Regex("""[^a-z0-9]+""")
         private val EXPR_RE = Regex(
             """\\?\$(\{([A-Za-z_][A-Za-z0-9_]*(?:(?:\.[A-Za-z_][A-Za-z0-9_]*)|(?:\[(?:-?\d+(?::\d*)?|:\d+)\]))*)\}|([A-Za-z_][A-Za-z0-9_]*(?:(?:\.[A-Za-z_][A-Za-z0-9_]*)|(?:\[(?:-?\d+(?::\d*)?|:\d+)\]))*))""",
         )
@@ -172,6 +178,15 @@ class SessionVariableStore(
             varName = varName,
             lineCount = lines,
         )
+        // Bound the cache (was unbounded per distinct path+range for
+        // the process lifetime): prune oldest-mtime entries past cap.
+        if (readCache.size > MAX_READ_CACHE_ENTRIES) {
+            val excess = readCache.size - MAX_READ_CACHE_ENTRIES
+            readCache.entries
+                .sortedBy { it.value.modifiedMs }
+                .take(excess)
+                .forEach { readCache.remove(it.key, it.value) }
+        }
     }
 
     fun invalidateFilePath(path: String) {
@@ -263,8 +278,8 @@ class SessionVariableStore(
         if (cleanExplicit.isNotEmpty()) {
             val sanitized = cleanExplicit
                 .removePrefix("$")
-                .replace(Regex("""[^A-Za-z0-9_]+"""), "_")
-                .replace(Regex("""_+"""), "_")
+                .replace(NON_IDENT_RUN_RE, "_")
+                .replace(UNDERSCORE_RUN_RE, "_")
                 .trim('_')
             if (sanitized.isNotEmpty()) {
                 val fixed = if (sanitized[0].isDigit()) "v_$sanitized" else sanitized
@@ -281,11 +296,11 @@ class SessionVariableStore(
         }
         val slug = target.trim()
             .substringAfterLast('/')
-            .split(Regex("""\s+"""))
+            .split(WHITESPACE_RUN_RE)
             .firstOrNull()
             .orEmpty()
             .lowercase()
-            .replace(Regex("""[^a-z0-9]+"""), "_")
+            .replace(NON_SLUG_RUN_RE, "_")
             .trim('_')
             .take(12)
         if (slug.isEmpty()) return "${prefix}_$n"

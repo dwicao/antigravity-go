@@ -229,8 +229,22 @@ class _MilestoneStackCardState extends State<MilestoneStackCard> {
   late bool _stackOpen = widget.initiallyExpanded;
   final Set<String> _expandedSteps = <String>{};
 
-  static String _firstLine(String raw) =>
-      raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+  // Memoized derivations keyed by list identity (published tool/step
+  // lists are immutable, so identity is a valid version). Recomputed
+  // only when a tool/step event publishes a new list.
+  List<ChatToolStep>? _cachedTools;
+  List<ChatMilestoneStep>? _cachedSteps;
+  Map<String, ChatToolStep> _cachedToolsById = const {};
+  int _cachedRunningCount = 0;
+  int _cachedSubagentSpawnCount = 0;
+  int _cachedRunningSubagentCount = 0;
+  int _cachedThoughtCount = 0;
+  bool _cachedAllRunningCommands = false;
+  String? _cachedCompletedHeader;
+
+  static final RegExp _whitespaceRe = RegExp(r'\s+');
+
+  static String _firstLine(String raw) => raw.trim().replaceAll(_whitespaceRe, ' ');
 
   static String _toolActionVerb(ChatToolStep tool) {
     final toolName = tool.toolName.trim();
@@ -369,44 +383,55 @@ class _MilestoneStackCardState extends State<MilestoneStackCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = AgySemanticColors.of(context);
-    final toolsById = {for (final t in widget.tools) t.id: t};
-    final runningCount = widget.tools
-        .where((t) => t.state == ToolCallState.running)
-        .length;
-    final subagentSpawnCount = widget.tools
-        .where((t) => ChatTurnHelpers.isSubagentSpawnTool(t.toolName))
-        .length;
-    final runningSubagentCount = widget.tools
-        .where(
-          (t) =>
-              t.state == ToolCallState.running &&
-              ChatTurnHelpers.isSubagentSpawnTool(t.toolName),
-        )
-        .length;
+    if (!identical(widget.tools, _cachedTools)) {
+      _cachedTools = widget.tools;
+      _cachedToolsById = {for (final t in widget.tools) t.id: t};
+      var running = 0;
+      var spawns = 0;
+      var runningSubagents = 0;
+      var allRunningCommands = true;
+      for (final t in widget.tools) {
+        final isSpawn = ChatTurnHelpers.isSubagentSpawnTool(t.toolName);
+        if (isSpawn) spawns++;
+        if (t.state == ToolCallState.running) {
+          running++;
+          if (isSpawn) runningSubagents++;
+          final v = _toolActionVerb(t);
+          if (v != 'Run' && v != 'Terminal') allRunningCommands = false;
+        }
+      }
+      _cachedRunningCount = running;
+      _cachedSubagentSpawnCount = spawns;
+      _cachedRunningSubagentCount = runningSubagents;
+      _cachedAllRunningCommands = allRunningCommands && running > 0;
+      _cachedCompletedHeader = null;
+    }
+    if (!identical(widget.steps, _cachedSteps)) {
+      _cachedSteps = widget.steps;
+      _cachedThoughtCount =
+          widget.steps.where((s) => s.kind == ChatMilestoneKind.thought).length;
+    }
+    final toolsById = _cachedToolsById;
+    final runningCount = _cachedRunningCount;
+    final subagentSpawnCount = _cachedSubagentSpawnCount;
+    final runningSubagentCount = _cachedRunningSubagentCount;
     final cmdCount = widget.tools.length;
-    final thoughtCount = widget.steps
-        .where((s) => s.kind == ChatMilestoneKind.thought)
-        .length;
+    final thoughtCount = _cachedThoughtCount;
 
     final String headerLabel;
     if (runningSubagentCount > 0) {
       headerLabel =
           'Spawning $runningSubagentCount subagent${runningSubagentCount == 1 ? '' : 's'} ($cmdCount total)';
     } else if (runningCount > 0) {
-      final allRunningCommands = widget.tools
-          .where((t) => t.state == ToolCallState.running)
-          .every((t) {
-        final v = _toolActionVerb(t);
-        return v == 'Run' || v == 'Terminal';
-      });
-      final unit = allRunningCommands ? 'command' : 'step';
+      final unit = _cachedAllRunningCommands ? 'command' : 'step';
       headerLabel =
           'Running $runningCount $unit${runningCount == 1 ? '' : 's'} ($cmdCount total)';
     } else if (subagentSpawnCount > 0) {
       headerLabel =
           'Spawned $subagentSpawnCount subagent${subagentSpawnCount == 1 ? '' : 's'} ($cmdCount step${cmdCount == 1 ? '' : 's'})';
     } else if (cmdCount > 0) {
-      headerLabel = _summarizeCompletedHeader(widget.tools);
+      headerLabel = _cachedCompletedHeader ??=
+          _summarizeCompletedHeader(widget.tools);
     } else {
       headerLabel = '$thoughtCount thinking step${thoughtCount == 1 ? '' : 's'}';
     }

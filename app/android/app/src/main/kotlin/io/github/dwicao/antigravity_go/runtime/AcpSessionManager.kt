@@ -26,6 +26,29 @@ class AcpSessionManager(
     private val liveWorkers = LinkedHashMap<String, ActiveAcp>(4, 0.75f, true)
     private val standbyLock = Any()
 
+    // fs/* and terminal/* RPCs are handled here, NOT inline on the ACP
+    // reader thread: that thread is the only drain for `agy acp`
+    // stdout, so a slow file read / terminal spawn inline stalls the
+    // agent behind its own tool callbacks. The agent awaits each RPC
+    // response before issuing the next, so dispatch stays causally
+    // ordered; response writes are serialized by sendJson's lock.
+    private val fsTerminalPool = BoundedExecutors.newPool(
+        name = "agy-acp-fs",
+        core = 2,
+        max = 8,
+        queueCapacity = 64,
+    )
+
+    private fun dispatchFsTerminal(block: () -> Unit) {
+        try {
+            fsTerminalPool.execute(block)
+        } catch (_: Throwable) {
+            // Pool saturated/shut down: fall back to inline handling
+            // rather than dropping the RPC (agent would hang).
+            runCatching(block)
+        }
+    }
+
     @Volatile
     private var standbyWorker: ActiveAcp? = null
     private val fsTerminalHandler = AcpFsTerminalHandler(
@@ -413,6 +436,26 @@ class AcpSessionManager(
             val raw = line?.trim() ?: continue
             if (!raw.startsWith("{")) continue
 
+            // Fast path for streaming chunk notifications: they carry
+            // no top-level id and need no parsing — forward the raw
+            // line directly. Skips a full JSONObject parse per token.
+            val fastTid = active.currentTurnId
+            if (
+                fastTid != null &&
+                active.promptSent &&
+                raw.contains("session/update") &&
+                (raw.contains("agent_message_chunk") || raw.contains("agent_thought_chunk"))
+            ) {
+                emit(
+                    mapOf(
+                        "kind" to "turn_acp_line",
+                        "turnId" to fastTid,
+                        "stdoutLine" to raw,
+                    )
+                )
+                continue
+            }
+
             val msg = try {
                 JSONObject(raw)
             } catch (_: Throwable) {
@@ -584,15 +627,24 @@ class AcpSessionManager(
             }
 
             if (method == "fs/read_text_file" && msgId != null) {
-                fsTerminalHandler.handleReadTextFile(active, writer, msgId, msg.optJSONObject("params"))
+                val params = msg.optJSONObject("params")
+                dispatchFsTerminal {
+                    fsTerminalHandler.handleReadTextFile(active, writer, msgId, params)
+                }
                 continue
             }
             if (method == "fs/write_text_file" && msgId != null) {
-                fsTerminalHandler.handleWriteTextFile(active, writer, msgId, msg.optJSONObject("params"))
+                val params = msg.optJSONObject("params")
+                dispatchFsTerminal {
+                    fsTerminalHandler.handleWriteTextFile(active, writer, msgId, params)
+                }
                 continue
             }
             if (method.startsWith("terminal/") && msgId != null) {
-                fsTerminalHandler.handleTerminalRpc(active, method, msgId, msg.optJSONObject("params"))
+                val params = msg.optJSONObject("params")
+                dispatchFsTerminal {
+                    fsTerminalHandler.handleTerminalRpc(active, method, msgId, params)
+                }
                 continue
             }
 

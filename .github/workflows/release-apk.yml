@@ -99,7 +99,7 @@ jobs:
 
       - name: Compute shell-tools cache key
         id: shell-hash
-        run: echo "hash=$(cat tooling/build-shell-tools.sh tooling/seccomp_shim.c | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: echo "hash=$(cat tooling/build-shell-tools.sh tooling/seccomp_shim.c tooling/seccomp_compat.c tooling/pty_host.c | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Restore cached shell-tools via actions/cache
         id: cache-shell

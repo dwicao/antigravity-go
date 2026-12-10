@@ -49,6 +49,20 @@ class OpenAiCompatRunner {
   final Map<String, _TurnControl> _activeTurns = {};
   int _nextReqId = 1000;
 
+  // Canonical-path cache for lazy instruction collection (called per
+  // file-access tool): workspace/ancestor dirs don't change within a
+  // session, so resolveSymbolicLinks runs once per distinct path.
+  final Map<String, String> _canonPathCache = {};
+
+  Future<String> _canonicalDir(String path) async {
+    final hit = _canonPathCache[path];
+    if (hit != null) return hit;
+    final canon = await Directory(path).resolveSymbolicLinks();
+    if (_canonPathCache.length >= 256) _canonPathCache.clear();
+    _canonPathCache[path] = canon;
+    return canon;
+  }
+
   static const int _maxToolRounds = 16;
 
   static List<Map<String, dynamic>> _toolDefinitions({
@@ -778,9 +792,12 @@ class OpenAiCompatRunner {
             final pollStart = DateTime.now();
             var stablePolls = 0;
             var lastPolledText = '';
+            // Back off while the reply is unchanged (was: fixed 450ms
+            // poll for up to 120s regardless of stability).
+            var pollDelayMs = 450;
             while (!ctrl.cancelled &&
                 DateTime.now().difference(pollStart).inMilliseconds < 120000) {
-              await Future<void>.delayed(const Duration(milliseconds: 450));
+              await Future<void>.delayed(Duration(milliseconds: pollDelayMs));
               if (ctrl.cancelled) break;
               Map<String, dynamic> pollRpc;
               try {
@@ -837,12 +854,14 @@ class OpenAiCompatRunner {
                 }
                 if (!poll.streaming && poll.replyText == lastPolledText) {
                   stablePolls++;
+                  pollDelayMs = stablePolls >= 2 ? 1800 : 900;
                   if (stablePolls >= 2 ||
                       (poll.streamingComplete && stablePolls >= 1)) {
                     break;
                   }
                 } else {
                   stablePolls = 0;
+                  pollDelayMs = 450;
                 }
                 lastPolledText = poll.replyText;
               }
@@ -1805,18 +1824,20 @@ class OpenAiCompatRunner {
     }
 
     // 2. Local nested subtree AGENTS.md / CLAUDE.md files along ancestor dirs.
+    // Async IO throughout (was ~9 sync resolve/exists/read calls per
+    // file tool on the streaming isolate).
     final ws = workspacePath.trim();
     if (!isRemoteSsh && ws.isNotEmpty) {
       try {
-        final wsCanon = Directory(ws).resolveSymbolicLinksSync();
+        final wsCanon = await _canonicalDir(ws);
         final fileDir = File(resolvedPath).parent;
-        if (fileDir.existsSync()) {
-          final parentCanon = fileDir.resolveSymbolicLinksSync();
+        if (await fileDir.exists()) {
+          final parentCanon = await _canonicalDir(fileDir.path);
           if (parentCanon.startsWith('$wsCanon${Platform.pathSeparator}')) {
             final dirs = <Directory>[];
             Directory? cur = fileDir;
             for (var depth = 0; depth < 8 && cur != null; depth++) {
-              final curCanon = cur.resolveSymbolicLinksSync();
+              final curCanon = await _canonicalDir(cur.path);
               if (curCanon == wsCanon ||
                   !curCanon.startsWith('$wsCanon${Platform.pathSeparator}')) {
                 break;
@@ -1827,7 +1848,7 @@ class OpenAiCompatRunner {
             for (final dir in dirs.reversed) {
               final overrideFile =
                   File('${dir.path}${Platform.pathSeparator}AGENTS.override.md');
-              final hasOverride = overrideFile.existsSync();
+              final hasOverride = await overrideFile.exists();
               final candidates = [
                 if (hasOverride)
                   overrideFile
@@ -1837,10 +1858,10 @@ class OpenAiCompatRunner {
                 File('${dir.path}${Platform.pathSeparator}CLAUDE.local.md'),
               ];
               for (final cand in candidates) {
-                if (!cand.existsSync()) continue;
-                final canon = cand.resolveSymbolicLinksSync();
+                if (!await cand.exists()) continue;
+                final canon = await cand.resolveSymbolicLinks();
                 if (!seenPaths.add(canon)) continue;
-                final text = cand.readAsStringSync().trim();
+                final text = (await cand.readAsString()).trim();
                 if (text.isEmpty) continue;
                 final room = maxTotalChars - buf.length - 64;
                 if (room <= 100) break;

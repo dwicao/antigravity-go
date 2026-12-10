@@ -16,16 +16,16 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.github.dwicao.antigravity_go.runtime.ApprovalNotificationHelper
+import io.github.dwicao.antigravity_go.runtime.BoundedExecutors
 import io.github.dwicao.antigravity_go.runtime.RuntimeController
 import org.json.JSONObject
-import java.util.concurrent.Executors
 
 class PhonePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
     private lateinit var appContext: Context
     private lateinit var methodChannel: MethodChannel
     private lateinit var eventChannel: EventChannel
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val ioExecutor = Executors.newCachedThreadPool()
+    private val ioExecutor = BoundedExecutors.newIoPool("agy-phone")
     private var eventSink: EventChannel.EventSink? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -92,7 +92,8 @@ class PhonePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChannel
                     "shizukuAvailable" to DeviceGatewayHelper.isShizukuAvailable(appContext),
                 )
             )
-            "deviceInfo" -> {
+            "deviceInfo" -> runAsync(result) {
+                // systemInfo does Binder/statfs work — off the main thread.
                 val info = DeviceGatewayHelper.systemInfo(appContext)
                 val map = mutableMapOf<String, Any?>()
                 val keys = info.keys()
@@ -100,7 +101,7 @@ class PhonePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChannel
                     val k = keys.next()
                     map[k] = info.opt(k)?.let { if (it is org.json.JSONArray) it.toString() else it }
                 }
-                result.success(map)
+                map
             }
             "setTorch" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: true
@@ -253,9 +254,8 @@ class PhonePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChannel
                 appContext.startActivity(intent)
                 result.success(null)
             }
-            "dumpScreen" -> {
-                val dump = AgyAccessibilityService.instance?.dumpTree() ?: ""
-                result.success(dump)
+            "dumpScreen" -> runAsync(result) {
+                AgyAccessibilityService.instance?.dumpTree() ?: ""
             }
             "actionLog" -> result.success(PhoneControlCoordinator.getActionLog())
             "clearActionLog" -> {

@@ -14,6 +14,7 @@ import android.view.WindowManager
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.github.dwicao.antigravity_go.runtime.BoundedExecutors
 import io.github.dwicao.antigravity_go.runtime.CrashRecorder
 import java.io.File
 
@@ -58,6 +59,8 @@ object RefreshRateCoordinator {
 class PerformancePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var appContext: Context
     private lateinit var channel: MethodChannel
+    private val ioExecutor = BoundedExecutors.newIoPool("agy-perf")
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         appContext = binding.applicationContext
@@ -68,11 +71,16 @@ class PerformancePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        ioExecutor.shutdownNow()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "snapshot" -> result.success(snapshot())
+            // First snapshot does Binder/memory/display queries.
+            "snapshot" -> ioExecutor.submit {
+                val snap = snapshot()
+                mainHandler.post { result.success(snap) }
+            }
             "setRefreshRateMode" -> {
                 RefreshRateCoordinator.setMode(call.argument<String>("mode"))
                 result.success(RefreshRateCoordinator.mode)
@@ -180,12 +188,36 @@ class PerformancePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }.getOrNull()
     }
 
+    // Device-static snapshot fields, computed once (ram/cores/tier/
+    // maxHz/manufacturer/model/sdk never change at runtime); thermal
+    // status and battery-optimization state are read fresh per call.
+    @Volatile
+    private var cachedStaticSnapshot: Map<String, Any?>? = null
+
     private fun snapshot(): Map<String, Any?> {
-        val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        val memInfo = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
-        val ramMb = memInfo.totalMem / (1024L * 1024L)
-        val cores = Runtime.getRuntime().availableProcessors()
-        val tier = PerformanceClassifier.classifyDeviceTier(ramMb, cores)
+        val staticPart = cachedStaticSnapshot ?: run {
+            val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val memInfo = ActivityManager.MemoryInfo().also { am?.getMemoryInfo(it) }
+            val ramMb = memInfo.totalMem / (1024L * 1024L)
+            val cores = Runtime.getRuntime().availableProcessors()
+            val tier = PerformanceClassifier.classifyDeviceTier(ramMb, cores)
+            val maxHz = runCatching {
+                val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                @Suppress("DEPRECATION")
+                val display = wm?.defaultDisplay
+                @Suppress("DEPRECATION")
+                display?.supportedModes?.maxOfOrNull { it.refreshRate.toDouble() } ?: 60.0
+            }.getOrDefault(60.0)
+            mapOf<String, Any?>(
+                "tier" to tier,
+                "ramMb" to ramMb,
+                "cpuCores" to cores,
+                "maxRefreshHz" to maxHz,
+                "manufacturer" to (Build.MANUFACTURER ?: ""),
+                "model" to (Build.MODEL ?: ""),
+                "sdkInt" to Build.VERSION.SDK_INT,
+            ).also { cachedStaticSnapshot = it }
+        }
 
         val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pm != null) {
@@ -193,26 +225,12 @@ class PerformancePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         } else {
             0
         }
-        val maxHz = runCatching {
-            val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-            @Suppress("DEPRECATION")
-            val display = wm?.defaultDisplay
-            @Suppress("DEPRECATION")
-            display?.supportedModes?.maxOfOrNull { it.refreshRate.toDouble() } ?: 60.0
-        }.getOrDefault(60.0)
 
-        return mapOf(
-            "tier" to tier,
-            "ramMb" to ramMb,
-            "cpuCores" to cores,
+        return staticPart + mapOf(
             "thermalStatus" to thermal,
             "thermalLightweight" to PerformanceClassifier.isThermalLightweight(thermal),
             "refreshRateMode" to RefreshRateCoordinator.mode,
-            "maxRefreshHz" to maxHz,
             "ignoringBatteryOptimizations" to isIgnoringBatteryOptimizations(),
-            "manufacturer" to (Build.MANUFACTURER ?: ""),
-            "model" to (Build.MODEL ?: ""),
-            "sdkInt" to Build.VERSION.SDK_INT,
         )
     }
 

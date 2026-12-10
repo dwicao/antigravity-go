@@ -20,10 +20,12 @@ import io.github.dwicao.antigravity_go.phone.PhonePlugin
 import io.github.dwicao.antigravity_go.runtime.AutomationPlugin
 import io.github.dwicao.antigravity_go.runtime.CrashRecorder
 import io.github.dwicao.antigravity_go.runtime.RuntimePlugin
+import io.github.dwicao.antigravity_go.runtime.BoundedExecutors
 import io.github.dwicao.antigravity_go.theme.DynamicColorPlugin
 import io.github.dwicao.antigravity_go.update.UpdatePlugin
 import io.github.dwicao.antigravity_go.voice.VoicePlugin
 import java.io.File
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val permissionsPlugin = PermissionsPlugin()
@@ -32,6 +34,12 @@ class MainActivity : FlutterActivity() {
     private var pendingSharePayload: Map<String, Any?>? = null
     private var inForeground = false
     private var votedView: SurfaceView? = null
+
+    // Share-intent file copies (up to 8 x 20 MB) must never run on the
+    // main thread: onCreate/onNewIntent previously blocked first frame.
+    private val shareCopyExecutor = Executors.newSingleThreadExecutor(
+        BoundedExecutors.namedDaemonFactory("agy-share"),
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,11 +59,22 @@ class MainActivity : FlutterActivity() {
             pendingRouteAction = action
             systemChannel?.invokeMethod("onShortcutAction", action)
         }
-        val shared = extractSharePayload(intent)
-        if (shared != null) {
-            pendingSharePayload = shared
-            systemChannel?.invokeMethod("onSharedContent", shared)
+        val parsed = parseShareIntent(intent) ?: return
+        shareCopyExecutor.submit {
+            val shared = copySharePayload(parsed)
+            runOnUiThread {
+                if (shared != null) {
+                    pendingSharePayload = shared
+                    systemChannel?.invokeMethod("onSharedContent", shared)
+                }
+            }
         }
+    }
+
+    override fun onDestroy() {
+        RefreshRateCoordinator.onModeChanged = null
+        shareCopyExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun captureRouteAction(intent: Intent?) {
@@ -66,12 +85,24 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun captureShareIntent(intent: Intent?) {
-        val shared = extractSharePayload(intent) ?: return
-        pendingSharePayload = shared
+        val parsed = parseShareIntent(intent) ?: return
+        shareCopyExecutor.submit {
+            val shared = copySharePayload(parsed)
+            if (shared != null) {
+                runOnUiThread { pendingSharePayload = shared }
+            }
+        }
     }
 
+    private data class ParsedShare(
+        val subject: String,
+        val text: String,
+        val uris: List<Uri>,
+    )
+
+    /** Cheap intent parse only — safe on the main thread. */
     @Suppress("DEPRECATION")
-    private fun extractSharePayload(intent: Intent?): Map<String, Any?>? {
+    private fun parseShareIntent(intent: Intent?): ParsedShare? {
         if (intent == null) return null
         val act = intent.action ?: return null
         if (act != Intent.ACTION_SEND && act != Intent.ACTION_SEND_MULTIPLE) {
@@ -95,21 +126,25 @@ class MainActivity : FlutterActivity() {
             }
             if (multi != null) uris.addAll(multi)
         }
+        if (subject.isEmpty() && text.isEmpty() && uris.isEmpty()) return null
+        return ParsedShare(subject, text, uris)
+    }
 
+    /** Expensive stream copies — IO executor only, never main. */
+    private fun copySharePayload(parsed: ParsedShare): Map<String, Any?>? {
         val copiedPaths = mutableListOf<String>()
-        if (uris.isNotEmpty()) {
+        if (parsed.uris.isNotEmpty()) {
             val inboxDir = File(cacheDir, "shared_inbox").apply { mkdirs() }
-            for ((idx, uri) in uris.take(8).withIndex()) {
+            for ((idx, uri) in parsed.uris.take(8).withIndex()) {
                 copySharedUriToCache(uri, inboxDir, idx)?.let { copiedPaths.add(it) }
             }
         }
-
-        if (subject.isEmpty() && text.isEmpty() && copiedPaths.isEmpty()) {
+        if (parsed.subject.isEmpty() && parsed.text.isEmpty() && copiedPaths.isEmpty()) {
             return null
         }
         return mapOf(
-            "subject" to subject,
-            "text" to text,
+            "subject" to parsed.subject,
+            "text" to parsed.text,
             "files" to copiedPaths,
         )
     }
@@ -117,7 +152,7 @@ class MainActivity : FlutterActivity() {
     private fun copySharedUriToCache(uri: Uri, dir: File, index: Int): String? {
         return runCatching {
             val rawName = resolveDisplayName(uri) ?: "shared_${System.currentTimeMillis()}_$index"
-            val safeName = rawName.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+            val safeName = SAFE_NAME_REGEX.replace(rawName, "_")
             val dest = File(dir, "${System.currentTimeMillis()}_$safeName")
             contentResolver.openInputStream(uri)?.use { input ->
                 dest.outputStream().use { output ->
@@ -244,5 +279,6 @@ class MainActivity : FlutterActivity() {
     companion object {
         const val ACTION_SHORTCUT = "io.github.dwicao.antigravity_go.SHORTCUT"
         const val EXTRA_ROUTE_ACTION = "agy_action"
+        private val SAFE_NAME_REGEX = Regex("""[^a-zA-Z0-9._-]""")
     }
 }

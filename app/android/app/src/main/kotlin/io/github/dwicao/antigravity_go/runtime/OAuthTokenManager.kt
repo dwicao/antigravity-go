@@ -140,7 +140,12 @@ object OAuthTokenManager {
         if (binaryFile == null || !binaryFile.isFile) {
             return DiscoveredClients(emptyList(), emptyList())
         }
-        val path = binaryFile.absolutePath
+        // Keyed by path+size+mtime, and negative results are cached
+        // too: previously a binary with no discoverable clients was
+        // rescanned (whole-binary byte scan) on every refresh, inside
+        // fileLock, and a replaced binary at the same path returned
+        // stale results.
+        val path = "${binaryFile.absolutePath}:${binaryFile.length()}:${binaryFile.lastModified()}"
         if (cachedBinaryPath == path) {
             cachedDiscovered?.let { return it }
         }
@@ -174,10 +179,8 @@ object OAuthTokenManager {
             clientIds = ids.toList(),
             clientSecrets = secrets.toList(),
         )
-        if (discovered.clientIds.isNotEmpty() || discovered.clientSecrets.isNotEmpty()) {
-            cachedBinaryPath = path
-            cachedDiscovered = discovered
-        }
+        cachedBinaryPath = path
+        cachedDiscovered = discovered
         return discovered
     }
 

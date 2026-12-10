@@ -153,35 +153,51 @@ class AgyMarkdown extends StatelessWidget {
   static final Map<_MarkdownThemeCacheKey, GptMarkdownThemeData> _themeCache =
       <_MarkdownThemeCacheKey, GptMarkdownThemeData>{};
 
+  static _MarkdownThemeCacheKey _themeKeyFor(
+    ThemeData theme,
+    ColorScheme colors,
+    AgySemanticColors semantic,
+    bool secondary,
+  ) =>
+      _MarkdownThemeCacheKey(
+        brightness: theme.brightness,
+        primary: colors.primary,
+        outlineVariant: colors.outlineVariant,
+        inlineCodeFg: semantic.inlineCodeFg,
+        inlineCodeBg: semantic.inlineCodeBg,
+        codeWellBorder: semantic.codeWellBorder,
+        quoteBar: semantic.quoteBar,
+        quoteText: semantic.quoteText,
+        textPrimary: semantic.textPrimary,
+        textSecondary: semantic.textSecondary,
+        info: semantic.info,
+        success: semantic.success,
+        warning: semantic.warning,
+        warningContainer: semantic.warningContainer,
+        onWarningContainer: semantic.onWarningContainer,
+        danger: semantic.danger,
+        tableBorder: semantic.tableBorder,
+        tableHeaderBg: semantic.tableHeaderBg,
+        tableStripeBg: semantic.tableStripeBg,
+        secondary: secondary,
+      );
+
+  // Completed-message widget cache: returning the identical widget
+  // instance lets Flutter skip the GptMarkdown re-parse entirely on
+  // rebuilds (e.g. every streaming emit rebuilds visible rows).
+  // Streaming text is excluded (it changes every emit anyway).
+  static final Map<Object, Widget> _widgetCache = <Object, Widget>{};
+  static const int _widgetCacheMaxEntries = 64;
+
   static GptMarkdownThemeData _resolveTheme(
     ThemeData theme,
     ColorScheme colors,
     AgySemanticColors semantic,
     Color baseColor,
-    bool secondary,
-  ) {
-    final key = _MarkdownThemeCacheKey(
-      brightness: theme.brightness,
-      primary: colors.primary,
-      outlineVariant: colors.outlineVariant,
-      inlineCodeFg: semantic.inlineCodeFg,
-      inlineCodeBg: semantic.inlineCodeBg,
-      codeWellBorder: semantic.codeWellBorder,
-      quoteBar: semantic.quoteBar,
-      quoteText: semantic.quoteText,
-      textPrimary: semantic.textPrimary,
-      textSecondary: semantic.textSecondary,
-      info: semantic.info,
-      success: semantic.success,
-      warning: semantic.warning,
-      warningContainer: semantic.warningContainer,
-      onWarningContainer: semantic.onWarningContainer,
-      danger: semantic.danger,
-      tableBorder: semantic.tableBorder,
-      tableHeaderBg: semantic.tableHeaderBg,
-      tableStripeBg: semantic.tableStripeBg,
-      secondary: secondary,
-    );
+    bool secondary, {
+    _MarkdownThemeCacheKey? key,
+  }) {
+    key ??= _themeKeyFor(theme, colors, semantic, secondary);
     final cached = _themeCache[key];
     if (cached != null) return cached;
 
@@ -292,7 +308,25 @@ class AgyMarkdown extends StatelessWidget {
     );
 
     final source = streaming ? repairStreamingMarkdown(text) : text;
-    final gptTheme = _resolveTheme(theme, colors, semantic, baseColor, secondary);
+    final themeKey = _themeKeyFor(theme, colors, semantic, secondary);
+    final gptTheme =
+        _resolveTheme(theme, colors, semantic, baseColor, secondary, key: themeKey);
+
+    final cacheKey = streaming
+        ? null
+        : (
+            themeKey,
+            text.hashCode,
+            text.length,
+            secondary,
+            MediaQuery.textScalerOf(context).hashCode,
+          );
+    if (cacheKey != null) {
+      final hit = _widgetCache[cacheKey];
+      if (hit != null) {
+        return selectable ? SelectionArea(child: hit) : hit;
+      }
+    }
 
     Widget content = GptMarkdownTheme(
       gptThemeData: gptTheme,
@@ -332,6 +366,10 @@ class AgyMarkdown extends StatelessWidget {
       ),
     );
 
+    if (cacheKey != null) {
+      if (_widgetCache.length >= _widgetCacheMaxEntries) _widgetCache.clear();
+      _widgetCache[cacheKey] = content;
+    }
     if (selectable && !streaming) {
       content = SelectionArea(child: content);
     }
