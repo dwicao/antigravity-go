@@ -71,6 +71,7 @@ class RuntimeController private constructor(private val appContext: Context) {
     val ptyHostFile: File get() = File(binDir, "pty-host")
     val museSeccompShimFile: File get() = File(binDir, "muse-seccomp-shim")
     val museProotFile: File get() = File(binDir, "proot")
+    val museProotLoaderFile: File get() = File(binDir, "proot-loader")
     val homeDir: File get() = File(runtimeDir, "home")
     val accountsDir: File get() = File(runtimeDir, "accounts")
     val workspaceDir: File get() = File(runtimeDir, "workspace")
@@ -724,6 +725,12 @@ class RuntimeController private constructor(private val appContext: Context) {
                 val bundledProot = nativeLibDir?.let { File(it, "libproot.so") }?.takeIf { it.isFile }
                 if (bundledProot != null) {
                     ensureSymlink(museProotFile, bundledProot.absolutePath)
+                }
+
+                val bundledProotLoader =
+                    nativeLibDir?.let { File(it, "libprootloader.so") }?.takeIf { it.isFile }
+                if (bundledProotLoader != null) {
+                    ensureSymlink(museProotLoaderFile, bundledProotLoader.absolutePath)
                 }
 
                 if (bundledBusybox != null && isBusyboxHealthy(bundledBusybox)) {
@@ -2804,7 +2811,15 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         // workspace mapped into the guest) when the bundled proot is
         // executable. The seccomp shim remains the fallback.
         val prootPath = museProotFile.absolutePath.takeIf { museProotFile.canExecute() }
-        val useProot = prootPath != null
+        // proot needs its loader: the bundled (wrapped) loader is
+        // extracted to a temp file at runtime, and Android blocks
+        // executing code from the app tmp dir (W^X), which fails every
+        // guest exec ("the loader was not found or doesn't work").
+        // Ship the loader as its own jniLibs binary (like Termux's
+        // libexec/proot/loader) and point PROOT_LOADER at the symlink.
+        val prootLoaderPath =
+            museProotLoaderFile.absolutePath.takeIf { museProotLoaderFile.canExecute() }
+        val useProot = prootPath != null && prootLoaderPath != null
         val workspaceArg = if (useProot) {
             MuseRuntime.guestPath(effectiveCwd.absolutePath, appContext.filesDir, homeDir)
         } else {
@@ -2835,7 +2850,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         }
         val prootCmd = MuseRuntime.wrapWithProot(
             cmd = cmd,
-            prootPath = prootPath,
+            prootPath = if (useProot) prootPath else null,
             filesDir = appContext.filesDir,
             runtimeDir = runtimeDir,
             binDir = binDir,
@@ -2844,12 +2859,13 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         )
         val spawnCmd = prootCmd ?: MuseRuntime.wrapWithSeccompShim(cmd, shimPath)
         val spawnEnv = if (prootCmd != null) {
-            MuseRuntime.guestEnv(fullEnv, appContext.filesDir, homeDir)
+            MuseRuntime.guestEnv(fullEnv, appContext.filesDir, homeDir) +
+                mapOf("PROOT_LOADER" to prootLoaderPath.orEmpty())
         } else {
             fullEnv
         }
         if (prootCmd != null) {
-            log("[muse-turn] proot: $prootPath workspaceArg=$workspaceArg")
+            log("[muse-turn] proot: $prootPath loader=$prootLoaderPath workspaceArg=$workspaceArg")
         } else if (shimPath != null) {
             log("[muse-turn] seccomp shim: $shimPath")
         }

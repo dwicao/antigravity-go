@@ -21,7 +21,7 @@ verify_arch_dir() {
   local abi="$1"
   local expected_machine="$2"
   local out_dir="$JNI_DIR/$abi"
-  for bin in libbash.so libbusybox.so libpty.so libmuseseccomp.so libproot.so; do
+  for bin in libbash.so libbusybox.so libpty.so libmuseseccomp.so libproot.so libprootloader.so; do
     local target="$out_dir/$bin"
     [[ -s "$target" ]] || { echo "Missing $target" >&2; exit 1; }
     readelf -h "$target" | grep -q "$expected_machine" || {
@@ -384,9 +384,9 @@ PTYEOF
       # openat2 et al.; mirror that mechanism with a static build
       # (musl + static talloc) shipped as libproot.so like the other tools.
       ls /usr/lib/libtalloc.a >/dev/null 2>&1 || apk add --no-cache talloc-static || true
-      (cd /tmp && wget -q https://github.com/termux/proot/archive/313522956f1b189a231ae26e06b345c323eb8f44.tar.gz -O proot.tar.gz && tar xzf proot.tar.gz && sed -i "s/struct rlimit64/struct rlimit/; s/prlimit64(0,/prlimit(0,/g" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/syscall/rlimit.c && sed -i "s/struct statfs64/struct statfs/; s/statfs64(path,/statfs(path,/" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/tracee/seccomp.c && printf "#ifndef TEMP_FAILURE_RETRY\n#define TEMP_FAILURE_RETRY(expression) ({ long __tfr_v; do { __tfr_v = (long)(expression); } while (__tfr_v == -1 && errno == EINTR); __tfr_v; })\n#endif\n" >> proot-313522956f1b189a231ae26e06b345c323eb8f44/src/compat.h && sed -i "/#define HAS_LOADER_32BIT/d" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/arch.h && cd proot-313522956f1b189a231ae26e06b345c323eb8f44/src && make -j"$(nproc)" CFLAGS="-DMSG_COPY=040000" LDFLAGS="-static -ltalloc -Wl,-z,noexecstack" && cp proot /out/libproot.so)
-      strip /out/libproot.so
-      chmod 0755 /out/libproot.so
+      (cd /tmp && wget -q https://github.com/termux/proot/archive/313522956f1b189a231ae26e06b345c323eb8f44.tar.gz -O proot.tar.gz && tar xzf proot.tar.gz && sed -i "s/struct rlimit64/struct rlimit/; s/prlimit64(0,/prlimit(0,/g" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/syscall/rlimit.c && sed -i "s/struct statfs64/struct statfs/; s/statfs64(path,/statfs(path,/" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/tracee/seccomp.c && printf "#ifndef TEMP_FAILURE_RETRY\n#define TEMP_FAILURE_RETRY(expression) ({ long __tfr_v; do { __tfr_v = (long)(expression); } while (__tfr_v == -1 && errno == EINTR); __tfr_v; })\n#endif\n" >> proot-313522956f1b189a231ae26e06b345c323eb8f44/src/compat.h && sed -i "/#define HAS_LOADER_32BIT/d" proot-313522956f1b189a231ae26e06b345c323eb8f44/src/arch.h && cd proot-313522956f1b189a231ae26e06b345c323eb8f44/src && make -j"$(nproc)" CFLAGS="-DMSG_COPY=040000" LDFLAGS="-static -ltalloc -Wl,-z,noexecstack" && cp proot /out/libproot.so && cp loader/loader /out/libprootloader.so)
+      strip /out/libproot.so /out/libprootloader.so
+      chmod 0755 /out/libproot.so /out/libprootloader.so
 
       # libmuseseccomp.so and libproot.so are intentionally excluded from
       # the audit below: both are ptrace tracers that reference blocked
@@ -422,6 +422,7 @@ PTYEOF
       gcc -Os -static -pthread /tooling/tests/seccomp_shim_probe.c -o /tmp/openat2_test
       cd /tmp && /out/libmuseseccomp.so /tmp/openat2_test
       /out/libproot.so --version >/dev/null 2>&1 && echo verified-proot
+      PROOT_LOADER=/out/libprootloader.so /out/libproot.so /bin/echo verified-proot-run
       fi
     '
 

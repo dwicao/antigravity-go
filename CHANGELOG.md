@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.92] - 2026-12-10
+
+### Fixed (proot Guest Exec Failed on "loader was not found" — Ship the Loader)
+- **On-device evidence:** 1.0.91 turns failed immediately with proot's `the loader was not found or doesn't work` / `fatal error: see proot --help` (exit 1, no muse output). Cause: bundled-mode proot extracts its embedded loader to a temp file under `TMPDIR` at runtime (`extract_loader`), and Android blocks executing code from the app tmp dir (W^X for app data), so every guest `execve` failed. Termux's proot packaging avoids this with an unbundled loader file (`$PREFIX/libexec/proot/loader`).
+- **Fix:** ship proot's loader as its own jniLibs binary (`libprootloader.so`, copied from `loader/loader` in the pinned source build, verified static, functional smoke `PROOT_LOADER=/out/libprootloader.so libproot.so /bin/echo verified-proot-run` in the native CI build). Toolchain init symlinks `bin/proot-loader`; the proot launch is now gated on both `proot` and the loader being executable, and spawns set `PROOT_LOADER` to the loader symlink path (proot honours the env override even in bundled mode).
+
 ## [1.0.91] - 2026-12-10
 
 ### Fixed (Copy Twilight0/muse-code proot Mechanism for On-Device muse Turns)
