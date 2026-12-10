@@ -163,6 +163,18 @@ class MuseRuntimeTest {
     }
 
     @Test
+    fun wrapWithSeccompShimPrependsShim() {
+        val cmd = listOf("/bin/muse", "exec", "--json", "hi")
+        assertEquals(
+            listOf("/bin/muse-seccomp-shim", "/bin/muse", "exec", "--json", "hi"),
+            MuseRuntime.wrapWithSeccompShim(cmd, "/bin/muse-seccomp-shim"),
+        )
+        assertEquals(cmd, MuseRuntime.wrapWithSeccompShim(cmd, null))
+        assertEquals(cmd, MuseRuntime.wrapWithSeccompShim(cmd, "  "))
+        assertEquals(emptyList<String>(), MuseRuntime.wrapWithSeccompShim(emptyList(), "/bin/shim"))
+    }
+
+    @Test
     fun hideAndRestoreSymlinkRoundTrip() {
         val root = Files.createTempDirectory("muse-hide-link").toFile()
         val target = File(root, "storage-root").apply { mkdirs() }

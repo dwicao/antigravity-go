@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.89] - 2026-12-10
+
+### Fixed (Real Root Cause: Android Seccomp Blocks muse's openat2 — Bundled Ptrace Shim)
+- **Root cause found:** Termux's own `muse` launcher runs the binary under **proot** because *"static Linux binaries trigger SIGSYS due to Android zygote seccomp blocking newer syscalls (such as openat2)"*. The app spawned `muse` natively, so its agent-definition filesystem loader (cap-std/rustix `openat2`/`faccessat2`) failed every turn with `Agent Definition filesystem source failed: IoError` — regardless of workspace, HOME, env, or sandbox settings (all eliminated on-device: echo provider, fresh HOME, `env -i`, staging cwd, `--disable-sandbox` all reproduce it in the app UID while the same binary works in Termux).
+- **New bundled seccomp shim (`tooling/seccomp_shim.c` → `libmuseseccomp.so`):** a minimal proot-style ptrace translator built statically alongside `libpty.so` in `build-shell-tools.sh` (with a docker smoke test that runs a real `openat2` probe through it). It rewrites `openat2`→`openat` (flags/mode carried over), `faccessat2`→`faccessat`, and emulates `-ENOSYS` for `clone3`/`close_range`/`epoll_pwait2` so callers fall back; `PTRACE_O_EXITKILL` ensures turn cancellation still stops `muse`. It prints a `[seccomp-shim] openat2=N …` summary to stderr per turn.
+- **Spawn wiring (`RuntimeController`, `MuseRuntime.wrapWithSeccompShim`):** on-device `muse exec` turns run as `<shim> <muse> exec …` when the bundled shim is executable (symlinked during toolchain init like `pty-host`), falling back to native spawn on builds without it. The release cache hash now includes `tooling/seccomp_shim.c`. Unit test added for the wrapper.
+
 ## [1.0.88] - 2026-12-10
 
 ### Fixed (Muse IoError Persists With Clean Workspace+HOME — Sandbox Layer)

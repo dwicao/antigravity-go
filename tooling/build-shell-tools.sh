@@ -21,7 +21,7 @@ verify_arch_dir() {
   local abi="$1"
   local expected_machine="$2"
   local out_dir="$JNI_DIR/$abi"
-  for bin in libbash.so libbusybox.so libpty.so; do
+  for bin in libbash.so libbusybox.so libpty.so libmuseseccomp.so; do
     local target="$out_dir/$bin"
     [[ -s "$target" ]] || { echo "Missing $target" >&2; exit 1; }
     readelf -h "$target" | grep -q "$expected_machine" || {
@@ -41,6 +41,7 @@ verify_host_x64() {
   mkdir -p "$CACHE_DIR"
   ln -sf "$JNI_DIR/x86_64/libbusybox.so" "$CACHE_DIR/ls"
   "$JNI_DIR/x86_64/libbash.so" -c '"$1" /tmp >/dev/null && echo "host-exec-ok"' _ "$CACHE_DIR/ls"
+  "$JNI_DIR/x86_64/libmuseseccomp.so" /bin/true && echo "shim-host-ok"
   rm -f "$CACHE_DIR/ls"
 }
 
@@ -108,6 +109,7 @@ build_for_arch() {
   docker run --rm --platform "$platform" \
     -v "$CACHE_DIR:/cache:ro" \
     -v "$out_dir:/out" \
+    -v "$ROOT/tooling:/tooling:ro" \
     alpine:3.20 /bin/sh -euxc '
       apk add --no-cache build-base bzip2 linux-headers ncurses-dev ncurses-static
 
@@ -372,8 +374,13 @@ int main(int argc, char **argv) {
 PTYEOF
       gcc -Os -Wall -Wextra -static -Wl,--wrap=faccessat /tmp/pty_host.c /tmp/seccomp_compat.o -o /out/libpty.so
       strip /out/libpty.so
-      chmod 0755 /out/libbusybox.so /out/libbash.so /out/libpty.so
+      gcc -Os -Wall -Wextra -static -Wl,--wrap=faccessat /tooling/seccomp_shim.c /tmp/seccomp_compat.o -o /out/libmuseseccomp.so
+      strip /out/libmuseseccomp.so
+      chmod 0755 /out/libbusybox.so /out/libbash.so /out/libpty.so /out/libmuseseccomp.so
 
+      # libmuseseccomp.so is intentionally excluded from the audit below: it
+      # references blocked syscall numbers as constants to rewrite them in
+      # the tracee; it never invokes them itself.
       # Audit disassembled binaries so Android <= 13 blocked syscalls (faccessat2/439,
       # clone3/435, close_range/436, openat2/437, epoll_pwait2/441, statx, rseq) never ship.
       for bin in /out/libbusybox.so /out/libbash.so /out/libpty.so; do
@@ -396,6 +403,26 @@ PTYEOF
       /out/libbash.so -c "command -v ls >/dev/null && test -d /tmp && echo verified-bash-\$(/tmp/busybox uname -m)"
       /tmp/ls /tmp >/dev/null
       /out/libpty.so 91 33 - /out/libbash.so -c "echo verified-pty"
+      /out/libmuseseccomp.so /bin/echo verified-shim
+      cat <<'\''OPENAT2EOF'\'' > /tmp/openat2_test.c
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+int main(void) {
+    struct { unsigned long long flags, mode, resolve; } how = {0, 0, 0};
+    long fd = syscall(SYS_openat2, AT_FDCWD, "/tmp", &how, sizeof(how));
+    if (fd < 0) { fprintf(stderr, "openat2 failed: %s\n", strerror(errno)); return 1; }
+    close((int)fd);
+    printf("verified-openat2\n");
+    return 0;
+}
+OPENAT2EOF
+      gcc -Os -static /tmp/openat2_test.c -o /tmp/openat2_test
+      /out/libmuseseccomp.so /tmp/openat2_test
     '
 
   verify_arch_dir "$abi" "$expected_machine"

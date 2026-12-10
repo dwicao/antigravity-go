@@ -69,6 +69,7 @@ class RuntimeController private constructor(private val appContext: Context) {
     val binaryFile: File get() = File(runtimeDir, "bin/agy")
     val bashFile: File get() = File(binDir, "bash")
     val ptyHostFile: File get() = File(binDir, "pty-host")
+    val museSeccompShimFile: File get() = File(binDir, "muse-seccomp-shim")
     val homeDir: File get() = File(runtimeDir, "home")
     val accountsDir: File get() = File(runtimeDir, "accounts")
     val workspaceDir: File get() = File(runtimeDir, "workspace")
@@ -701,6 +702,7 @@ class RuntimeController private constructor(private val appContext: Context) {
                 val bundledBash = nativeLibDir?.let { File(it, "libbash.so") }?.takeIf { it.isFile }
                 val bundledBusybox = nativeLibDir?.let { File(it, "libbusybox.so") }?.takeIf { it.isFile }
                 val bundledPty = nativeLibDir?.let { File(it, "libpty.so") }?.takeIf { it.isFile }
+                val bundledShim = nativeLibDir?.let { File(it, "libmuseseccomp.so") }?.takeIf { it.isFile }
 
                 if (bundledBash != null && isBashHealthy(bundledBash)) {
                     bashHealthy = true
@@ -712,6 +714,10 @@ class RuntimeController private constructor(private val appContext: Context) {
 
                 if (bundledPty != null) {
                     ensureSymlink(ptyHostFile, bundledPty.absolutePath)
+                }
+
+                if (bundledShim != null) {
+                    ensureSymlink(museSeccompShimFile, bundledShim.absolutePath)
                 }
 
                 if (bundledBusybox != null && isBusyboxHealthy(bundledBusybox)) {
@@ -2803,6 +2809,17 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         )
         museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
         emitBackgroundTasks()
+        // Run the static binary through the bundled ptrace shim when
+        // present: Android seccomp blocks openat2/faccessat2 for app
+        // processes, which aborts muse's agent-definition loading with
+        // IoError on every turn (Termux avoids this via proot).
+        val shimPath = museSeccompShimFile.absolutePath.takeIf {
+            museSeccompShimFile.canExecute()
+        }
+        val spawnCmd = MuseRuntime.wrapWithSeccompShim(cmd, shimPath)
+        if (shimPath != null) {
+            log("[muse-turn] seccomp shim: $shimPath")
+        }
         val stream = MuseTurnStream { payload -> handleAcpOrProcessEvent(payload) }
         museTurns[turnId] = stream
         stream.start(
@@ -2810,7 +2827,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             binaryPath = bin.absolutePath,
             cwd = spawnCwd,
             env = fullEnv,
-            args = cmd,
+            args = spawnCmd,
         )
         // Report the backing muse session id so Dart can resume it next turn.
         emit(

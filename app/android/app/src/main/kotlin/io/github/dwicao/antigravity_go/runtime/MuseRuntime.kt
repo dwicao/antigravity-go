@@ -250,6 +250,18 @@ object MuseRuntime {
     fun newSessionId(): String = UUID.randomUUID().toString()
 
     /**
+     * Wraps an exec command line through the seccomp shim
+     * (`libmuseseccomp.so`, a minimal proot-style ptrace translator for
+     * openat2/faccessat2) when [shimPath] is available. The shim's argv
+     * is `<shim> <real-binary> <args...>`. Falls back to the raw command
+     * when no shim is bundled/executable.
+     */
+    fun wrapWithSeccompShim(cmd: List<String>, shimPath: String?): List<String> {
+        if (cmd.isEmpty() || shimPath.isNullOrBlank()) return cmd
+        return listOf(shimPath, cmd.first()) + cmd.drop(1)
+    }
+
+    /**
      * Moves a symlink aside (rename) so `muse` agent/skill scanning of its
      * workspace cannot follow it into a huge/unreadable tree (the toolchain
      * `phone_storage` -> whole shared-storage link). Returns true only when
