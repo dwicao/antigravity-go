@@ -403,6 +403,9 @@ PTYEOF
       /out/libbash.so -c "command -v ls >/dev/null && test -d /tmp && echo verified-bash-\$(/tmp/busybox uname -m)"
       /tmp/ls /tmp >/dev/null
       /out/libpty.so 91 33 - /out/libbash.so -c "echo verified-pty"
+      # Smoke-test the shim only on the native arch: ptrace of an emulated
+      # target under qemu-user can hang, while x86_64 here is native.
+      if [ "'"$abi"'" = "x86_64" ]; then
       /out/libmuseseccomp.so /bin/echo verified-shim
       cat <<'\''OPENAT2EOF'\'' > /tmp/openat2_test.c
 #define _GNU_SOURCE
@@ -423,6 +426,7 @@ int main(void) {
 OPENAT2EOF
       gcc -Os -static /tmp/openat2_test.c -o /tmp/openat2_test
       /out/libmuseseccomp.so /tmp/openat2_test
+      fi
     '
 
   verify_arch_dir "$abi" "$expected_machine"
