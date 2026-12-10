@@ -2556,8 +2556,8 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         report["caBundleError"] = caStatus["error"]
         report["caBundleOk"] = (caStatus["certCount"] as? Number)?.toInt()?.let { it > 0 } ?: false
         val resolv = MuseNetworkDiag.resolvConfStatus()
-                log("[muse-auth] preflight: resolv.conf path=${resolv["path"]} readable=${resolv["readable"]} nameservers=${resolv["nameservers"]}")
-                log("[muse-auth] preflight: CA bundle path=${caStatus["path"]} certs=${caStatus["certCount"]} error=${caStatus["error"]}")
+        log("[muse-auth] preflight: resolv.conf path=${resolv["path"]} readable=${resolv["readable"]} nameservers=${resolv["nameservers"]}")
+        log("[muse-auth] preflight: CA bundle path=${caStatus["path"]} certs=${caStatus["certCount"]} error=${caStatus["error"]}")
         report["recommendation"] = when {
             !bin.canExecute() -> "Install the muse binary first (Settings → Muse Code Subscription → Install)."
             !(report["versionOk"] as Boolean) -> "The muse binary exists but does not execute (exit=$versionCode). Reinstall it; output: $versionOut"
