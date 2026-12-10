@@ -5,6 +5,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../remote/openai_compat_runner.dart';
 import '../../state/custom_providers_state.dart';
 
+/// Filters discovered `/models` IDs by a case-insensitive search query.
+/// Every whitespace-separated token must appear in the ID; IDs starting with
+/// the full query rank first, then the rest alphabetically. An empty query
+/// returns the list unchanged.
+List<String> filterExternalModelIds(List<String> models, String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return List<String>.of(models);
+  final tokens =
+      q.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+  final prefixMatches = <String>[];
+  final substringMatches = <String>[];
+  for (final model in models) {
+    final lower = model.toLowerCase();
+    if (!tokens.every(lower.contains)) continue;
+    (lower.startsWith(q) ? prefixMatches : substringMatches).add(model);
+  }
+  prefixMatches.sort();
+  substringMatches.sort();
+  return [...prefixMatches, ...substringMatches];
+}
+
 class CustomProvidersPage extends ConsumerWidget {
   const CustomProvidersPage({super.key});
 
@@ -183,7 +204,7 @@ class CustomProvidersPage extends ConsumerWidget {
                 leading: const Icon(Icons.hub_outlined),
                 title: Text(p.name),
                 subtitle: Text(
-                  '${p.isDextopGeminiWeb ? "Dextop MCP • Gemini Web" : p.modelId}${!p.isDextopGeminiWeb && p.subagentModelId.trim().isNotEmpty ? " (sub: ${p.subagentModelId.trim()})" : ""} · ${p.normalizedBaseUrl}\nContext: ${(p.contextWindowTokens / 1000).round()}K${p.supportsTools ? " · Tools" : ""}${p.supportsVision ? " · Vision" : ""}',
+                  '${p.isDextopGeminiWeb ? "Dextop MCP • Gemini Web" : p.modelId}${!p.isDextopGeminiWeb && p.subagentModelId.trim().isNotEmpty ? " (sub: ${p.subagentModelId.trim()})" : ""} · ${p.normalizedBaseUrl}\nContext: ${(p.contextWindowTokens / 1000).round()}K${p.supportsTools ? " · Tools" : ""}${p.supportsVision ? " · Vision" : ""}${p.normalizedReasoningEffort.isNotEmpty ? " · Effort: ${p.normalizedReasoningEffort}" : ""}',
                 ),
                 isThreeLine: true,
                 trailing: Row(
@@ -282,6 +303,7 @@ class CustomProvidersPage extends ConsumerWidget {
     );
     final sysCtrl = TextEditingController(text: existing?.systemPrompt ?? '');
     final keyCtrl = TextEditingController();
+    final modelSearchCtrl = TextEditingController();
     if (existing != null) {
       final savedKey = await ref
           .read(customProvidersProvider.notifier)
@@ -299,6 +321,10 @@ class CustomProvidersPage extends ConsumerWidget {
     var activateNow = true;
     var fetchingModels = false;
     var discoveredModels = <String>[];
+    var modelSearchQuery = '';
+    var reasoningEffort = OpenAiProviderConfig.normalizeReasoningEffort(
+      existing?.reasoningEffort ?? '',
+    );
     String? fetchError;
 
     if (!context.mounted) return;
@@ -464,28 +490,133 @@ class CustomProvidersPage extends ConsumerWidget {
                 ],
                 if (discoveredModels.isNotEmpty) ...[
                   const SizedBox(height: 6),
+                  TextField(
+                    key: const Key('external-model-search-field'),
+                    controller: modelSearchCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Search Model IDs',
+                      hintText:
+                          'Filter ${discoveredModels.length} models, e.g. claude gpt-4',
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: modelSearchQuery.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.clear),
+                              onPressed: () => setDialogState(() {
+                                modelSearchCtrl.clear();
+                                modelSearchQuery = '';
+                              }),
+                            ),
+                    ),
+                    onChanged: (v) =>
+                        setDialogState(() => modelSearchQuery = v),
+                  ),
+                  const SizedBox(height: 4),
+                  Builder(
+                    builder: (ctx) {
+                      final filtered = filterExternalModelIds(
+                        discoveredModels,
+                        modelSearchQuery,
+                      );
+                      final selectedId = modelCtrl.text.trim();
+                      final theme = Theme.of(ctx);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            filtered.length == discoveredModels.length
+                                ? '${filtered.length} models from /models — tap to select'
+                                : '${filtered.length} of ${discoveredModels.length} models',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: theme.colorScheme.outlineVariant,
+                              ),
+                            ),
+                            child: filtered.isEmpty
+                                ? Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Text(
+                                      'No model IDs match "$modelSearchQuery"',
+                                    ),
+                                  )
+                                : SizedBox(
+                                    height: 240,
+                                    child: ListView.builder(
+                                      itemCount: filtered.length,
+                                      itemExtent: 44,
+                                      itemBuilder: (ctx, i) {
+                                        final modelId = filtered[i];
+                                        final isSelected =
+                                            modelId == selectedId;
+                                        return ListTile(
+                                          dense: true,
+                                          leading: Icon(
+                                            isSelected
+                                                ? Icons.check_circle
+                                                : Icons.radio_button_unchecked,
+                                            size: 18,
+                                            color: isSelected
+                                                ? theme.colorScheme.primary
+                                                : theme.colorScheme
+                                                    .onSurfaceVariant,
+                                          ),
+                                          title: Text(
+                                            modelId,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          selected: isSelected,
+                                          onTap: () => setDialogState(
+                                            () => modelCtrl.text = modelId,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+                if (transportKind != ProviderTransportKind.dextopMcpGeminiWeb) ...[
+                  const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    value: discoveredModels.contains(modelCtrl.text.trim())
-                        ? modelCtrl.text.trim()
-                        : discoveredModels.first,
+                    value: reasoningEffort,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Discovered Models',
+                      labelText: 'Reasoning Effort (default)',
+                      helperText:
+                          'Sent as reasoning_effort. Also changeable in chat via the Effort pill.',
                       isDense: true,
                     ),
-                    items: discoveredModels
-                        .map(
-                          (m) => DropdownMenuItem(
-                            value: m,
-                            child: Text(m, overflow: TextOverflow.ellipsis),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        setDialogState(() => modelCtrl.text = v);
-                      }
-                    },
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('Auto (provider default)'),
+                      ),
+                      const DropdownMenuItem(
+                        value: 'minimal',
+                        child: Text('Minimal'),
+                      ),
+                      for (final e in ReasoningEffort.values)
+                        DropdownMenuItem(
+                          value: e.cliValue,
+                          child: Text(e.label),
+                        ),
+                    ],
+                    onChanged: (v) =>
+                        setDialogState(() => reasoningEffort = v ?? ''),
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -574,6 +705,10 @@ class CustomProvidersPage extends ConsumerWidget {
               supportsTools: supportsTools,
               supportsVision: supportsVision,
               systemPrompt: sysCtrl.text.trim(),
+              reasoningEffort:
+                  transportKind == ProviderTransportKind.dextopMcpGeminiWeb
+                      ? ''
+                      : reasoningEffort,
             ),
             apiKey: keyCtrl.text,
             activate: existing == null ? activateNow : false,
@@ -587,5 +722,6 @@ class CustomProvidersPage extends ConsumerWidget {
     ctxCtrl.dispose();
     sysCtrl.dispose();
     keyCtrl.dispose();
+    modelSearchCtrl.dispose();
   }
 }

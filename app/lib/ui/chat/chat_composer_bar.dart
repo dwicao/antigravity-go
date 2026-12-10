@@ -485,6 +485,15 @@ class ChatComposerBar extends ConsumerWidget {
                       }
                     },
                   ),
+                  if (activeCustom != null &&
+                      !activeCustom.isDextopGeminiWeb) ...[
+                    const SizedBox(width: 6),
+                    _externalEffortPill(context, ref, activeCustom),
+                  ],
+                  if (activeCustom == null && museBackend.isMuse) ...[
+                    const SizedBox(width: 6),
+                    _museEffortPill(context, ref, museBackend.museEffort),
+                  ],
                   if (activeCustom == null &&
                       !museBackend.isMuse &&
                       activeModel.supportsEffort) ...[
@@ -927,6 +936,105 @@ class ChatComposerBar extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// Reasoning-effort pill for external OpenAI-compatible `/v1` profiles.
+  /// Persists as the profile default (sent as `reasoning_effort`); `Auto`
+  /// sends nothing and lets the provider pick.
+  Widget _externalEffortPill(
+    BuildContext context,
+    WidgetRef ref,
+    OpenAiProviderConfig profile,
+  ) {
+    final theme = Theme.of(context);
+    final effort = profile.normalizedReasoningEffort;
+    final effortLabel =
+        effort == 'minimal' ? 'Minimal' : ReasoningEffort.fromString(effort).label;
+    final label = effort.isEmpty ? 'Effort · Auto' : 'Effort · $effortLabel';
+    Widget checkRow(String text, bool selected) => Row(
+          children: [
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontWeight:
+                      selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+            if (selected)
+              Icon(
+                Icons.check_rounded,
+                size: 16,
+                color: theme.colorScheme.primary,
+              ),
+          ],
+        );
+    return ChatPickerPill<String>(
+      icon: Icons.psychology_outlined,
+      label: label,
+      items: [
+        PopupMenuItem<String>(
+          value: '',
+          child: checkRow('Auto (provider default)', effort.isEmpty),
+        ),
+        PopupMenuItem<String>(
+          value: 'minimal',
+          child: checkRow('Minimal', effort == 'minimal'),
+        ),
+        for (final e in ReasoningEffort.values)
+          PopupMenuItem<String>(
+            value: e.cliValue,
+            child: checkRow(e.label, effort == e.cliValue),
+          ),
+      ],
+      onSelected: (v) => ref
+          .read(customProvidersProvider.notifier)
+          .setReasoningEffort(profile.id, v),
+    );
+  }
+
+  /// Reasoning-effort pill for the Muse backend (persisted via
+  /// `museBackendProvider`, sent as `muse exec --reasoning-effort`).
+  Widget _museEffortPill(
+    BuildContext context,
+    WidgetRef ref,
+    MuseEffort current,
+  ) {
+    final theme = Theme.of(context);
+    return ChatPickerPill<String>(
+      icon: Icons.psychology_outlined,
+      label: 'Effort · ${current.label}',
+      items: [
+        for (final e in MuseEffort.values)
+          PopupMenuItem<String>(
+            value: e.cliValue,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    e.label,
+                    style: TextStyle(
+                      fontWeight: e == current
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (e == current)
+                  Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                  ),
+              ],
+            ),
+          ),
+      ],
+      onSelected: (v) => ref
+          .read(museBackendProvider.notifier)
+          .setEffort(MuseEffort.fromString(v)),
     );
   }
 

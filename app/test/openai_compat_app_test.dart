@@ -378,6 +378,91 @@ void main() {
     expect(trimmed.last['content']!.length, lessThanOrEqualTo(6050));
   });
 
+  test('OpenAiCompatRunner sends reasoning_effort when configured and retries without it on HTTP 400', () async {
+    final bodies = <Map<String, dynamic>>[];
+    var reqCount = 0;
+    http.StreamedResponse sseWithText(String text) => _sseResponse([
+          jsonEncode({
+            'choices': [
+              {
+                'delta': {'content': text},
+                'finish_reason': 'stop',
+              },
+            ],
+          }),
+          '[DONE]',
+        ]);
+    final fakeClient = _QueuedHttpClient((req, body) async {
+      bodies.add(jsonDecode(body) as Map<String, dynamic>);
+      reqCount++;
+      if (reqCount == 2) {
+        return http.StreamedResponse(
+          Stream<List<int>>.value(
+            utf8.encode(
+              '{"error":{"message":"Unsupported parameter: reasoning_effort"}}',
+            ),
+          ),
+          400,
+          headers: const {'content-type': 'application/json'},
+        );
+      }
+      return sseWithText(reqCount == 1 ? 'Done high' : 'Recovered');
+    });
+
+    Future<List<AgyChatEvent>> collect(
+      OpenAiProviderConfig profile,
+      String turnId,
+    ) async {
+      final events = <AgyChatEvent>[];
+      await for (final evt in OpenAiCompatRunner.instance.runPrompt(
+        profile: profile,
+        apiKey: 'k',
+        turnId: turnId,
+        prompt: 'hi',
+        workspacePath: '/tmp',
+        dangerouslySkipPermissions: true,
+        httpClient: fakeClient,
+      )) {
+        events.add(evt);
+      }
+      return events;
+    }
+
+    const effortProfile = OpenAiProviderConfig(
+      id: 'effortful',
+      name: 'Effortful',
+      baseUrl: 'https://api.openai.com/v1',
+      modelId: 'gpt-5',
+      reasoningEffort: 'high',
+    );
+    final first = await collect(effortProfile, 'turn-effort-1');
+    expect(bodies, hasLength(1));
+    expect(bodies.single['reasoning_effort'], 'high');
+    expect(
+      first.whereType<AgyTextDeltaEvent>().map((e) => e.delta).join(),
+      contains('Done high'),
+    );
+
+    final second = await collect(effortProfile, 'turn-effort-2');
+    expect(bodies, hasLength(3));
+    expect(bodies[1]['reasoning_effort'], 'high');
+    expect(bodies[2].containsKey('reasoning_effort'), isFalse);
+    expect(second.whereType<AgyErrorEvent>(), isEmpty);
+    expect(
+      second.whereType<AgyTextDeltaEvent>().map((e) => e.delta).join(),
+      contains('Recovered'),
+    );
+
+    const autoProfile = OpenAiProviderConfig(
+      id: 'auto',
+      name: 'Auto',
+      baseUrl: 'https://api.openai.com/v1',
+      modelId: 'gpt-4.1',
+    );
+    await collect(autoProfile, 'turn-effort-3');
+    expect(bodies.last.containsKey('reasoning_effort'), isFalse);
+  });
+
   test('OpenAiCompatRunner preserves static system prompt, injects tail vars note, and folds older tool outputs', () async {
     final sysPromptsSeen = <String>[];
     final userMsgsSeen = <String>[];

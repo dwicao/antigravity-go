@@ -537,6 +537,7 @@ class OpenAiCompatRunner {
     ToolVariableStore? variableStore,
     bool toolVariablesEnabled = true,
     bool quotaSaverEnabled = false,
+    String? reasoningEffort,
     bool allowSubagentDelegation = true,
     List<CustomizationItem> customizations = const [],
     http.Client? httpClient,
@@ -607,6 +608,17 @@ class OpenAiCompatRunner {
       final injectedRulePaths = <String>{};
       final fullResponse = StringBuffer();
       var includeStreamOptions = true;
+      // Explicit per-turn effort wins over the profile default; ''/null
+      // (after normalization) means "provider default" — nothing is sent.
+      final effectiveReasoningEffort = OpenAiProviderConfig.normalizeReasoningEffort(
+        reasoningEffort ?? profile.reasoningEffort,
+      );
+      var includeReasoningEffort = effectiveReasoningEffort.isNotEmpty;
+      final isOpenRouterEndpoint = (Uri.tryParse(profile.normalizedBaseUrl)
+                  ?.host
+                  .toLowerCase() ??
+              '')
+          .contains('openrouter');
       final toolMsgMeta =
           <({int msgIndex, int round, String? varName, int rawChars})>[];
 
@@ -935,6 +947,10 @@ class OpenAiCompatRunner {
             'stream': true,
             if (includeStreamOptions)
               'stream_options': const {'include_usage': true},
+            if (includeReasoningEffort)
+              'reasoning_effort': effectiveReasoningEffort,
+            if (includeReasoningEffort && isOpenRouterEndpoint)
+              'reasoning': {'effort': effectiveReasoningEffort},
             if (profile.supportsTools)
               'tools': _toolDefinitions(
                 includeVariables: toolVariablesEnabled,
@@ -955,10 +971,18 @@ class OpenAiCompatRunner {
             return;
           }
 
-          if (resp.statusCode == 400 && includeStreamOptions) {
+          if (resp.statusCode == 400) {
             final errBody = await resp.stream.bytesToString();
-            if (errBody.toLowerCase().contains('stream_options')) {
+            final lowerErr = errBody.toLowerCase();
+            if (includeStreamOptions && lowerErr.contains('stream_options')) {
               includeStreamOptions = false;
+              round--;
+              continue;
+            }
+            // Strict providers reject reasoning_effort on non-reasoning
+            // models — retry the same round once without it.
+            if (includeReasoningEffort && lowerErr.contains('reasoning')) {
+              includeReasoningEffort = false;
               round--;
               continue;
             }

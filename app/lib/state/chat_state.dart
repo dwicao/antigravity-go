@@ -1094,11 +1094,20 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     // keep their existing path.
     final useMuseBackend = museBackend.isMuse && activeCustom == null;
     final museModelId = museBackend.museModelId;
-    final museEffortCli = museBackend.museEffort.cliValue;
+    // Pinned/inline effort override wins over the configured Muse effort;
+    // MuseEffort.fromString maps the shared tiers (low/medium/high/xhigh/max).
+    final museEffortCli = MuseEffort.fromString(
+      (effectiveEffortOverride != null &&
+              effectiveEffortOverride.trim().isNotEmpty)
+          ? effectiveEffortOverride
+          : museBackend.museEffort.cliValue,
+    ).cliValue;
     final turnRoute = activeCustom != null
         ? (
             modelId: activeCustom.modelId,
-            effort: '',
+            effort: OpenAiProviderConfig.normalizeReasoningEffort(
+              effectiveEffortOverride ?? activeCustom.reasoningEffort,
+            ),
             skipRepoMap: attachments.isEmpty &&
                 HarnessTurnRouter.shouldSkipRepoMap(prompt),
             downgraded: false,
@@ -1650,6 +1659,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
           variableStore: varStore,
           toolVariablesEnabled: harness.toolVariablesEnabled,
           quotaSaverEnabled: harness.quotaSaverEnabled,
+          reasoningEffort: activeEffort,
           customizations: customizations,
         );
       } else {
@@ -3237,7 +3247,9 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     final activeEffort = useMuseBackend
         ? museBackend.museEffort.cliValue
         : (activeCustom != null
-            ? ''
+            ? OpenAiProviderConfig.normalizeReasoningEffort(
+                activeCustom.reasoningEffort,
+              )
             : (compactRoute?.effort ?? settings.reasoningEffort));
 
     if (activeCustom == null && !useMuseBackend && sshHost == null && !runtime.status.isReady) {
@@ -3390,6 +3402,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         prompt: compactPrompt,
         workspacePath: effectiveWorkspace,
         dangerouslySkipPermissions: true,
+        reasoningEffort: activeEffort,
       );
       rt.activeLocalRequest = null;
     } else {

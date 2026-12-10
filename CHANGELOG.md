@@ -2,6 +2,15 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.93] - 2026-12-10
+
+### Fixed (Copy/Listen Side-by-Side, Reasoning Effort in Chat UI, Model-ID Search)
+- **Copy + Listen on one row:** the bottom **Copy** button wrapped itself in a full-width `Align`, so its `Wrap` parent always pushed **Listen** onto the next line. The `Align` is gone and the pair now sits in a single horizontal `Row` (Copy left, Listen right beside it).
+- **Reasoning effort for External `/v1` models:** new persisted per-profile `reasoningEffort` (`OpenAiProviderConfig`, normalized: Auto/none → provider default, else `minimal|low|medium|high|xhigh|max`). Sent as `reasoning_effort` (plus OpenRouter's `reasoning: {effort}`) by `OpenAiCompatRunner`; strict providers that 400 on the parameter are retried once without it. Choose it in the chat composer **Effort pill** (persisted to the active profile), in the profile editor dropdown, or per-turn via the pinned pill / inline `!high` tags. Compaction turns for external profiles use the same effort.
+- **Reasoning effort for Muse models in chat UI:** the composer now shows an **Effort** pill for the Muse backend (all `MuseEffort` tiers, persisted), not just in Settings; pinned/inline `!high`-style overrides now also apply to Muse turns (mapped through `MuseEffort`).
+- **Model-ID search bar:** the external-model editor's discovered-models dropdown (unusable with hundreds of IDs) is replaced by a **Search Model IDs** field filtering the fetched `/models` list (case-insensitive, multi-token, prefix matches first) over a scrollable tap-to-select list with a clear button and match count. Also fixed profile saves dropping `subagentModelId`/`transportKind` for new profiles and resetting hybrid-fallback settings.
+- Regression tests: config normalization/JSON round-trip, runner effort sending + 400-retry, Copy/Listen same-row layout, model-ID filter ranking, and notifier effort persistence.
+
 ## [1.0.92] - 2026-12-10
 
 ### Fixed (proot Guest Exec Failed on "loader was not found" — Ship the Loader)

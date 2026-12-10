@@ -501,11 +501,11 @@ class MessageBubble extends StatelessWidget {
             ),
           if (!message.isStreaming && message.text.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 _BottomCopyButton(text: message.text),
+                const SizedBox(width: 8),
                 _BottomSpeakButton(text: message.text),
               ],
             ),
@@ -566,41 +566,38 @@ class _BottomCopyButtonState extends State<_BottomCopyButton> {
     final semantic = AgySemanticColors.of(context);
     final color = _copied ? theme.colorScheme.primary : semantic.textSecondary;
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Tooltip(
-        message: 'Copy response',
-        child: InkWell(
-          key: const ValueKey('bottom-copy-button'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: _handleTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: theme.colorScheme.outlineVariant.withOpacity(0.45),
+    return Tooltip(
+      message: 'Copy response',
+      child: InkWell(
+        key: const ValueKey('bottom-copy-button'),
+        borderRadius: BorderRadius.circular(8),
+        onTap: _handleTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: theme.colorScheme.outlineVariant.withOpacity(0.45),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _copied ? Icons.check_rounded : Icons.copy_rounded,
+                size: 13,
+                color: color,
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  _copied ? Icons.check_rounded : Icons.copy_rounded,
-                  size: 13,
+              const SizedBox(width: 5),
+              Text(
+                _copied ? 'Copied' : 'Copy',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 11.5,
                   color: color,
+                  fontWeight: FontWeight.w500,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  _copied ? 'Copied' : 'Copy',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 11.5,
-                    color: color,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

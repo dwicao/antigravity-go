@@ -26,6 +26,7 @@ class OpenAiProviderConfig {
     this.supportsTools = true,
     this.supportsVision = true,
     this.systemPrompt = '',
+    this.reasoningEffort = '',
   });
 
   final String id;
@@ -38,6 +39,29 @@ class OpenAiProviderConfig {
   final bool supportsTools;
   final bool supportsVision;
   final String systemPrompt;
+
+  /// Default reasoning effort for this profile (`''` = provider default —
+  /// nothing is sent). One of `minimal|low|medium|high|xhigh|max` after
+  /// [normalizeReasoningEffort]; chosen in the profile editor and overridable
+  /// per turn from the chat composer effort pill / inline `!high` tags.
+  final String reasoningEffort;
+
+  /// Canonical effort value: `''` for auto/none/unknown, otherwise a
+  /// lower-case tier accepted by OpenAI-compatible `reasoning_effort`.
+  static String normalizeReasoningEffort(String? raw) {
+    return switch (raw?.trim().toLowerCase()) {
+      'minimal' => 'minimal',
+      'low' => 'low',
+      'medium' || 'med' => 'medium',
+      'high' => 'high',
+      'xhigh' || 'extra' || 'extra_high' || 'extra-high' => 'xhigh',
+      'max' => 'max',
+      _ => '',
+    };
+  }
+
+  String get normalizedReasoningEffort =>
+      normalizeReasoningEffort(reasoningEffort);
 
   bool get isDextopGeminiWeb =>
       transportKind == ProviderTransportKind.dextopMcpGeminiWeb;
@@ -120,6 +144,7 @@ class OpenAiProviderConfig {
     bool? supportsTools,
     bool? supportsVision,
     String? systemPrompt,
+    String? reasoningEffort,
   }) {
     return OpenAiProviderConfig(
       id: id,
@@ -132,6 +157,7 @@ class OpenAiProviderConfig {
       supportsTools: supportsTools ?? this.supportsTools,
       supportsVision: supportsVision ?? this.supportsVision,
       systemPrompt: systemPrompt ?? this.systemPrompt,
+      reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     );
   }
 
@@ -148,6 +174,8 @@ class OpenAiProviderConfig {
         'supportsTools': supportsTools,
         'supportsVision': supportsVision,
         if (systemPrompt.isNotEmpty) 'systemPrompt': systemPrompt,
+        if (normalizedReasoningEffort.isNotEmpty)
+          'reasoningEffort': normalizedReasoningEffort,
       };
 
   factory OpenAiProviderConfig.fromJson(Map<String, dynamic> json) {
@@ -165,6 +193,9 @@ class OpenAiProviderConfig {
       supportsTools: json['supportsTools'] as bool? ?? true,
       supportsVision: json['supportsVision'] as bool? ?? true,
       systemPrompt: json['systemPrompt'] as String? ?? '',
+      reasoningEffort: normalizeReasoningEffort(
+        json['reasoningEffort'] as String?,
+      ),
     );
   }
 }

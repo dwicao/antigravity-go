@@ -140,6 +140,20 @@ class CustomProvidersNotifier extends Notifier<CustomProvidersState> {
     }
   }
 
+  /// Persists the default reasoning effort for a profile (chat composer
+  /// effort pill). `''`/`none`/unknown clears it back to provider default.
+  Future<void> setReasoningEffort(String profileId, String effort) async {
+    await _loadFuture;
+    if (!ref.mounted) return;
+    final normalized = OpenAiProviderConfig.normalizeReasoningEffort(effort);
+    final list = [
+      for (final p in state.profiles)
+        p.id == profileId ? p.copyWith(reasoningEffort: normalized) : p,
+    ];
+    state = state.copyWith(profiles: list);
+    await _saveList(list);
+  }
+
   Future<OpenAiProviderConfig> addOrUpdateProfile(
     OpenAiProviderConfig profile, {
     String? apiKey,
@@ -150,18 +164,35 @@ class CustomProvidersNotifier extends Notifier<CustomProvidersState> {
         ? OpenAiProviderConfig(
             id: const Uuid().v4(),
             name: profile.name.trim(),
-            baseUrl: OpenAiProviderConfig.normalizeBaseUrl(profile.baseUrl),
+            baseUrl: OpenAiProviderConfig.normalizeBaseUrl(
+              profile.baseUrl,
+              transportKind: profile.transportKind,
+            ),
             modelId: profile.modelId.trim(),
+            subagentModelId: profile.subagentModelId.trim(),
+            transportKind: profile.transportKind,
             contextWindowTokens: profile.contextWindowTokens,
             supportsTools: profile.supportsTools,
             supportsVision: profile.supportsVision,
             systemPrompt: profile.systemPrompt.trim(),
+            reasoningEffort:
+                OpenAiProviderConfig.normalizeReasoningEffort(
+              profile.reasoningEffort,
+            ),
           )
         : profile.copyWith(
             name: profile.name.trim(),
-            baseUrl: OpenAiProviderConfig.normalizeBaseUrl(profile.baseUrl),
+            baseUrl: OpenAiProviderConfig.normalizeBaseUrl(
+              profile.baseUrl,
+              transportKind: profile.transportKind,
+            ),
             modelId: profile.modelId.trim(),
+            subagentModelId: profile.subagentModelId.trim(),
             systemPrompt: profile.systemPrompt.trim(),
+            reasoningEffort:
+                OpenAiProviderConfig.normalizeReasoningEffort(
+              profile.reasoningEffort,
+            ),
           );
 
     final list = [...state.profiles];
@@ -176,9 +207,11 @@ class CustomProvidersNotifier extends Notifier<CustomProvidersState> {
       await _writeKey(normalized.id, apiKey.trim());
     }
 
-    final nextActive = activate ? normalized.id : state.activeProviderId;
     if (ref.mounted) {
-      state = CustomProvidersState(profiles: list, activeProviderId: nextActive);
+      state = state.copyWith(
+        profiles: list,
+        activeProviderId: activate ? normalized.id : null,
+      );
     }
     await _saveList(list);
     if (activate) {

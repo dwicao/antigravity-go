@@ -35,6 +35,45 @@ void main() {
         'http://192.168.1.10:1234/v1/models',
       );
     });
+
+    test('normalizes reasoning effort tiers and auto aliases', () {
+      expect(OpenAiProviderConfig.normalizeReasoningEffort(''), '');
+      expect(OpenAiProviderConfig.normalizeReasoningEffort(null), '');
+      expect(OpenAiProviderConfig.normalizeReasoningEffort('none'), '');
+      expect(OpenAiProviderConfig.normalizeReasoningEffort('default'), '');
+      expect(OpenAiProviderConfig.normalizeReasoningEffort(' HIGH '), 'high');
+      expect(OpenAiProviderConfig.normalizeReasoningEffort('extra'), 'xhigh');
+      expect(OpenAiProviderConfig.normalizeReasoningEffort('max'), 'max');
+      expect(
+        OpenAiProviderConfig.normalizeReasoningEffort('minimal'),
+        'minimal',
+      );
+      expect(OpenAiProviderConfig.normalizeReasoningEffort('bogus'), '');
+    });
+
+    test('reasoningEffort round-trips through JSON and copyWith', () {
+      const cfg = OpenAiProviderConfig(
+        id: '1',
+        name: 'OpenAI',
+        baseUrl: 'https://api.openai.com/v1',
+        modelId: 'gpt-5',
+        reasoningEffort: 'High',
+      );
+      expect(cfg.normalizedReasoningEffort, 'high');
+      expect(cfg.toJson()['reasoningEffort'], 'high');
+      final restored = OpenAiProviderConfig.fromJson(cfg.toJson());
+      expect(restored.reasoningEffort, 'high');
+      expect(restored.copyWith(reasoningEffort: '').reasoningEffort, '');
+      expect(
+        OpenAiProviderConfig.fromJson(const {
+          'id': '2',
+          'name': 'NoEffort',
+          'baseUrl': 'https://api.openai.com/v1',
+          'modelId': 'gpt-4.1',
+        }).reasoningEffort,
+        '',
+      );
+    });
   });
 
   group('OpenAiSseParser', () {
