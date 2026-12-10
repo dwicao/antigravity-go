@@ -445,6 +445,7 @@ void main() {
 
   test('AppUpdateState.compareSemver detects newer GitHub releases accurately', () {
     const up = AppUpdateState(
+      currentVersion: '1.0.32',
       latest: AppReleaseInfo(
         tagName: 'v99.0.0',
         versionName: '99.0.0',
@@ -452,6 +453,16 @@ void main() {
       ),
     );
     expect(up.hasNewerVersion, isTrue);
+    // Unknown installed version (manifest/native load failed) must not
+    // report a phantom update (fallbackVersion is now empty, not stale).
+    const unknown = AppUpdateState(
+      latest: AppReleaseInfo(
+        tagName: 'v99.0.0',
+        versionName: '99.0.0',
+        htmlUrl: 'https://github.com/dwicao/antigravity-go/releases/tag/v99.0.0',
+      ),
+    );
+    expect(unknown.hasNewerVersion, isFalse);
     expect(AppUpdateState.compareSemver('1.0.11', '1.0.10'), greaterThan(0));
     expect(AppUpdateState.compareSemver('1.0.9', '1.0.9'), 0);
     expect(AppUpdateState.compareSemver('1.0.8', '1.0.9'), lessThan(0));

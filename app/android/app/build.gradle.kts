@@ -87,10 +87,14 @@ android {
             // debug key (a different identity than CI releases). Local
             // unsigned release builds require the explicit opt-in
             // `-PallowUnsignedRelease=true` (or in gradle.properties).
+            // Only throw when a Release task was actually requested —
+            // buildTypes blocks evaluate at configuration time for
+            // every invocation (incl. debug unit tests).
             if (keyProps.isEmpty) {
                 val allowUnsigned =
                     providers.gradleProperty("allowUnsignedRelease").orNull == "true"
-                if (!allowUnsigned) {
+                val requestedTasks = gradle.startParameter.taskNames.joinToString(" ")
+                if (!allowUnsigned && requestedTasks.contains("Release")) {
                     throw GradleException(
                         "Release build requires android/key.properties with a signing " +
                             "key (CI provides one). For a local unsigned-signed build " +
