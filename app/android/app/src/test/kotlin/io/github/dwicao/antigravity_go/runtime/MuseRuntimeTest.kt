@@ -194,8 +194,9 @@ class MuseRuntimeTest {
             hostDirExists = { it == "/data" || it == "/storage" },
         )
         assertNotNull(wrapped)
-        val binds = wrapped!!.filterIndexed { i, a -> a == "-b" }
-            .map { wrapped[it + 1] }
+        val binds = wrapped!!.mapIndexedNotNull { i, a ->
+            if (a == "-b") wrapped.getOrNull(i + 1) else null
+        }
         assertTrue(wrapped.first() == "/host/bin/proot")
         assertTrue("--kill-on-exit" in wrapped)
         assertTrue("${runtime.absolutePath}:/usr" in binds)
