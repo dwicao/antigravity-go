@@ -334,12 +334,18 @@ object MuseRuntime {
         val out = LinkedHashMap(env)
         out["HOME"] = "/home"
         out["PROOT_ACTIVE"] = "1"
-        // TMPDIR intentionally stays host-form: proot itself uses it
-        // on the host side, and the guest reaches it via the /data bind.
+        // TMPDIR is mapped like the other app paths: the guest muse
+        // process creates its own temp files there (via the runtime
+        // bind at /usr and the guest root). Proot's own glue-rootfs
+        // temp directory no longer rides on TMPDIR - the spawner sets
+        // PROOT_TMP_DIR (host form) explicitly, which proot prefers;
+        // leaving temp creation to the TMPDIR//tmp fallback is what
+        // failed with "can't create temporary directory: Permission
+        // denied" on device.
         for (key in listOf(
             "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
             "SSL_CERT_FILE", "TBH_CA_CERTIFICATES", "SHELL", "CONFIG_SHELL",
-            "PREFIX",
+            "PREFIX", "TMPDIR",
         )) {
             out[key]?.let { out[key] = guestPath(it, filesDir, homeDir) }
         }

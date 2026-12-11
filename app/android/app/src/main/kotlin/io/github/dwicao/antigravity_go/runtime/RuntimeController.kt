@@ -2928,6 +2928,14 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             env
         }
         val sessionId = museSessionId?.takeIf { it.isNotBlank() } ?: MuseRuntime.newSessionId()
+        // A retry reuses the chat's session id while the previous spawn
+        // may still hold it; muse then refuses the new exec with
+        // "session ... is already in use" and the turn dies before any
+        // output. Cancel the stale turn (kills its process) first.
+        museTurnMeta.entries.firstOrNull { it.value.first == sessionId }?.key?.let { stale ->
+            log("[muse-turn] cancelling stale turn $stale holding session $sessionId")
+            cancelMuseTurn(stale)
+        }
         log("[muse-turn] spawn: cwd=${spawnCwd.absolutePath} workspace=${effectiveCwd.absolutePath} session=$sessionId model=${model ?: "(default)"} effort=${reasoningEffort ?: "(default)"}")
         runCatching {
             val ls = effectiveCwd.listFiles()?.map { (if (it.isDirectory) "d:" else "f:") + it.name }?.sorted()?.take(12)
@@ -2991,8 +2999,19 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         )
         val spawnCmd = prootCmd ?: MuseRuntime.wrapWithSeccompShim(cmd, shimPath)
         val spawnEnv = if (prootCmd != null) {
+            // Proot creates its glue rootfs under PROOT_TMP_DIR (else
+            // TMPDIR, else /tmp): give it a dedicated directory this
+            // process just created, instead of whichever fallback the
+            // device environment happens to offer - the fallback is
+            // what failed turns with "can't create temporary
+            // directory: Permission denied".
+            val prootTmpDir = File(runtimeDir, "proot-tmp").apply { mkdirs() }
+            tmpDir.mkdirs()
             MuseRuntime.guestEnv(fullEnv, appContext.filesDir, homeDir) +
-                mapOf("PROOT_LOADER" to prootLoaderPath.orEmpty())
+                mapOf(
+                    "PROOT_LOADER" to prootLoaderPath.orEmpty(),
+                    "PROOT_TMP_DIR" to prootTmpDir.absolutePath,
+                )
         } else {
             fullEnv
         }

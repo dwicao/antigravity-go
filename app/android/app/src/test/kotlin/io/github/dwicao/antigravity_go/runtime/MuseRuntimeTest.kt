@@ -253,8 +253,10 @@ class MuseRuntimeTest {
         assertEquals("/home", env["HOME"])
         assertEquals("1", env["PROOT_ACTIVE"])
         assertEquals("/home/.config", env["XDG_CONFIG_HOME"])
-        // TMPDIR stays host-form for proot itself.
-        assertEquals("${files.absolutePath}/runtime/tmp", env["TMPDIR"])
+        // TMPDIR is guest-form like the other app paths; proot's own
+        // temp directory travels separately as PROOT_TMP_DIR (host
+        // form, set by the spawner), so the guest value is safe.
+        assertEquals("/runtime/tmp", env["TMPDIR"])
         assertEquals("/runtime/bin:/system/bin", env["PATH"])
     }
 
