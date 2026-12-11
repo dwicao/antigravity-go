@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.97] - 2026-12-11
+
+### Fixed (Concat installer download)
+- **Install Concat no longer dies on the GitHub API rate limit:** the installer discovered the bundle through `api.github.com`, whose unauthenticated per-IP quota returned 403 on shared mobile addresses - the card spun, failed, and (because its refresh cleared the error) simply showed Install again with no explanation. Discovery now uses the stable `releases/latest/download/` URLs (no API, no quota), verifying the download against the release `SHA256SUMS` by suffix; failure messages now stay on the card until the next action.
+- The Concat v0.2.16 release gained the unversioned `concat-mcp-android-arm64.zip` asset those URLs serve (identical bytes to the versioned one).
+
 ## [1.0.96] - 2026-12-11
 
 ### Added (Concat installer plugin + APK project import round-trip)

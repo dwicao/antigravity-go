@@ -471,12 +471,15 @@ class _ConcatRuntimeCardState extends ConsumerState<_ConcatRuntimeCard> {
         _busy = false;
       });
     } catch (e) {
+      // Refresh first, then show the error: _refresh clears _error on
+      // success, so setting it before the refresh made every failure
+      // vanish and the button simply reappear.
+      await _refresh();
       if (!mounted) return;
       setState(() {
         _error = '$e';
         _busy = false;
       });
-      await _refresh();
     }
   }
 
@@ -494,12 +497,13 @@ class _ConcatRuntimeCardState extends ConsumerState<_ConcatRuntimeCard> {
         _busy = false;
       });
     } catch (e) {
+      // As in _install: refresh first, then surface the failure.
+      await _refresh();
       if (!mounted) return;
       setState(() {
         _error = '$e';
         _busy = false;
       });
-      await _refresh();
     }
   }
 

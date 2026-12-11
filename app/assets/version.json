@@ -1,7 +1,7 @@
 {
-  "version": "1.0.96",
+  "version": "1.0.97",
   "buildNumber": 1,
-  "tag": "v1.0.96",
+  "tag": "v1.0.97",
   "changelogUrl": "https://github.com/dwicao/antigravity-go/blob/main/CHANGELOG.md",
-  "releaseNotes": "### Added (Concat installer plugin + APK project import round-trip)\n- **One-tap Concat install:** Settings -> Runtime Setup gains a Concat card (mirroring the Muse card). It downloads the standalone `concat-mcp` bundle from the Concat GitHub release, verifies it against the release `SHA256SUMS`, and installs it into app-private storage (`ConcatInstaller`, SHA-256 + size verified, zip-traversal guarded); Update/Reinstall and Remove included. `ConcatLocator` prefers the installed bundle and puts its `lib/` on the bridge subprocess's `LD_LIBRARY_PATH` (`ConcatConfig.libDir`).\n- **Project round-trip with the Concat APK:** projects stay identical folders (`project.concat`) on every platform. The agent skill now defaults new projects to shared storage (`/storage/emulated/0/Concat/<Name>`), and the Concat APK's Projects screen gains an **Import** action (system folder picker; projects found are copied in and registered by the engine) - previously the APK only listed its own recents, so agent-made projects were invisible there.\n- Regression tests: `ConcatInstallerTest` (release/SHA256SUMS parsing, zip extraction + traversal rejection, locator precedence for the installed bundle) alongside the bridge tests."
+  "releaseNotes": "### Fixed (Concat installer download)\n- **Install Concat no longer dies on the GitHub API rate limit:** the installer discovered the bundle through `api.github.com`, whose unauthenticated per-IP quota returned 403 on shared mobile addresses - the card spun, failed, and (because its refresh cleared the error) simply showed Install again with no explanation. Discovery now uses the stable `releases/latest/download/` URLs (no API, no quota), verifying the download against the release `SHA256SUMS` by suffix; failure messages now stay on the card until the next action.\n- The Concat v0.2.16 release gained the unversioned `concat-mcp-android-arm64.zip` asset those URLs serve (identical bytes to the versioned one)."
 }

@@ -1,6 +1,5 @@
 package io.github.dwicao.antigravity_go.concat
 
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -21,10 +20,17 @@ import java.util.zip.ZipFile
  * as `agy` and `muse` are separate programs this app installs.
  */
 object ConcatInstaller {
-    const val RELEASES_LATEST_API =
-        "https://api.github.com/repos/dwicao/Concat/releases/latest"
+    /**
+     * The stable latest-download base. The GitHub REST API is deliberately
+     * not used: unauthenticated calls are rate-limited per IP (a 403 in
+     * testing on a shared mobile address), while `latest/download/<asset>`
+     * is a plain redirect to the asset and is not.
+     */
+    const val LATEST_DOWNLOAD_BASE =
+        "https://github.com/dwicao/Concat/releases/latest/download/"
     private const val USER_AGENT = "antigravity-go/concat-installer"
-    private const val ASSET_SUFFIX = "-mcp-android-arm64.zip"
+    const val ASSET_SUFFIX = "-mcp-android-arm64.zip"
+    const val BUNDLE_ASSET = "concat-mcp-android-arm64.zip"
     private const val SUMS_ASSET = "SHA256SUMS"
 
     /** Where the bundle lives under the runtime home: `concat/bin`, `concat/lib`. */
@@ -33,60 +39,6 @@ object ConcatInstaller {
     fun binaryFile(homeDir: File): File = File(installDir(homeDir), "bin/concat-mcp")
 
     fun libDir(homeDir: File): File = File(installDir(homeDir), "lib")
-
-    data class ReleaseAsset(
-        val version: String,
-        val zipName: String,
-        val zipUrl: String,
-        val zipSize: Long,
-        val sumsUrl: String,
-    )
-
-    /**
-     * Parses the GitHub latest-release document for the MCP bundle
-     * asset. The asset must be the arm64 zip; its checksum comes from
-     * the release's `SHA256SUMS`, fetched separately.
-     */
-    fun parseLatestRelease(raw: String): ReleaseAsset {
-        val doc = JSONObject(raw)
-        val tag = doc.optString("tag_name")
-        if (!tag.matches(Regex("^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?$"))) {
-            throw IllegalStateException("Unexpected Concat release tag: $tag")
-        }
-        val assets = doc.optJSONArray("assets")
-            ?: throw IllegalStateException("Concat release $tag has no assets")
-        var zipName: String? = null
-        var zipUrl: String? = null
-        var zipSize = -1L
-        var sumsUrl: String? = null
-        for (i in 0 until assets.length()) {
-            val asset = assets.optJSONObject(i) ?: continue
-            val name = asset.optString("name")
-            val url = asset.optString("browser_download_url")
-            if (name.endsWith(ASSET_SUFFIX) && url.startsWith("https://")) {
-                zipName = name
-                zipUrl = url
-                zipSize = asset.optLong("size", -1)
-            } else if (name == SUMS_ASSET && url.startsWith("https://")) {
-                sumsUrl = url
-            }
-        }
-        if (zipName == null || zipUrl == null || sumsUrl == null) {
-            throw IllegalStateException(
-                "Concat release $tag has no MCP bundle asset ($ASSET_SUFFIX) or $SUMS_ASSET",
-            )
-        }
-        if (zipSize <= 0) {
-            throw IllegalStateException("Invalid MCP bundle size in release $tag")
-        }
-        return ReleaseAsset(
-            version = tag.removePrefix("v"),
-            zipName = zipName,
-            zipUrl = zipUrl,
-            zipSize = zipSize,
-            sumsUrl = sumsUrl,
-        )
-    }
 
     /** The SHA-256 [fileName] is listed under in a `SHA256SUMS` document. */
     fun parseSha256Sums(raw: String, fileName: String): String {
@@ -99,6 +51,24 @@ object ConcatInstaller {
             }
         }
         throw IllegalStateException("$SUMS_ASSET has no SHA-256 for $fileName")
+    }
+
+    /**
+     * The bundle's SHA-256 from a `SHA256SUMS` document, matched by
+     * suffix: releases list the versioned name
+     * (`Concat-<version>-mcp-android-arm64.zip`) while the stable
+     * download name drops the version, and either listing verifies the
+     * same bytes.
+     */
+    fun parseBundleSha256Sums(raw: String): String {
+        for (line in raw.lineSequence()) {
+            val parts = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (parts.size >= 2 && parts[1].removePrefix("*").endsWith(ASSET_SUFFIX)) {
+                val hex = parts[0].lowercase()
+                if (hex.matches(Regex("^[0-9a-f]{64}$"))) return hex
+            }
+        }
+        throw IllegalStateException("$SUMS_ASSET has no SHA-256 for a *$ASSET_SUFFIX bundle")
     }
 
     fun status(homeDir: File): Map<String, Any?> {
@@ -127,39 +97,36 @@ object ConcatInstaller {
         homeDir: File,
         onProgress: (Double, String) -> Unit = { _, _ -> },
     ): Map<String, Any?> {
-        onProgress(0.03, "Finding the latest Concat release…")
-        val release = parseLatestRelease(downloadText(RELEASES_LATEST_API))
+        val zipUrl = LATEST_DOWNLOAD_BASE + BUNDLE_ASSET
+        val sumsUrl = LATEST_DOWNLOAD_BASE + SUMS_ASSET
 
-        onProgress(0.08, "Fetching checksums for Concat ${release.version}…")
-        val expectedSha = parseSha256Sums(downloadText(release.sumsUrl), release.zipName)
+        onProgress(0.05, "Fetching the Concat bundle checksums…")
+        val expectedSha = parseBundleSha256Sums(downloadText(sumsUrl))
 
         val dest = installDir(homeDir)
         dest.parentFile?.mkdirs()
         val tmpZip = File(dest.parentFile, "concat-bundle.tmp.zip")
         if (tmpZip.exists()) tmpZip.delete()
+        var version = ""
         try {
-            onProgress(0.12, "Downloading Concat ${release.version} (${formatSize(release.zipSize)})…")
-            downloadFile(release.zipUrl, tmpZip, release.zipSize) { fraction ->
-                onProgress(0.12 + fraction * 0.7, "Downloading Concat ${release.version}… ${(fraction * 100).toInt()}%")
+            onProgress(0.12, "Downloading the Concat MCP server…")
+            downloadFile(zipUrl, tmpZip, -1) { fraction ->
+                onProgress(0.12 + fraction * 0.7, "Downloading Concat… ${(fraction * 100).toInt()}%")
             }
             onProgress(0.85, "Verifying SHA-256 checksum…")
-            if (tmpZip.length() != release.zipSize) {
-                throw IllegalStateException(
-                    "Size mismatch for ${release.zipName}: expected ${release.zipSize}, got ${tmpZip.length()}",
-                )
-            }
             val actualSha = sha256Hex(tmpZip)
             if (actualSha != expectedSha) {
                 throw IllegalStateException(
-                    "SHA-256 mismatch for ${release.zipName}: expected $expectedSha, got $actualSha",
+                    "SHA-256 mismatch for $BUNDLE_ASSET: expected $expectedSha, got $actualSha",
                 )
             }
-            onProgress(0.92, "Installing Concat ${release.version}…")
-            installFromZip(tmpZip, dest, release.version)
+            onProgress(0.92, "Installing Concat…")
+            installFromZip(tmpZip, dest, "")
+            version = status(homeDir)["version"]?.toString().orEmpty()
         } finally {
             tmpZip.delete()
         }
-        onProgress(1.0, "Installed Concat ${release.version}")
+        onProgress(1.0, if (version.isNotEmpty()) "Installed Concat $version" else "Installed Concat")
         return status(homeDir)
     }
 

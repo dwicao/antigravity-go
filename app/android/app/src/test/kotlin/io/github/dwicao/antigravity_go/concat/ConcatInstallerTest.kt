@@ -1,7 +1,5 @@
 package io.github.dwicao.antigravity_go.concat
 
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,54 +12,16 @@ import java.util.zip.ZipOutputStream
 
 class ConcatInstallerTest {
     @Test
-    fun parseLatestReleaseFindsTheBundleAndSums() {
-        val doc = JSONObject()
-            .put("tag_name", "v0.2.16")
-            .put(
-                "assets",
-                JSONArray()
-                    .put(
-                        JSONObject()
-                            .put("name", "Concat-0.2.16-android-arm64.apk")
-                            .put("browser_download_url", "https://example.invalid/app.apk")
-                            .put("size", 1234),
-                    )
-                    .put(
-                        JSONObject()
-                            .put("name", "Concat-0.2.16-mcp-android-arm64.zip")
-                            .put("browser_download_url", "https://example.invalid/bundle.zip")
-                            .put("size", 5678),
-                    )
-                    .put(
-                        JSONObject()
-                            .put("name", "SHA256SUMS")
-                            .put("browser_download_url", "https://example.invalid/SHA256SUMS")
-                            .put("size", 200),
-                    ),
-            )
-        val release = ConcatInstaller.parseLatestRelease(doc.toString())
-        assertEquals("0.2.16", release.version)
-        assertEquals("Concat-0.2.16-mcp-android-arm64.zip", release.zipName)
-        assertEquals(5678L, release.zipSize)
-        assertEquals("https://example.invalid/SHA256SUMS", release.sumsUrl)
-    }
-
-    @Test
-    fun parseLatestReleaseRejectsForeignTagAndMissingBundle() {
+    fun parseBundleSha256SumsMatchesBySuffix() {
+        val sums = """
+            ${"a".repeat(64)}  Concat-0.2.16-android-arm64.apk
+            ${"b".repeat(64)}  Concat-0.2.16-mcp-android-arm64.zip
+            ${"c".repeat(64)}  manifest.json
+        """.trimIndent()
+        // The versioned listing verifies the unversioned download name.
+        assertEquals("b".repeat(64), ConcatInstaller.parseBundleSha256Sums(sums))
         try {
-            ConcatInstaller.parseLatestRelease(
-                JSONObject().put("tag_name", "nightly").put("assets", JSONArray()).toString(),
-            )
-            fail("expected rejection")
-        } catch (_: IllegalStateException) {
-        }
-        try {
-            ConcatInstaller.parseLatestRelease(
-                JSONObject()
-                    .put("tag_name", "v0.2.16")
-                    .put("assets", JSONArray())
-                    .toString(),
-            )
+            ConcatInstaller.parseBundleSha256Sums("deadbeef  something-else.zip")
             fail("expected rejection")
         } catch (_: IllegalStateException) {
         }
