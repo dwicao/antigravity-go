@@ -2,6 +2,12 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.99] - 2026-12-11
+
+### Fixed (Muse session collision, root-cause follow-up to 1.0.98)
+- **A retry still collided with its own previous turn:** the 1.0.98 guard cancelled the stale turn tracked in memory, but (a) two spawns could race past the check-then-register window, and (b) a proot guest orphaned by a SIGKILLed proot - or by the app process dying - kept holding the session lock invisibly to that map. Cancelling now sends SIGTERM first (proot's `--kill-on-exit` only runs on a clean exit; SIGKILL-first is what orphaned the guest), the session is claimed atomically under a lock before any spawn work, and every spawn sweeps `/proc` for processes whose command line carries the session id (`MuseRuntime.killSessionProcesses`), killing orphans from earlier app runs before muse starts.
+- Regression tests: `sessionPids` over a fixture /proc (self/unreadable entries skipped) and a live kill of a spawned process carrying the session id.
+
 ## [1.0.98] - 2026-12-11
 
 ### Fixed (Muse proot temp directory + stale session collision)

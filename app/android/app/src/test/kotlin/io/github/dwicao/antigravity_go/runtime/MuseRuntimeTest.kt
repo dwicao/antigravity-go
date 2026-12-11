@@ -288,6 +288,60 @@ class MuseRuntimeTest {
     }
 
     @Test
+    fun sessionPidsMatchesCmdlineAndSkipsSelfAndUnreadable() {
+        val proc = Files.createTempDirectory("fake-proc").toFile()
+        try {
+            fun procEntry(pid: String, cmdline: String?) {
+                val dir = File(proc, pid).apply { mkdirs() }
+                if (cmdline != null) {
+                    File(dir, "cmdline").writeBytes(
+                        cmdline.replace(' ', '\u0000').toByteArray(Charsets.UTF_8),
+                    )
+                }
+            }
+            val session = "554903ca-1033-4286-9b72-88547f2e518c"
+            procEntry("4242", "proot --kill-on-exit -r /root /usr/bin/muse exec --session-id $session")
+            procEntry("4243", "muse exec --session-id $session")
+            procEntry("4244", "some other process")
+            procEntry("4245", null)
+            procEntry("self", "muse exec --session-id $session")
+            procEntry("9999", "muse exec --session-id $session")
+            // Own pid (9999 here) and non-numeric names are excluded;
+            // the unreadable entry (no cmdline) is skipped, not fatal.
+            assertEquals(
+                listOf(4242L, 4243L),
+                MuseRuntime.sessionPids(proc, session, selfPid = 9999L).sorted(),
+            )
+            assertEquals(emptyList<Long>(), MuseRuntime.sessionPids(proc, " ", selfPid = 1))
+        } finally {
+            proc.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun killSessionProcessesTerminatesMatchingProcess() {
+        val sh = File("/bin/sh")
+        org.junit.Assume.assumeTrue(sh.exists())
+        val session = "kill-test-${System.nanoTime()}"
+        // Compound command: a bare `sleep 60` would exec-replace the
+        // shell and take the session id out of its command line.
+        val proc = ProcessBuilder("/bin/sh", "-c", "sleep 60 & wait", session).start()
+        try {
+            // Let /proc settle so the sweep can see the child.
+            val deadline = System.currentTimeMillis() + 5_000
+            var killed = 0
+            while (System.currentTimeMillis() < deadline && killed == 0) {
+                killed = MuseRuntime.killSessionProcesses(session, timeoutMs = 500)
+            }
+            assertTrue("expected the sweep to signal the sleeper", killed >= 1)
+            val exited = proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+            assertTrue("sleeper should be dead", exited)
+        } finally {
+            runCatching { proc.destroyForcibly() }
+        }
+    }
+
+    @Test
     fun parseUsageToMapExtractsPercentages() {
         val parsed = MuseRuntime.parseUsageToMap(
             "Muse Usage\n5-hour allowance: 34% used\nWeekly allowance: 12% used",

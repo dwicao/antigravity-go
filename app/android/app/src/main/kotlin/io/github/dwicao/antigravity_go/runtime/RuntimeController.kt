@@ -2928,13 +2928,29 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             env
         }
         val sessionId = museSessionId?.takeIf { it.isNotBlank() } ?: MuseRuntime.newSessionId()
-        // A retry reuses the chat's session id while the previous spawn
-        // may still hold it; muse then refuses the new exec with
-        // "session ... is already in use" and the turn dies before any
-        // output. Cancel the stale turn (kills its process) first.
-        museTurnMeta.entries.firstOrNull { it.value.first == sessionId }?.key?.let { stale ->
-            log("[muse-turn] cancelling stale turn $stale holding session $sessionId")
-            cancelMuseTurn(stale)
+        // Claim the session atomically, then evict any stale holder.
+        // A retry (or a second send while the first is still starting)
+        // reuses the chat's session id; muse refuses a concurrent exec
+        // of it with "session ... is already in use" and the turn dies
+        // before any output. Claiming under the lock closes the race
+        // where two spawns both pass a check-then-register guard.
+        val staleTurnId = synchronized(museTurnMeta) {
+            val stale = museTurnMeta.entries
+                .firstOrNull { it.key != turnId && it.value.first == sessionId }?.key
+            museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
+            stale
+        }
+        if (staleTurnId != null) {
+            log("[muse-turn] cancelling stale turn $staleTurnId holding session $sessionId")
+            cancelMuseTurn(staleTurnId)
+        }
+        // Orphans no turn map can see: a proot guest that outlived the
+        // app process (or a SIGKILLed proot that never ran its
+        // --kill-on-exit) still holds the session lock in /proc.
+        // Sweep by session id in the command line before spawning.
+        val swept = MuseRuntime.killSessionProcesses(sessionId)
+        if (swept > 0) {
+            log("[muse-turn] killed $swept stale process(es) holding session $sessionId")
         }
         log("[muse-turn] spawn: cwd=${spawnCwd.absolutePath} workspace=${effectiveCwd.absolutePath} session=$sessionId model=${model ?: "(default)"} effort=${reasoningEffort ?: "(default)"}")
         runCatching {
@@ -2979,7 +2995,6 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             noForeignPersonalContext = noForeignOk,
             disableSandbox = disableSandboxOk,
         )
-        museTurnMeta[turnId] = Pair(sessionId, System.currentTimeMillis())
         emitBackgroundTasks()
         // Run the static binary through the bundled ptrace shim when
         // present: Android seccomp blocks openat2/faccessat2 for app

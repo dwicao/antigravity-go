@@ -256,6 +256,59 @@ object MuseRuntime {
     fun newSessionId(): String = UUID.randomUUID().toString()
 
     /**
+     * Pids under [procRoot] (the real `/proc`, or a fixture in tests)
+     * whose command line carries [sessionId] — the proot and muse
+     * processes of earlier spawns of this session, including orphans
+     * nobody tracks any more (the app process died, so its in-memory
+     * turn map is gone, but proot's traced guest survived it). Our own
+     * pid is never reported. Unreadable entries are skipped.
+     */
+    fun sessionPids(procRoot: File, sessionId: String, selfPid: Long): List<Long> {
+        if (sessionId.isBlank()) return emptyList()
+        val dirs = procRoot.listFiles() ?: return emptyList()
+        val out = mutableListOf<Long>()
+        for (dir in dirs) {
+            val pid = dir.name.toLongOrNull() ?: continue
+            if (pid == selfPid) continue
+            val cmdline = runCatching {
+                File(dir, "cmdline").readBytes().decodeToString().replace('\u0000', ' ')
+            }.getOrNull() ?: continue
+            if (cmdline.contains(sessionId)) out += pid
+        }
+        return out
+    }
+
+    /**
+     * Kills every live process still holding [sessionId] (see
+     * [sessionPids]): graceful destroy first, then a poll until they
+     * are gone or [timeoutMs] passes, then SIGKILL for survivors.
+     * Returns how many processes were signalled. Same-uid processes
+     * only - /proc hides other apps' entries from this process anyway.
+     */
+    fun killSessionProcesses(sessionId: String, timeoutMs: Long = 3_000): Int {
+        val selfPid = ProcessHandle.current().pid()
+        var pids = sessionPids(File("/proc"), sessionId, selfPid)
+        if (pids.isEmpty()) return 0
+        val signalled = pids.size
+        fun signal(force: Boolean) {
+            for (pid in pids) {
+                runCatching {
+                    ProcessHandle.of(pid).ifPresent { if (force) it.destroyForcibly() else it.destroy() }
+                }
+            }
+        }
+        signal(false)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            pids = sessionPids(File("/proc"), sessionId, selfPid)
+            if (pids.isEmpty()) return signalled
+            Thread.sleep(100)
+        }
+        signal(true)
+        return signalled
+    }
+
+    /**
      * Wraps an exec command line through the seccomp shim
      * (`libmuseseccomp.so`, a minimal proot-style ptrace translator for
      * openat2/faccessat2) when [shimPath] is available. The shim's argv
@@ -728,8 +781,23 @@ class MuseTurnStream(
     }
 
     fun cancel() {
-        runCatching { proc?.destroyForcibly() }
+        val p = proc ?: return
         proc = null
+        // Graceful first: proot's --kill-on-exit terminates the traced
+        // muse only when proot exits cleanly, so a SIGKILL-first cancel
+        // (destroyForcibly) orphans the guest muse, which keeps holding
+        // its session lock and refuses the next spawn of that session
+        // with "session ... is already in use". SIGTERM, then escalate.
+        runCatching { p.destroy() }
+        executor.submit {
+            runCatching {
+                val deadline = System.currentTimeMillis() + 800
+                while (p.isAlive && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(50)
+                }
+                if (p.isAlive) p.destroyForcibly()
+            }
+        }
     }
 
     private fun isBootstrapNoise(line: String): Boolean {
