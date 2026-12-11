@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.98] - 2026-12-11
+
+### Fixed (Muse proot temp directory + stale session collision)
+- **Muse turns no longer die with "can't create temporary directory: Permission denied":** proot creates its glue rootfs under `PROOT_TMP_DIR`, else `TMPDIR`, else `/tmp` - none of which the turn setup guaranteed, so on affected devices every proot spawn failed before muse started (reproduced with the bundled proot: the same Permission denied with no temp dir set, gone with it set). The spawner now creates a dedicated `runtime/proot-tmp` and passes it as `PROOT_TMP_DIR`; guest `TMPDIR` is mapped like the other app paths, and the runtime tmp dir is re-created at spawn time.
+- **A retry no longer collides with its own previous turn:** a re-send reuses the chat's muse session id while the stale spawn may still hold it, and muse refused with "session ... is already in use". Starting a turn now cancels any live turn holding the same session id first.
+- Regression test: `guestEnv` maps `TMPDIR` to its guest form (proot's own temp travels separately as `PROOT_TMP_DIR`).
+
 ## [1.0.97] - 2026-12-11
 
 ### Fixed (Concat installer download)
