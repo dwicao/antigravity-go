@@ -2,6 +2,13 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.96] - 2026-12-11
+
+### Added (Concat installer plugin + APK project import round-trip)
+- **One-tap Concat install:** Settings -> Runtime Setup gains a Concat card (mirroring the Muse card). It downloads the standalone `concat-mcp` bundle from the Concat GitHub release, verifies it against the release `SHA256SUMS`, and installs it into app-private storage (`ConcatInstaller`, SHA-256 + size verified, zip-traversal guarded); Update/Reinstall and Remove included. `ConcatLocator` prefers the installed bundle and puts its `lib/` on the bridge subprocess's `LD_LIBRARY_PATH` (`ConcatConfig.libDir`).
+- **Project round-trip with the Concat APK:** projects stay identical folders (`project.concat`) on every platform. The agent skill now defaults new projects to shared storage (`/storage/emulated/0/Concat/<Name>`), and the Concat APK's Projects screen gains an **Import** action (system folder picker; projects found are copied in and registered by the engine) - previously the APK only listed its own recents, so agent-made projects were invisible there.
+- Regression tests: `ConcatInstallerTest` (release/SHA256SUMS parsing, zip extraction + traversal rejection, locator precedence for the installed bundle) alongside the bridge tests.
+
 ## [1.0.95] - 2026-12-11
 
 ### Added (Concat Video Editing over MCP)

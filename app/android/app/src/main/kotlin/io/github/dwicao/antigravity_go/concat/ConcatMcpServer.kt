@@ -77,6 +77,9 @@ class ConcatMcpServer {
     @Volatile
     private var args: List<String> = listOf("--mcp", "headless")
 
+    @Volatile
+    private var libDir: File? = null
+
     /** Serializes subprocess calls: the stdio server answers one at a time. */
     private val callLock = ReentrantLock()
 
@@ -95,13 +98,15 @@ class ConcatMcpServer {
      * mode kills the subprocess (respawned on the next call) and drops the
      * cached tool list; the HTTP socket and token are untouched.
      */
-    fun configure(binary: File, roots: List<String>, args: List<String>) {
+    fun configure(binary: File, roots: List<String>, args: List<String>, libDir: File? = null) {
         val changed = this.binary?.absolutePath != binary.absolutePath ||
             this.roots != roots ||
-            this.args != args
+            this.args != args ||
+            this.libDir?.absolutePath != libDir?.absolutePath
         this.binary = binary
         this.roots = roots
         this.args = args
+        this.libDir = libDir
         if (changed) {
             synchronized(stderrTail) { stderrTail.clear() }
             cachedTools = null
@@ -183,6 +188,9 @@ class ConcatMcpServer {
         val pb = ProcessBuilder(listOf(bin.absolutePath) + args)
         pb.environment()["CONCAT_MCP_ROOTS"] =
             roots.joinToString(File.pathSeparator)
+        // The installed bundle's libraries ride along in app-private
+        // storage; the OS supplies the rest.
+        libDir?.let { pb.environment()["LD_LIBRARY_PATH"] = it.absolutePath }
         val workDir = roots.firstOrNull { File(it).isDirectory }
         if (workDir != null) pb.directory(File(workDir))
         val process = pb.start()

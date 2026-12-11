@@ -41,27 +41,50 @@ lists the live `concat` endpoint like any other server.
 
 ## Installing Concat where the agent runs
 
+**Easiest: Settings → Runtime Setup → Concat video editing (MCP) →
+Install Concat.** That downloads the standalone bundle
+(`Concat-<version>-mcp-android-arm64.zip`: `bin/concat-mcp` plus the
+libraries it needs) from the Concat GitHub release, verifies it against
+the release's `SHA256SUMS`, and installs it into the app's private
+storage (`$HOME/concat/`). Update and Remove live on the same card.
+No terminal, no manual copying.
+
 The binary must be executable by the Antigravity Go process on the same
 device (or, for SSH Remote Hosts, on the PC - see below). Antigravity
 Go looks, in order:
 
 1. `"binary"` from `$HOME/.gemini/config/concat_mcp.json` (below);
-2. `$PATH/concat`;
-3. `/data/data/com.termux/files/usr/bin/concat` (a Termux install);
-4. `$HOME/.local/bin/concat`, `$HOME/concat`;
-5. `<workspace>/.concat/concat`;
-6. `/usr/local/bin/concat`, `/usr/bin/concat`.
+2. the installed bundle (`$HOME/concat/bin/concat-mcp`);
+3. `$PATH/concat`;
+4. `/data/data/com.termux/files/usr/bin/concat` (a Termux install);
+5. `$HOME/.local/bin/concat`, `$HOME/concat`;
+6. `<workspace>/.concat/concat`;
+7. `/usr/local/bin/concat`, `/usr/bin/concat` (and each `concat-mcp`).
 
-On this phone, the practical installs are a Termux build of Concat
-(`cargo build -p concat-mcp` in a Concat checkout produces the
-`concat-mcp` binary; the full app is `concat --mcp`) or the official
-desktop build when driving a PC over SSH. Note the Android Concat app
+A manual install still works: build the MCP server
+(`cargo build -p concat-mcp` in a Concat checkout, for a Termux/phone
+build, or take the official desktop build when driving a PC over SSH)
+and place the executable where the list above finds it, at a path the
+Antigravity Go process may execute. Note the Android Concat app
 (`app.concat.editor`) is a separate app with its own in-process engine;
 it does not expose the MCP socket, so the bridge needs the executable
 above. Shared-storage paths (`/storage/emulated/0/...`) are not
-executable mounts, which is why the binary must live in app/Termux
+executable mounts, which is why the binary must live in app-private
 storage - media and projects themselves can (and should) live on
 shared storage.
+
+### Opening agent projects in the Concat APK
+
+The files are identical (a project is a folder with `project.concat`),
+in both directions. The APK's Projects screen lists its own recents
+only, so it cannot see a folder the agent created until it is
+imported: create projects under `/storage/emulated/0/Concat/<Name>`
+(the skill does this by default), then in the APK tap **Import**,
+pick that folder (or its parent), and the project is copied in,
+registered, and opened. Media referenced by the project should also
+live in shared storage (paths are absolute). Projects left in
+Antigravity Go's app-private home cannot be read by the APK at all -
+keep work products under shared storage.
 
 ### Optional config: `$HOME/.gemini/config/concat_mcp.json`
 
@@ -131,9 +154,10 @@ headless process.
 ## Troubleshooting
 
 - **No `concat__*` tools in a turn:** no executable binary was
-  located. Check the paths above, or set `binary` in
-  `concat_mcp.json`. Customizations → MCP Servers shows whether a
-  `concat` entry was registered.
+  located. Tap **Install Concat** in Settings → Runtime Setup, check
+  the paths above, or set `binary` in `concat_mcp.json`.
+  Customizations → MCP Servers shows whether a `concat` entry was
+  registered; the Settings card shows the installed version.
 - **Tool calls say the subprocess exited / is not executable:** the
   configured binary cannot run under this app on this device
   (wrong architecture, or living on a noexec mount such as shared

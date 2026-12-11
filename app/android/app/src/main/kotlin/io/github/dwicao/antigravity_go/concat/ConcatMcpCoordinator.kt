@@ -14,6 +14,12 @@ data class ConcatConfig(
     val roots: List<String>,
     /** The engine mode handed to the MCP server: headless, window or auto. */
     val mode: String,
+    /**
+     * The installed bundle's library folder, put on the server's
+     * `LD_LIBRARY_PATH` so its bundled `.so` files load from app-private
+     * storage. `null` for a system binary that needs none.
+     */
+    val libDir: File? = null,
 ) {
     /**
      * How the binary is invoked as an MCP server. The shipped app takes
@@ -65,19 +71,35 @@ object ConcatLocator {
             }
         }
 
+        // Precedence: an explicit configured binary, then the bundle
+        // the installer put in app-private storage, then whatever the
+        // usual places hold. The installed bundle also brings its
+        // libraries with it.
+        val installed = ConcatInstaller.binaryFile(homeDir)
+            .takeIf { it.isFile && it.canExecute() }
         val binary = if (configuredBinary != null) {
             File(configuredBinary).takeIf { it.isFile && it.canExecute() }
         } else {
-            candidates(homeDir, workspaceDir)
+            installed ?: candidates(homeDir, workspaceDir)
                 .firstOrNull { it.isFile && it.canExecute() }
         } ?: return null
+        val libDir = if (installed != null && binary.absolutePath == installed.absolutePath) {
+            ConcatInstaller.libDir(homeDir).takeIf { it.isDirectory }
+        } else {
+            null
+        }
 
         val roots = (configuredRoots ?: defaultRoots(homeDir, workspaceDir))
             .map { it.trim() }
             .filter { it.isNotEmpty() && File(it).isDirectory }
             .distinct()
             .ifEmpty { listOf(homeDir.absolutePath) }
-        return ConcatConfig(binary = binary, roots = roots, mode = configuredMode)
+        return ConcatConfig(
+            binary = binary,
+            roots = roots,
+            mode = configuredMode,
+            libDir = libDir,
+        )
     }
 
     private fun candidates(homeDir: File, workspaceDir: File): List<File> {
@@ -141,7 +163,7 @@ object ConcatMcpCoordinator {
     @Synchronized
     fun ensureStarted(config: ConcatConfig): McpEndpoint? {
         lastConfig = config
-        server.configure(config.binary, config.roots, config.mcpArgs)
+        server.configure(config.binary, config.roots, config.mcpArgs, config.libDir)
         val port = runCatching { server.start() }.getOrNull() ?: return null
         val token = server.authToken ?: return null
         val endpoint = McpEndpoint(
@@ -162,12 +184,22 @@ object ConcatMcpCoordinator {
     }
 
     /** Everything the Dart side needs to probe and call the bridge. */
-    fun describe(): Map<String, Any?> = mapOf(
-        "running" to server.isRunning(),
-        "url" to (currentEndpoint()?.url ?: ""),
-        "authToken" to (currentEndpoint()?.authToken ?: ""),
-        "binary" to (lastConfig?.binary?.absolutePath ?: ""),
-        "roots" to (lastConfig?.roots ?: emptyList<String>()),
-        "mode" to (lastConfig?.mode ?: ""),
-    )
+    fun describe(): Map<String, Any?> {
+        val cfg = lastConfig
+        val installedVersion = cfg?.libDir?.parentFile?.let { bundleRoot ->
+            File(bundleRoot, "VERSION")
+                .takeIf { it.isFile }
+                ?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+        } ?: ""
+        return mapOf(
+            "running" to server.isRunning(),
+            "url" to (currentEndpoint()?.url ?: ""),
+            "authToken" to (currentEndpoint()?.authToken ?: ""),
+            "binary" to (cfg?.binary?.absolutePath ?: ""),
+            "roots" to (cfg?.roots ?: emptyList<String>()),
+            "mode" to (cfg?.mode ?: ""),
+            "libDir" to (cfg?.libDir?.absolutePath ?: ""),
+            "installedVersion" to installedVersion,
+        )
+    }
 }

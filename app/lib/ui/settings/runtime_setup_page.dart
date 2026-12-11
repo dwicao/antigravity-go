@@ -304,6 +304,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
           ),
           const SizedBox(height: 14),
           _MuseRuntimeCard(),
+          const SizedBox(height: 14),
+          const _ConcatRuntimeCard(),
         ],
       ),
     );
@@ -400,6 +402,187 @@ class _MuseRuntimeCard extends ConsumerWidget {
                       ? null
                       : () =>
                           ref.read(museInstallProvider.notifier).refresh(),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Check Status'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Concat video editor MCP server: downloads and SHA-256 verifies the
+/// standalone `concat-mcp` bundle from the Concat GitHub release into
+/// app-private storage, so the agent can edit video on-device with no
+/// terminal setup. Mirrors the Muse card above; independent of `agy`.
+class _ConcatRuntimeCard extends ConsumerStatefulWidget {
+  const _ConcatRuntimeCard();
+
+  @override
+  ConsumerState<_ConcatRuntimeCard> createState() =>
+      _ConcatRuntimeCardState();
+}
+
+class _ConcatRuntimeCardState extends ConsumerState<_ConcatRuntimeCard> {
+  Map<String, dynamic>? _status;
+  bool _busy = false;
+  String? _error;
+
+  bool get _installed => _status?['installed'] == true;
+  String? get _version {
+    final v = _status?['version']?.toString().trim() ?? '';
+    return v.isEmpty ? null : v;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final m = await RuntimeBridge.instance.concatInstallStatus();
+      if (!mounted) return;
+      setState(() {
+        _status = m;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = '$e');
+    }
+  }
+
+  Future<void> _install() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final m = await RuntimeBridge.instance.installConcatRuntime();
+      if (!mounted) return;
+      setState(() {
+        _status = m;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _busy = false;
+      });
+      await _refresh();
+    }
+  }
+
+  Future<void> _remove() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final m = await RuntimeBridge.instance.removeConcatRuntime();
+      if (!mounted) return;
+      setState(() {
+        _status = m;
+        _busy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _busy = false;
+      });
+      await _refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  _installed
+                      ? Icons.check_circle
+                      : _error != null
+                          ? Icons.error_outline
+                          : Icons.movie_outlined,
+                  color:
+                      _installed ? Colors.green : theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Concat video editing (MCP)${_version != null ? ' ($_version)' : ''}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (_installed)
+                  Chip(label: Text('Concat ${_version ?? 'ready'}')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _installed
+                  ? 'The `concat-mcp` server is installed and verified on this phone: the agent can cut, animate, caption and export video through its MCP tools (see the /concat-video-editing skill).'
+                  : 'Downloads the standalone Concat MCP server bundle from the Concat GitHub release (SHA-256 verified against its SHA256SUMS) so the agent can edit video on-device. No terminal needed; projects stay in shared storage and open in the Concat app.',
+            ),
+            if (_busy) ...[
+              const SizedBox(height: 10),
+              const LinearProgressIndicator(),
+              const SizedBox(height: 4),
+              Text(
+                'Downloading and verifying the Concat bundle…',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ],
+            if (_installed && (_status?['binaryPath']?.toString().isNotEmpty ?? false)) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Binary: ${_status!['binaryPath']}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _busy ? null : _install,
+                  icon: const Icon(Icons.download),
+                  label: Text(_installed ? 'Reinstall Concat' : 'Install Concat'),
+                ),
+                if (_installed)
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _remove,
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text('Remove'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _refresh,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('Check Status'),
                 ),

@@ -938,6 +938,30 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         return io.github.dwicao.antigravity_go.concat.ConcatMcpCoordinator.describe()
     }
 
+    /** Installed-bundle status for the Settings card (no download). */
+    fun concatInstallStatus(): Map<String, Any?> =
+        io.github.dwicao.antigravity_go.concat.ConcatInstaller.status(homeDir)
+
+    /**
+     * Downloads, verifies and installs the Concat MCP bundle, then
+     * re-syncs the bridge registration so this install is what the
+     * locator finds. Blocking (network + extraction); callers run it
+     * off the platform thread.
+     */
+    fun installConcat(): Map<String, Any?> {
+        val result = io.github.dwicao.antigravity_go.concat.ConcatInstaller.install(homeDir)
+        customizationsOps.syncConcatMcpRegistration()
+        return result
+    }
+
+    /** Removes the installed bundle and stops its bridge. */
+    fun removeConcat(): Map<String, Any?> {
+        io.github.dwicao.antigravity_go.concat.ConcatMcpCoordinator.stop()
+        val result = io.github.dwicao.antigravity_go.concat.ConcatInstaller.remove(homeDir)
+        customizationsOps.syncConcatMcpRegistration()
+        return result
+    }
+
     // Cached base-env template: buildEnv() runs on every process
     // spawn (every git invocation, probe, status poll). Everything
     // except the phone-MCP endpoint and caller extras is process-

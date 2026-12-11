@@ -188,6 +188,12 @@ below use the `concat__` spelling - drop the prefix on ACP.
 2. A project is a folder: `project_create` (location + name + optional
    video {width,height,rateNum,rateDen}) or `project_open`; pass the
    folder as `path` to every other tool. `project_list` shows recents.
+   Default location: `/storage/emulated/0/Concat` - shared storage the
+   Concat APK can reach - so the project can be opened in the Concat app
+   afterwards (its Projects screen Import button copies it in). Never
+   create projects inside the agent's app-private home: the APK cannot
+   read another app's private folders. Keep source media in shared
+   storage too (project paths are absolute).
 3. `media_probe` a source file, `media_import` it (its id is the reply's
    `createdId`), then `timeline_read` for lane ids.
 4. Edits are in memory until `project_save`. Every edit is one undoable
