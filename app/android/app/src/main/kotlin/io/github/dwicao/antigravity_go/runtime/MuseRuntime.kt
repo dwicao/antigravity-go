@@ -278,33 +278,42 @@ object MuseRuntime {
         return out
     }
 
+    /** This process's pid from /proc (Android has no ProcessHandle). */
+    fun ownPid(): Long =
+        runCatching {
+            File("/proc/self/stat").readText().substringBefore(' ').toLong()
+        }.getOrDefault(-1L)
+
     /**
      * Kills every live process still holding [sessionId] (see
-     * [sessionPids]): graceful destroy first, then a poll until they
+     * [sessionPids]): graceful signal first, then a poll until they
      * are gone or [timeoutMs] passes, then SIGKILL for survivors.
      * Returns how many processes were signalled. Same-uid processes
      * only - /proc hides other apps' entries from this process anyway.
+     * [signal] delivers SIGTERM (`force=false`) or SIGKILL: Android
+     * has no `java.lang.ProcessHandle`, so the caller supplies its
+     * bundled `kill` (busybox/toybox) invocation.
      */
-    fun killSessionProcesses(sessionId: String, timeoutMs: Long = 3_000): Int {
-        val selfPid = ProcessHandle.current().pid()
+    fun killSessionProcesses(
+        sessionId: String,
+        timeoutMs: Long = 3_000,
+        signal: (pid: Long, force: Boolean) -> Unit,
+    ): Int {
+        val selfPid = ownPid()
         var pids = sessionPids(File("/proc"), sessionId, selfPid)
         if (pids.isEmpty()) return 0
         val signalled = pids.size
-        fun signal(force: Boolean) {
-            for (pid in pids) {
-                runCatching {
-                    ProcessHandle.of(pid).ifPresent { if (force) it.destroyForcibly() else it.destroy() }
-                }
-            }
+        fun send(force: Boolean) {
+            for (pid in pids) runCatching { signal(pid, force) }
         }
-        signal(false)
+        send(false)
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             pids = sessionPids(File("/proc"), sessionId, selfPid)
             if (pids.isEmpty()) return signalled
             Thread.sleep(100)
         }
-        signal(true)
+        send(true)
         return signalled
     }
 

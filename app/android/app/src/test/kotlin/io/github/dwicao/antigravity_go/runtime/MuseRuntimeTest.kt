@@ -322,6 +322,9 @@ class MuseRuntimeTest {
     fun killSessionProcessesTerminatesMatchingProcess() {
         val sh = File("/bin/sh")
         org.junit.Assume.assumeTrue(sh.exists())
+        val killBin = listOf("/bin/kill", "/usr/bin/kill")
+            .map { File(it) }.firstOrNull { it.canExecute() }
+        org.junit.Assume.assumeTrue(killBin != null)
         val session = "kill-test-${System.nanoTime()}"
         // Compound command: a bare `sleep 60` would exec-replace the
         // shell and take the session id out of its command line.
@@ -331,7 +334,13 @@ class MuseRuntimeTest {
             val deadline = System.currentTimeMillis() + 5_000
             var killed = 0
             while (System.currentTimeMillis() < deadline && killed == 0) {
-                killed = MuseRuntime.killSessionProcesses(session, timeoutMs = 500)
+                killed = MuseRuntime.killSessionProcesses(session, timeoutMs = 500) { pid, force ->
+                    ProcessBuilder(
+                        killBin!!.absolutePath,
+                        if (force) "-9" else "-TERM",
+                        pid.toString(),
+                    ).start().waitFor()
+                }
             }
             assertTrue("expected the sweep to signal the sleeper", killed >= 1)
             val exited = proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)

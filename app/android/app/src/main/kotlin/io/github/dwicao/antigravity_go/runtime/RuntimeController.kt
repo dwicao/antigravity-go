@@ -78,6 +78,7 @@ class RuntimeController private constructor(private val appContext: Context) {
     val tmpDir: File get() = File(runtimeDir, "tmp")
     val binaryFile: File get() = File(runtimeDir, "bin/agy")
     val bashFile: File get() = File(binDir, "bash")
+    val busyboxFile: File get() = File(binDir, "busybox")
     val ptyHostFile: File get() = File(binDir, "pty-host")
     val museSeccompShimFile: File get() = File(binDir, "muse-seccomp-shim")
     val museProotFile: File get() = File(binDir, "proot")
@@ -2948,7 +2949,19 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
         // app process (or a SIGKILLed proot that never ran its
         // --kill-on-exit) still holds the session lock in /proc.
         // Sweep by session id in the command line before spawning.
-        val swept = MuseRuntime.killSessionProcesses(sessionId)
+        val swept = MuseRuntime.killSessionProcesses(sessionId) { pid, force ->
+            // Android has no ProcessHandle; signal through the bundled
+            // busybox kill (toybox's as a fallback).
+            val kill = if (busyboxFile.canExecute()) {
+                listOf(busyboxFile.absolutePath, "kill")
+            } else {
+                listOf("/system/bin/kill")
+            }
+            runCatching {
+                ProcessBuilder(kill + if (force) listOf("-9", pid.toString()) else listOf("-TERM", pid.toString()))
+                    .start().waitFor()
+            }
+        }
         if (swept > 0) {
             log("[muse-turn] killed $swept stale process(es) holding session $sessionId")
         }
