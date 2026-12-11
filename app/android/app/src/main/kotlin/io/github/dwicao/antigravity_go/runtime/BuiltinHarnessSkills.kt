@@ -192,8 +192,12 @@ below use the `concat__` spelling - drop the prefix on ACP.
    Concat APK can reach - so the project can be opened in the Concat app
    afterwards (its Projects screen Import button copies it in). Never
    create projects inside the agent's app-private home: the APK cannot
-   read another app's private folders. Keep source media in shared
-   storage too (project paths are absolute).
+   read another app's private folders. Stage every media file INSIDE
+   the project folder (e.g. `<project>/media/`) before importing it:
+   Concat references media by absolute path, the APK cannot read other
+   apps' shared-storage files, and its Import rewrites paths only to
+   files copied inside the project - external media opens as missing
+   (titles still show, pictures and sound do not).
 3. `media_probe` a source file, `media_import` it (its id is the reply's
    `createdId`), then `timeline_read` for lane ids.
 4. Edits are in memory until `project_save`. Every edit is one undoable

@@ -81,10 +81,17 @@ only, so it cannot see a folder the agent created until it is
 imported: create projects under `/storage/emulated/0/Concat/<Name>`
 (the skill does this by default), then in the APK tap **Import**,
 pick that folder (or its parent), and the project is copied in,
-registered, and opened. Media referenced by the project should also
-live in shared storage (paths are absolute). Projects left in
-Antigravity Go's app-private home cannot be read by the APK at all -
-keep work products under shared storage.
+registered, and opened.
+
+**Stage media inside the project folder** (`<project>/media/`) before
+importing it. Concat references media by absolute path, and the APK
+cannot read other apps' shared-storage files by path (scoped
+storage), so media left outside the project does not survive the
+import copy — the project opens with titles only, pictures and sound
+missing. The import copy rewrites media paths to the files copied
+inside the project, so a self-contained project opens whole.
+Projects left in Antigravity Go's app-private home cannot be read by
+the APK at all - keep work products under shared storage.
 
 ### Optional config: `$HOME/.gemini/config/concat_mcp.json`
 

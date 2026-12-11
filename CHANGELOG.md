@@ -2,6 +2,11 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.100] - 2026-12-11
+
+### Fixed (Concat project portability guidance)
+- **Agent-built projects now stage their media inside the project folder:** Concat references media by absolute path, and the Concat APK cannot read other apps' shared-storage files (scoped storage) - a project whose pictures/sound lived outside its folder imported into the APK with titles only. The `/concat-video-editing` skill and `docs/CONCAT.md` now specify the self-contained layout (`<project>/media/...`, projects under `/storage/emulated/0/Concat`), which the APK's Import (Concat 0.2.17+) copies and repoints wholesale.
+
 ## [1.0.99] - 2026-12-11
 
 ### Fixed (Muse session collision, root-cause follow-up to 1.0.98)
