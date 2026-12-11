@@ -926,6 +926,18 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
 
     fun syncPhoneMcpRegistration() = customizationsOps.syncPhoneMcpRegistration()
 
+    fun syncConcatMcpRegistration() = customizationsOps.syncConcatMcpRegistration()
+
+    /**
+     * The Concat bridge endpoint for the Dart tool loop (empty `url` when
+     * no Concat binary was located): syncs the registration first, so a
+     * binary installed since the last turn is picked up.
+     */
+    fun getConcatMcpEndpoint(): Map<String, Any?> {
+        customizationsOps.syncConcatMcpRegistration()
+        return io.github.dwicao.antigravity_go.concat.ConcatMcpCoordinator.describe()
+    }
+
     // Cached base-env template: buildEnv() runs on every process
     // spawn (every git invocation, probe, status poll). Everything
     // except the phone-MCP endpoint and caller extras is process-
@@ -1941,6 +1953,7 @@ am start -a android.intent.action.VIEW -d "${'$'}url" >/dev/null 2>&1 || echo "[
             customizationsOps.syncManagedGeminiMd(allowStorage = storageEnabled)
         }
         customizationsOps.syncPhoneMcpRegistration()
+        customizationsOps.syncConcatMcpRegistration()
         try {
             val currentSettings = readSettings()
             val patch = mutableMapOf<String, Any?>("allowNonWorkspaceAccess" to storageEnabled)

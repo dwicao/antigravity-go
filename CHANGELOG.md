@@ -2,6 +2,15 @@
 
 All notable changes to **Antigravity Go** are documented in this file.
 
+## [1.0.95] - 2026-12-11
+
+### Added (Concat Video Editing over MCP)
+- **Concat bridge (`ConcatMcpServer` + `ConcatMcpCoordinator`, package `concat/`):** loopback HTTP MCP server (bearer token, loopback Host/Origin guards, mirroring `PhoneMcpServer`) that proxies `tools/list`/`tools/call` to a long-lived `concat --mcp` stdio subprocess - the real Concat engine - with serialized calls, cached tool list, stderr tail diagnostics, and socket timeouts sized for `export_wait`. `ConcatLocator` finds the binary via `~/.gemini/config/concat_mcp.json` (`binary`/`roots`/`mode`), `$PATH`, the Termux prefix, per-user bin folders, or `<workspace>/.concat/concat`; no binary ⇒ bridge stays off.
+- **Registration:** `CustomizationsOps.syncConcatMcpRegistration()` (called every turn beside the phone-MCP sync) writes the managed `concat` entry into `mcp_config.json` - HTTP when the bridge is live, stdio (`command`/`args`/`env` with `CONCAT_MCP_ROOTS`) as fallback - and `AcpConfigAndPromptHelper.buildMcpServersArray()` adds the same server to every ACP `session/new`, so the native `agy` agent gets Concat's tools (incl. animations, effects, transitions, captions/speech, export) directly.
+- **OpenAI-compat tool loop:** `OpenAiCompatRunner` probes the bridge once per local turn (`RuntimeBridge.getConcatMcpEndpoint`, new `McpHttpClient.probeServer` timeout) and exposes its tools as `concat__*` functions (pure helpers `mcpFunctionName`/`mcpToolToOpenAiFunction` in `agy_client`); dispatch strips the prefix, checks the probed set, drops harness-only args, and formats text/structured content (images named with their dimensions). Read-only Concat tools skip the approval card; mutating ones ask first with a Concat-labelled prompt. Probe failure never fails the turn.
+- **Skill + docs:** bundled `/concat-video-editing` harness skill (session shape, cutting, titles/captions incl. transcription & TTS, animations/keyframes, effects/transitions, verify-save-export) and `docs/CONCAT.md` (install locations, config, SSH-PC mode, troubleshooting).
+- Regression tests: `ConcatMcpServerTest` (dispatch initialize/ping/errors; real HTTP round-trip against a fake stdio `concat` script incl. 401 on a bad token) and `mcp_http_client_test` (name folding, OpenAI conversion, loopback probe/call).
+
 ## [1.0.94] - 2026-12-11
 
 ### Performance (Full-Project Audit)

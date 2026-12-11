@@ -1,6 +1,8 @@
 package io.github.dwicao.antigravity_go.runtime
 
 import android.os.Environment
+import io.github.dwicao.antigravity_go.concat.ConcatLocator
+import io.github.dwicao.antigravity_go.concat.ConcatMcpCoordinator
 import io.github.dwicao.antigravity_go.phone.PhoneControlCoordinator
 import org.json.JSONObject
 import java.io.File
@@ -25,6 +27,9 @@ class CustomizationsOps(
 
     @Volatile
     private var lastSyncedMcpKey: String? = null
+
+    @Volatile
+    private var lastSyncedConcatKey: String? = null
 
     @Volatile
     private var lastWrittenSettingsSig: String? = null
@@ -438,6 +443,76 @@ class CustomizationsOps(
             root.put("mcpServers", servers)
             atomicWriteText(mcpConfigFile, root.toString(2))
             lastSyncedMcpKey = epKey
+        } catch (_: Throwable) {}
+    }
+
+    /**
+     * Synchronizes `$HOME/.gemini/config/mcp_config.json`'s `concat` entry
+     * with the Concat video editor, mirroring [syncPhoneMcpRegistration]:
+     * when the loopback HTTP bridge is live the entry is HTTP (what the
+     * ACP agent and the OpenAI-compat tool loop can both call), otherwise
+     * a located `concat` binary is registered directly as the stdio server
+     * `concat --mcp <mode>` (what a Claude-Code-style client or a desktop
+     * `agy` spawns itself), and with no binary the managed entry is
+     * removed. Other servers' entries are preserved.
+     */
+    fun syncConcatMcpRegistration() {
+        try {
+            val config = ConcatLocator.locate(homeDir, workspaceDir)
+            val endpoint = config?.let { ConcatMcpCoordinator.ensureStarted(it) }
+            val epKey = when {
+                endpoint != null -> "http|${endpoint.url}|${endpoint.authToken}"
+                config != null -> "stdio|${config.binary.absolutePath}|${config.mode}|" +
+                    config.roots.joinToString(":")
+                else -> "off"
+            }
+            if (lastSyncedConcatKey == epKey && mcpConfigFile.exists()) return
+            val root = if (mcpConfigFile.exists()) {
+                runCatching { JSONObject(mcpConfigFile.readText()) }.getOrElse { JSONObject() }
+            } else {
+                JSONObject()
+            }
+            val servers = root.optJSONObject("mcpServers") ?: JSONObject()
+            when {
+                endpoint != null -> {
+                    servers.put(
+                        "concat",
+                        JSONObject()
+                            .put("disabled", false)
+                            .put("type", "http")
+                            .put("serverUrl", endpoint.url)
+                            .put(
+                                "headers",
+                                JSONObject().put("Authorization", "Bearer ${endpoint.authToken}"),
+                            ),
+                    )
+                }
+                config != null -> {
+                    servers.put(
+                        "concat",
+                        JSONObject()
+                            .put("disabled", false)
+                            .put("command", config.binary.absolutePath)
+                            .put(
+                                "args",
+                                org.json.JSONArray().apply {
+                                    config.mcpArgs.forEach { put(it) }
+                                },
+                            )
+                            .put(
+                                "env",
+                                JSONObject().put(
+                                    "CONCAT_MCP_ROOTS",
+                                    config.roots.joinToString(":"),
+                                ),
+                            ),
+                    )
+                }
+                else -> servers.remove("concat")
+            }
+            root.put("mcpServers", servers)
+            atomicWriteText(mcpConfigFile, root.toString(2))
+            lastSyncedConcatKey = epKey
         } catch (_: Throwable) {}
     }
 

@@ -699,6 +699,20 @@ class RuntimeBridge {
     }
   }
 
+  /// The Concat video-editor MCP bridge endpoint (`url` empty when no
+  /// Concat binary was located on this device): probing and calling it
+  /// is what gives an OpenAI-compat turn the `concat__*` tools.
+  Future<Map<String, dynamic>> getConcatMcpEndpoint() async {
+    try {
+      final raw =
+          await _method.invokeMethod<Map<Object?, Object?>>('getConcatMcpEndpoint');
+      if (raw == null) return const {};
+      return raw.map((k, v) => MapEntry(k.toString(), v));
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
   Future<List<CustomizationItem>> listCustomizations(String cwd) async {
     try {
       final raw = await _method.invokeMethod<List<Object?>>(

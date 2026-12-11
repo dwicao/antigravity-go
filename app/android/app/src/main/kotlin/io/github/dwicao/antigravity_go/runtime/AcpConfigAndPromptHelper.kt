@@ -1,5 +1,6 @@
 package io.github.dwicao.antigravity_go.runtime
 
+import io.github.dwicao.antigravity_go.concat.ConcatMcpCoordinator
 import io.github.dwicao.antigravity_go.phone.PhoneControlCoordinator
 import org.json.JSONArray
 import org.json.JSONObject
@@ -82,6 +83,51 @@ internal object AcpConfigAndPromptHelper {
                             JSONObject()
                                 .put("name", "Authorization")
                                 .put("value", "Bearer ${endpoint.authToken}"),
+                        ),
+                    ),
+            )
+        }
+        // Concat video editor: the HTTP bridge when it is listening (the
+        // agent then talks to the same engine the tool loop uses), else
+        // the located binary as a stdio server the agent spawns itself.
+        val concatEndpoint = ConcatMcpCoordinator.currentEndpoint()
+        val concatConfig = ConcatMcpCoordinator.lastConfig
+        if (concatEndpoint != null) {
+            arr.put(
+                JSONObject()
+                    .put("type", "http")
+                    .put("name", "concat")
+                    .put("url", concatEndpoint.url)
+                    .put(
+                        "headers",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("name", "Authorization")
+                                .put("value", "Bearer ${concatEndpoint.authToken}"),
+                        ),
+                    ),
+            )
+        } else if (concatConfig != null) {
+            arr.put(
+                JSONObject()
+                    .put("type", "stdio")
+                    .put("name", "concat")
+                    .put("command", concatConfig.binary.absolutePath)
+                    .put(
+                        "args",
+                        JSONArray().apply {
+                            concatConfig.mcpArgs.forEach { put(it) }
+                        },
+                    )
+                    .put(
+                        "env",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("name", "CONCAT_MCP_ROOTS")
+                                .put(
+                                    "value",
+                                    concatConfig.roots.joinToString(java.io.File.pathSeparator),
+                                ),
                         ),
                     ),
             )

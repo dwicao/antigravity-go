@@ -445,6 +445,7 @@ class RuntimePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, EventChann
                 val authHeader = call.argument<String>("authHeader")
                 runAsync(result) { ctrl.addHttpMcpServer(name, url, authHeader) }
             }
+            "getConcatMcpEndpoint" -> runAsync(result) { ctrl.getConcatMcpEndpoint() }
             "gitDiff" -> {
                 val cwd = call.argument<String>("cwd")
                 runAsync(result) { ctrl.gitDiff(cwd) }

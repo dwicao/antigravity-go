@@ -65,11 +65,38 @@ class OpenAiCompatRunner {
 
   static const int _maxToolRounds = 16;
 
+  /// Concat MCP tools that change nothing, so a turn may call them
+  /// without the approval card `run_command`/`edit_file` get. Every
+  /// other `concat__*` tool mutates a project, a file or a running
+  /// job and asks first (unless permissions were skipped).
+  static const _concatReadOnlyTools = {
+    'concat_version',
+    'project_list',
+    'project_get',
+    'project_document',
+    'timeline_read',
+    'media_probe',
+    'effects_list',
+    'animations_list',
+    'shapes_list',
+    'template_list',
+    'captions_list',
+    'captions_styles',
+    'models_list',
+    'export_status',
+    'job_status',
+    'clips_bounds',
+    'media_peaks',
+    'media_filmstrip',
+  };
+
   static List<Map<String, dynamic>> _toolDefinitions({
     bool includeVariables = true,
     bool includeSubagent = true,
+    List<Map<String, dynamic>> extraToolDefinitions = const [],
   }) =>
       [
+        ...extraToolDefinitions,
         {
           'type': 'function',
           'function': {
@@ -574,11 +601,86 @@ class OpenAiCompatRunner {
         );
     varStore.enabled = toolVariablesEnabled;
 
+    // Concat video editing: when a Concat binary is installed on this
+    // device, the Kotlin bridge serves Concat's own MCP tools over
+    // loopback HTTP (see ConcatMcpServer). Probe it once per turn and
+    // expose its tools as `concat__*` functions beside the harness's
+    // own. Local turns only - on an SSH host (or the Dextop Gemini Web
+    // path, which has its own MCP session) the phone's editor, and
+    // the phone's project folders, are not the turn's workspace.
+    McpHttpClient? concatClient;
+    Uri? concatUri;
+    Map<String, String> concatHeaders = const {};
+    String? concatSessionId;
+    final concatTools = <String>{};
+    var concatToolDefs = <Map<String, dynamic>>[];
+    if (sshHost == null &&
+        !profile.isDextopGeminiWeb &&
+        profile.supportsTools) {
+      try {
+        final endpoint = await RuntimeBridge.instance
+            .getConcatMcpEndpoint()
+            .timeout(const Duration(seconds: 3));
+        final url = endpoint['url']?.toString().trim() ?? '';
+        if (url.isNotEmpty) {
+          final parsed = Uri.tryParse(url);
+          if (parsed != null) {
+            final token = endpoint['authToken']?.toString().trim() ?? '';
+            final client = McpHttpClient();
+            final probe = await client.probeServer(
+              parsed,
+              headers: {
+                if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+              },
+              timeout: const Duration(seconds: 4),
+            );
+            if (probe.ok && probe.tools.isNotEmpty) {
+              concatClient = client;
+              ctrl.mcpClient ??= client;
+              concatUri = parsed;
+              concatHeaders = {
+                if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+              };
+              concatSessionId = probe.sessionId;
+              concatToolDefs = [
+                for (final tool in probe.tools)
+                  mcpToolToOpenAiFunction(
+                    tool,
+                    functionName: mcpFunctionName('concat', tool.name),
+                  ),
+              ];
+              concatTools.addAll(probe.tools.map((t) => t.name));
+            } else {
+              client.close();
+            }
+          }
+        }
+      } catch (_) {
+        // Concat is optional: a missing or broken bridge must never
+        // fail the turn - the agent simply has no video tools.
+        concatClient?.close();
+        concatClient = null;
+        concatUri = null;
+        concatTools.clear();
+        concatToolDefs = const [];
+      }
+    }
+
     try {
       final ws = workspacePath.trim();
       final sysParts = <String>[
         'You are Antigravity running inside Antigravity Go.',
         if (ws.isNotEmpty) 'Active workspace directory: $ws',
+        if (concatClient != null)
+          'You also have Concat video-editing tools (`concat__*`, '
+              'e.g. `concat__concat_version`, `concat__timeline_read`, '
+              '`concat__clip_motion`, `concat__effects_list`, '
+              '`concat__animations_list`, `concat__preview_frame`, '
+              '`concat__export_wait`) that edit video projects with '
+              'the Concat editor. Start with `concat__concat_version` '
+              'then `concat__timeline_read`; check looks with '
+              '`concat__preview_frame` before exporting. Project '
+              '`path`/`file` arguments are absolute device paths.',
         if (quotaSaverEnabled)
           'Be concise; omit filler and redundant code restatements.',
         if (profile.supportsTools)
@@ -974,6 +1076,7 @@ class OpenAiCompatRunner {
               'tools': _toolDefinitions(
                 includeVariables: toolVariablesEnabled,
                 includeSubagent: allowSubagentDelegation,
+                extraToolDefinitions: concatToolDefs,
               ),
           };
 
@@ -1151,10 +1254,14 @@ class OpenAiCompatRunner {
           final resolvedArgs = toolVariablesEnabled
               ? varStore.resolveArguments(rawArgs)
               : rawArgs;
+          final isConcatCall = tc.name.startsWith('concat__');
           final needsApproval = !dangerouslySkipPermissions &&
-              (tc.name == 'run_command' ||
-                  tc.name == 'write_file' ||
-                  tc.name == 'edit_file');
+              (isConcatCall
+                  ? !_concatReadOnlyTools
+                      .contains(tc.name.substring('concat__'.length))
+                  : (tc.name == 'run_command' ||
+                      tc.name == 'write_file' ||
+                      tc.name == 'edit_file'));
           preparedCalls.add((
             callId: callId,
             name: tc.name,
@@ -1198,6 +1305,11 @@ class OpenAiCompatRunner {
                   sshPrivateKey: sshPrivateKey,
                   onTrustFirstKey: onTrustFirstKey,
                   httpClient: ownsHttpClient ? null : client,
+                  concatClient: concatClient,
+                  concatUri: concatUri,
+                  concatHeaders: concatHeaders,
+                  concatSessionId: concatSessionId,
+                  concatTools: concatTools,
                 );
           return (
             ok: exec.ok,
@@ -1229,10 +1341,13 @@ class OpenAiCompatRunner {
                 toolName: c.name,
                 title: c.name == 'run_command'
                     ? 'Approve shell command'
-                    : c.name == 'edit_file'
-                        ? 'Approve file edit'
-                        : 'Approve file write',
+                    : c.name.startsWith('concat__')
+                        ? 'Approve Concat ${c.name.substring('concat__'.length)}'
+                        : c.name == 'edit_file'
+                            ? 'Approve file edit'
+                            : 'Approve file write',
                 commandOrPath: (c.resolvedArgs['command'] ??
+                        c.resolvedArgs['output'] ??
                         c.resolvedArgs['path'] ??
                         '')
                     .toString(),
@@ -1276,6 +1391,11 @@ class OpenAiCompatRunner {
                       sshPrivateKey: sshPrivateKey,
                       onTrustFirstKey: onTrustFirstKey,
                       httpClient: ownsHttpClient ? null : client,
+                      concatClient: concatClient,
+                      concatUri: concatUri,
+                      concatHeaders: concatHeaders,
+                      concatSessionId: concatSessionId,
+                      concatTools: concatTools,
                     );
               results.add((
                 ok: exec.ok,
@@ -1495,6 +1615,11 @@ class OpenAiCompatRunner {
     String? sshPrivateKey,
     FutureOr<void> Function(String fp)? onTrustFirstKey,
     http.Client? httpClient,
+    McpHttpClient? concatClient,
+    Uri? concatUri,
+    Map<String, String> concatHeaders = const {},
+    String? concatSessionId,
+    Set<String> concatTools = const {},
   }) async {
     try {
       switch (name) {
@@ -1771,6 +1896,67 @@ class OpenAiCompatRunner {
           return (ok: true, output: text.isEmpty ? '(empty directory)' : text);
 
         default:
+          // Concat video tools arrive as `concat__<tool>` (see the
+          // per-turn probe in runPrompt): strip the prefix, check the
+          // tool was actually probed, and forward to the bridge.
+          if (name.startsWith('concat__') &&
+              concatClient != null &&
+              concatUri != null) {
+            final bare = name.substring('concat__'.length);
+            if (!concatTools.contains(bare)) {
+              return (ok: false, output: 'Unknown Concat tool: $bare');
+            }
+            // The harness's own `save_as` is not a Concat argument.
+            final callArgs = Map<String, dynamic>.of(args)..remove('save_as');
+            final resp = await concatClient.callTool(
+              concatUri,
+              name: bare,
+              arguments: callArgs,
+              headers: concatHeaders,
+              sessionId: concatSessionId,
+              // Above Concat's own longest wait (`export_wait` caps
+              // at 600 s, defaulting to 60 s).
+              timeout: const Duration(seconds: 130),
+            );
+            if (resp['error'] != null) {
+              return (
+                ok: false,
+                output: 'Concat MCP error: ${resp['error']}',
+              );
+            }
+            final result =
+                (resp['result'] as Map?)?.cast<String, dynamic>() ?? const {};
+            final buf = StringBuffer();
+            final content = result['content'] as List? ?? const [];
+            for (final block in content.whereType<Map>()) {
+              final type = block['type']?.toString() ?? '';
+              if (type == 'text') {
+                buf.writeln(block['text']?.toString() ?? '');
+              } else if (type == 'image') {
+                // An OpenAI tool result cannot carry the picture back
+                // to the model here; its size is in structuredContent,
+                // and `preview_frame` with `output` saves the PNG.
+                buf.writeln(
+                  '[Concat returned an image (${block['mimeType'] ?? 'image'}); '
+                  'its dimensions are in the structured content below.]',
+                );
+              }
+            }
+            final structured = result['structuredContent'];
+            if (structured != null) {
+              final encoded = jsonEncode(structured);
+              buf.write(
+                encoded.length > 12000
+                    ? '${encoded.substring(0, 12000)}\n...[structuredContent truncated]'
+                    : encoded,
+              );
+            }
+            final out = buf.toString().trim();
+            return (
+              ok: result['isError'] != true,
+              output: out.isEmpty ? '(Concat returned no content)' : out,
+            );
+          }
           return (ok: false, output: 'Unknown tool: $name');
       }
     } catch (e) {

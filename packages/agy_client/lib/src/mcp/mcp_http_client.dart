@@ -177,6 +177,7 @@ class McpHttpClient {
   Future<McpProbeResult> probeServer(
     Uri url, {
     Map<String, String> headers = const {},
+    Duration timeout = const Duration(seconds: 12),
   }) async {
     try {
       final initResp = await sendRpc(
@@ -191,6 +192,7 @@ class McpHttpClient {
           },
         },
         headers: headers,
+        timeout: timeout,
       );
       if (initResp.json['error'] != null) {
         return McpProbeResult(
@@ -209,6 +211,7 @@ class McpHttpClient {
         method: 'tools/list',
         headers: headers,
         sessionId: initResp.sessionId,
+        timeout: timeout,
       );
       final toolsResult =
           (toolsResp.json['result'] as Map?)?.cast<String, dynamic>() ??
@@ -256,4 +259,45 @@ class McpHttpClient {
   }
 
   void close() => _httpClient.close(force: true);
+}
+
+/// The OpenAI function name a tool of MCP server [serverPrefix] is exposed
+/// under in a tool loop: `<prefix>__<tool>`, with every character outside
+/// `[A-Za-z0-9_-]` folded to `_` (providers reject other names).
+String mcpFunctionName(String serverPrefix, String toolName) {
+  String clean(String s) =>
+      s.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+  final prefix = clean(serverPrefix).replaceAll(RegExp(r'_+$'), '');
+  final tool = clean(toolName).replaceAll(RegExp(r'^_+|_+$'), '');
+  if (prefix.isEmpty) return tool.isEmpty ? 'mcp_tool' : tool;
+  return tool.isEmpty ? prefix : '${prefix}__$tool';
+}
+
+/// Converts one probed MCP tool into an OpenAI-compatible function
+/// definition named [functionName] (see [mcpFunctionName]). The MCP
+/// `inputSchema` is passed through when it is an object schema (every
+/// server worth calling declares one); otherwise an empty object schema
+/// stands in, so the definition is always well-formed.
+Map<String, dynamic> mcpToolToOpenAiFunction(
+  McpToolDescriptor tool, {
+  required String functionName,
+}) {
+  final rawSchema = tool.inputSchema;
+  final schema = rawSchema['type'] == 'object'
+      ? rawSchema
+      : <String, dynamic>{
+          'type': 'object',
+          'properties': rawSchema.isEmpty ? <String, dynamic>{} : rawSchema,
+        };
+  final description = tool.description.trim().isEmpty
+      ? 'MCP tool `${tool.name}`.'
+      : tool.description.trim();
+  return {
+    'type': 'function',
+    'function': {
+      'name': functionName,
+      'description': description,
+      'parameters': schema,
+    },
+  };
 }
