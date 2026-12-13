@@ -564,7 +564,7 @@ class RuntimeBridge {
               : '';
           controller.add(
             AgyErrorEvent(
-              message: 'agy exited with code ${evt.exitCode}$detail',
+              message: 'agy 退出，代码 ${evt.exitCode}$detail',
             ),
           );
         }

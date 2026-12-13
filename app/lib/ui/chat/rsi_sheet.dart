@@ -37,7 +37,7 @@ class RsiStatusBanner extends ConsumerWidget {
 
     final detail = rsi.statusDetail.trim().isNotEmpty
         ? rsi.statusDetail
-        : 'Gen ${rsi.currentGeneration}/${rsi.config.maxGenerations} · ${rsi.phase.label}';
+        : '第 ${rsi.currentGeneration}/${rsi.config.maxGenerations} 代 · ${rsi.phase.label}';
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -95,13 +95,13 @@ class RsiStatusBanner extends ConsumerWidget {
               onPressed: () => ref
                   .read(rsiLoopProvider.notifier)
                   .stop(cancelStreamingTurn: true),
-              child: const Text('Stop'),
+              child: const Text('停止'),
             )
           else
             IconButton(
               iconSize: 16,
               visualDensity: VisualDensity.compact,
-              tooltip: 'Dismiss RSI banner',
+              tooltip: '关闭 RSI 横幅',
               onPressed: () =>
                   ref.read(rsiLoopProvider.notifier).dismissBanner(),
               icon: Icon(Icons.close, color: fg),
@@ -208,7 +208,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Recursive Self-Improvement (RSI)',
+                      '递归自我改进（RSI）',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -222,7 +222,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Universal AlphaEvolve + Evaluator-Optimizer loop: auto-detects Git branch, version manifest, local tests/CI, and release/APK workflows → self-heals on failure → ships & advances generations.',
+                '通用的 AlphaEvolve + 评估-优化循环：自动识别 Git 分支、版本清单、本地测试/CI 与发布/APK 流程 → 失败时自愈 → 交付并推进到下一代。',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: semantic.textSecondary,
                 ),
@@ -234,14 +234,14 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
                 minLines: 2,
                 maxLines: 4,
                 decoration: const InputDecoration(
-                  labelText: 'Self-Improvement Objective',
+                  labelText: '自我改进目标',
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                'Max Generations (RSP Bound)',
+                '最大生成轮数（受 RSP 限制）',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -263,7 +263,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Max Self-Heal Retries / Generation',
+                '每次生成的最大自愈重试次数',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -285,7 +285,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Post-Verification Release Mode',
+                '验证后发布模式',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -331,7 +331,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
                         },
                         icon: const Icon(Icons.stop_rounded),
                         label: Text(
-                          'Stop Active Loop (Gen ${rsi.currentGeneration}/${rsi.config.maxGenerations})',
+                          '停止当前循环（第 ${rsi.currentGeneration}/${rsi.config.maxGenerations} 代）',
                         ),
                       ),
                     )
@@ -340,7 +340,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
                       child: FilledButton.icon(
                         onPressed: _startLoop,
                         icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text('Start RSI Loop ($_maxGenerations gen)'),
+                        label: Text('启动 RSI 循环（$_maxGenerations 代）'),
                       ),
                     ),
                 ],
@@ -351,7 +351,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Evolutionary Lineage (${rsi.archive.length})',
+                        '演化谱系（${rsi.archive.length}）',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -360,7 +360,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
                     TextButton(
                       onPressed: () =>
                           ref.read(rsiLoopProvider.notifier).clearArchive(),
-                      child: const Text('Clear'),
+                      child: const Text('清空'),
                     ),
                   ],
                 ),
@@ -379,7 +379,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
                           : theme.colorScheme.onSurfaceVariant,
                     ),
                     title: Text(
-                      'Gen ${entry.generation} · ${entry.status}${entry.tag != null ? ' (${entry.tag})' : ''}',
+                      '第 ${entry.generation} 代 · ${entry.status}${entry.tag != null ? ' (${entry.tag})' : ''}',
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -391,7 +391,7 @@ class _RsiControlSheetState extends ConsumerState<RsiControlSheet> {
                     ),
                     trailing: entry.releaseUrl != null
                         ? IconButton(
-                            tooltip: 'Open GitHub Release',
+                            tooltip: '打开 GitHub 版本页',
                             icon:
                                 const Icon(Icons.open_in_new_rounded, size: 17),
                             onPressed: () => launchUrl(

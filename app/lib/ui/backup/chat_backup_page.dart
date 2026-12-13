@@ -105,7 +105,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
     final sessions = ref.read(sessionsProvider).sessions;
     final targets = _targetSessions(sessions);
     if (targets.isEmpty) {
-      _showSnack('Select at least one chat to back up.');
+      _showSnack('至少选择一个要备份的会话。');
       return null;
     }
     final drafts = ref.read(draftStoreProvider);
@@ -133,13 +133,13 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
       if (!mounted) return;
       if (saved != null) {
         _showSnack(
-          'Saved snapshot (${saved.sessionCount} chats, ${saved.messageCount} msgs · ${ChatBackupService.formatBytes(saved.byteLength)})',
+          '快照已保存（${saved.sessionCount} 个会话、${saved.messageCount} 条消息 · ${ChatBackupService.formatBytes(saved.byteLength)}）',
         );
       } else {
-        _showSnack('Local snapshot directory unavailable on this platform.');
+        _showSnack('当前平台没有可用的本地快照目录。');
       }
     } catch (e) {
-      _showSnack('Snapshot failed: $e');
+      _showSnack('快照失败：$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -166,7 +166,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
         );
         if (savedPath == null) {
           await Clipboard.setData(ClipboardData(text: md));
-          _showSnack('Downloads unavailable — Markdown backup copied to clipboard.');
+          _showSnack('「下载」目录不可用 —— Markdown 备份已复制到剪贴板。');
           return;
         }
       } else {
@@ -181,9 +181,9 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
             await Clipboard.setData(
               ClipboardData(text: bundle.toPrettyJsonString()),
             );
-            _showSnack('Downloads unavailable — JSON backup copied to clipboard.');
+            _showSnack('「下载」目录不可用 —— JSON 备份已复制到剪贴板。');
           } else {
-            _showSnack('Could not save backup to Downloads.');
+            _showSnack('备份没能保存到「下载」目录。');
           }
           return;
         }
@@ -192,10 +192,10 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
       await _refreshMeta();
       if (!mounted) return;
       _showSnack(
-        'Exported ${bundle.sessionCount} chats (${bundle.totalMessages} msgs) to $savedPath',
+        '已导出 ${bundle.sessionCount} 个会话（${bundle.totalMessages} 条消息）到 $savedPath',
       );
     } catch (e) {
-      _showSnack('Export failed: $e');
+      _showSnack('导出失败：$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -235,12 +235,12 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
       await _refreshMeta();
       await SharePlus.instance.share(
         ShareParams(
-          subject: 'Antigravity Go Chat Backup ($filename)',
+          subject: 'Antigravity Go 聊天备份（$filename）',
           files: [XFile(out.path, mimeType: mimeType, name: filename)],
         ),
       );
     } catch (e) {
-      _showSnack('Share unavailable: $e');
+      _showSnack('无法分享：$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -259,11 +259,11 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
       if (!mounted) return;
       _showSnack(
         savedPath != null
-            ? 'Saved snapshot to $savedPath'
-            : 'Could not save snapshot to Downloads.',
+            ? '快照已保存到 $savedPath'
+            : '快照没能保存到「下载」目录。',
       );
     } catch (e) {
-      _showSnack('Save failed: $e');
+      _showSnack('保存失败：$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -280,14 +280,14 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
           ? await File(path).readAsBytes()
           : await file.readAsBytes();
       if (bytes.isEmpty) {
-        _showSnack('Selected file could not be read.');
+        _showSnack('无法读取所选文件。');
         return;
       }
       final bundle = ChatBackupBundle.decodeBytes(bytes);
       if (!mounted) return;
       await _openRestorePreview(bundle, sourceLabel: file.name);
     } catch (e) {
-      _showSnack('Invalid backup file: $e');
+      _showSnack('备份文件无效：$e');
     }
   }
 
@@ -296,14 +296,14 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
     final raw = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Paste Chat Backup JSON'),
+        title: const Text('粘贴对话备份 JSON'),
         content: SizedBox(
           width: 420,
           child: TextField(
             controller: ctrl,
             maxLines: 8,
             decoration: const InputDecoration(
-              hintText: 'Paste .agychats.json or Replay JSON here…',
+              hintText: '在这里粘贴 .agychats.json 或回放 JSON…',
               border: OutlineInputBorder(),
             ),
           ),
@@ -316,15 +316,15 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                 ctrl.text = data!.text!;
               }
             },
-            child: const Text('Paste Clipboard'),
+            child: const Text('粘贴剪贴板'),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Inspect'),
+            child: const Text('查看'),
           ),
         ],
       ),
@@ -333,9 +333,9 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
     if (raw == null || raw.trim().isEmpty || !mounted) return;
     try {
       final bundle = ChatBackupBundle.decodeJsonString(raw);
-      await _openRestorePreview(bundle, sourceLabel: 'Pasted JSON');
+      await _openRestorePreview(bundle, sourceLabel: '粘贴的 JSON');
     } catch (e) {
-      _showSnack('Invalid JSON backup: $e');
+      _showSnack('JSON 备份无效：$e');
     }
   }
 
@@ -345,7 +345,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
       if (!mounted) return;
       await _openRestorePreview(bundle, sourceLabel: snap.fileName);
     } catch (e) {
-      _showSnack('Could not read snapshot: $e');
+      _showSnack('无法读取快照：$e');
     }
   }
 
@@ -354,7 +354,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
     required String sourceLabel,
   }) async {
     if (bundle.entries.isEmpty) {
-      _showSnack('Backup contains 0 conversations.');
+      _showSnack('备份里没有任何会话。');
       return;
     }
     final existingSessions = ref.read(sessionsProvider).sessions;
@@ -399,10 +399,10 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
       if (!mounted) return;
       final s = applied.summary;
       _showSnack(
-        'Restored ${s.restoredTotal} chats (${s.newSessions} new, ${s.updatedSessions} updated, ${s.copiedSessions} copied, ${s.skippedSessions} skipped · ${s.totalMessagesToWrite} msgs)',
+        '已恢复 ${s.restoredTotal} 个会话（新增 ${s.newSessions}、更新 ${s.updatedSessions}、复制 ${s.copiedSessions}、跳过 ${s.skippedSessions} · ${s.totalMessagesToWrite} 条消息）',
       );
     } catch (e) {
-      _showSnack('Restore failed: $e');
+      _showSnack('恢复失败：$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -412,16 +412,16 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Snapshot?'),
-        content: Text('Delete ${snap.fileName}? This cannot be undone.'),
+        title: const Text('删除快照？'),
+        content: Text('删除 ${snap.fileName}？此操作无法撤销。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: const Text('删除'),
           ),
         ],
       ),
@@ -457,10 +457,10 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chat Backup & Restore'),
+        title: const Text('对话备份与恢复'),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: '刷新',
             onPressed: _busy ? null : _refreshMeta,
             icon: const Icon(Icons.refresh),
           ),
@@ -493,7 +493,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'Local Chat Vault',
+                                  '本地对话库',
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -514,34 +514,34 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                             children: [
                               Expanded(
                                 child: _MiniStat(
-                                  label: 'Chats',
+                                  label: '对话',
                                   value: '${sessions.length}',
                                   sub: archivedCount > 0
-                                      ? '$activeCount active · $archivedCount arch'
-                                      : '$activeCount active',
+                                      ? '$activeCount 个活跃 · $archivedCount 个归档'
+                                      : '$activeCount 个活跃',
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: _MiniStat(
-                                  label: 'Messages',
+                                  label: '消息',
                                   value: _loadingMeta
                                       ? '…'
                                       : '$_totalStoredMessages',
-                                  sub: '${_snapshots.length} snapshots',
+                                  sub: '${_snapshots.length} 个快照',
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: _MiniStat(
-                                  label: 'Last Backup',
+                                  label: '上次备份',
                                   value: _lastBackupAt == null
                                       ? 'Never'
                                       : _formatDateTime(_lastBackupAt!)
                                           .split(' ')
                                           .first,
                                   sub: _lastBackupAt == null
-                                      ? 'Tap Save below'
+                                      ? '点击下方「保存」'
                                       : _formatDateTime(_lastBackupAt!)
                                           .split(' ')
                                           .last,
@@ -551,7 +551,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Backups include full transcripts, reasoning, tools, usage metadata & drafts. API keys/tokens stay redacted.',
+                            '备份包含完整对话、推理、工具、用量元数据与草稿；API 密钥/令牌会被脱敏。',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -574,14 +574,14 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Create Backup',
+                                  '创建备份',
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                               Text(
-                                '${targetSessions.length} chat(s) selected',
+                                '已选择 ${targetSessions.length} 个对话',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: theme.colorScheme.primary,
                                   fontWeight: FontWeight.w600,
@@ -598,7 +598,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                 const ButtonSegment<bool>(
                                   value: true,
                                   label: Text(
-                                    'All Chats',
+                                    '全部对话',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -606,7 +606,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                 ButtonSegment<bool>(
                                   value: false,
                                   label: Text(
-                                    'Select (${_selectedIds.length})',
+                                    '选择（${_selectedIds.length}）',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -629,7 +629,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                     decoration: const InputDecoration(
                                       isDense: true,
                                       prefixIcon: Icon(Icons.search, size: 18),
-                                      hintText: 'Filter chats…',
+                                      hintText: '筛选对话…',
                                     ),
                                   ),
                                 ),
@@ -640,12 +640,12 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                       for (final s in filteredForPicker) s.id,
                                     };
                                   }),
-                                  child: const Text('All'),
+                                  child: const Text('全部'),
                                 ),
                                 TextButton(
                                   onPressed: () =>
                                       setState(() => _selectedIds.clear()),
-                                  child: const Text('None'),
+                                  child: const Text('无'),
                                 ),
                               ],
                             ),
@@ -671,7 +671,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                     ),
                                     subtitle: Text(
                                       [
-                                        '${s.messageCount} msgs',
+                                        '${s.messageCount} 条消息',
                                         if (s.folder.isNotEmpty) s.folder,
                                         if (s.archived) 'Archived',
                                       ].join(' · '),
@@ -696,7 +696,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             title: const Text(
-                              'Include archived chats',
+                              '包含已归档对话',
                               style: TextStyle(fontSize: 13),
                             ),
                             value: _includeArchived,
@@ -707,11 +707,11 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             title: const Text(
-                              'Compress backup (.json.gz)',
+                              '压缩备份（.json.gz）',
                               style: TextStyle(fontSize: 13),
                             ),
                             subtitle: const Text(
-                              'Shrinks large coding transcripts by ~80%',
+                              '把大型编码记录压缩约 80%',
                               style: TextStyle(fontSize: 11),
                             ),
                             value: _compressed,
@@ -721,7 +721,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             title: const Text(
-                              'Include drafts & workspaces',
+                              '包含草稿与工作区',
                               style: TextStyle(fontSize: 13),
                             ),
                             value: _includeDraftsAndProjects,
@@ -736,7 +736,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                               FilledButton.icon(
                                 onPressed: _busy ? null : _saveLocalSnapshot,
                                 icon: const Icon(Icons.save_outlined, size: 17),
-                                label: const Text('Save Snapshot'),
+                                label: const Text('保存快照'),
                               ),
                               FilledButton.tonalIcon(
                                 onPressed: _busy
@@ -746,13 +746,13 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                   Icons.download_outlined,
                                   size: 17,
                                 ),
-                                label: const Text('Save to Downloads'),
+                                label: const Text('保存到下载目录'),
                               ),
                               OutlinedButton.icon(
                                 onPressed:
                                     _busy ? null : () => _shareBackupFile(),
                                 icon: const Icon(Icons.ios_share, size: 17),
-                                label: const Text('Share File'),
+                                label: const Text('分享文件'),
                               ),
                               OutlinedButton.icon(
                                 onPressed: _busy
@@ -762,7 +762,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                   Icons.description_outlined,
                                   size: 17,
                                 ),
-                                label: const Text('Export Markdown'),
+                                label: const Text('导出 Markdown'),
                               ),
                             ],
                           ),
@@ -781,14 +781,14 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Restore Chats',
+                            '恢复对话',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Import `.agychats.json.gz`, `.json`, or single-chat exports with conflict preview.',
+                            '导入 `.agychats.json.gz`、`.json` 或单条对话导出文件，可预览冲突。',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -805,7 +805,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                   Icons.folder_open_outlined,
                                   size: 17,
                                 ),
-                                label: const Text('Restore from File…'),
+                                label: const Text('从文件恢复…'),
                               ),
                               OutlinedButton.icon(
                                 onPressed:
@@ -814,7 +814,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                                   Icons.content_paste_go,
                                   size: 17,
                                 ),
-                                label: const Text('Paste JSON Backup'),
+                                label: const Text('粘贴 JSON 备份'),
                               ),
                             ],
                           ),
@@ -836,7 +836,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'On-Device Snapshots',
+                                  '本机快照',
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -863,7 +863,7 @@ class _ChatBackupPageState extends ConsumerState<ChatBackupPage> {
                           const SizedBox(height: 8),
                           if (_snapshots.isEmpty)
                             Text(
-                              'No local snapshots yet. Tap "Save Snapshot" above to create an instant on-device restore point.',
+                              '还没有本地快照。点上方「保存快照」即可在本机创建一个即时还原点。',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -994,7 +994,7 @@ class _SnapshotRow extends StatelessWidget {
                 ),
               ),
               Text(
-                '${info.sessionCount} chats · ${info.messageCount} msgs · ${ChatBackupService.formatBytes(info.byteLength)}',
+                '${info.sessionCount} 个会话 · ${info.messageCount} 条消息 · ${ChatBackupService.formatBytes(info.byteLength)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -1014,7 +1014,7 @@ class _SnapshotRow extends StatelessWidget {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: busy ? null : onRestore,
-          child: const Text('Restore', style: TextStyle(fontSize: 12)),
+          child: const Text('恢复', style: TextStyle(fontSize: 12)),
         ),
         PopupMenuButton<String>(
           padding: EdgeInsets.zero,
@@ -1030,9 +1030,9 @@ class _SnapshotRow extends StatelessWidget {
             }
           },
           itemBuilder: (_) => const [
-            PopupMenuItem(value: 'download', child: Text('Save to Downloads')),
-            PopupMenuItem(value: 'share', child: Text('Share File')),
-            PopupMenuItem(value: 'delete', child: Text('Delete Snapshot')),
+            PopupMenuItem(value: 'download', child: Text('保存到下载目录')),
+            PopupMenuItem(value: 'share', child: Text('分享文件')),
+            PopupMenuItem(value: 'delete', child: Text('删除快照')),
           ],
         ),
       ],
@@ -1079,7 +1079,7 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
     );
 
     return AlertDialog(
-      title: const Text('Restore Preview'),
+      title: const Text('恢复预览'),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -1097,7 +1097,7 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
               ),
               const SizedBox(height: 2),
               Text(
-                'Exported ${widget.formatDateTime(widget.bundle.exportedAt)} · v${widget.bundle.appVersion} · ${widget.bundle.sessionCount} chats · ${widget.bundle.totalMessages} msgs',
+                '导出于 ${widget.formatDateTime(widget.bundle.exportedAt)} · v${widget.bundle.appVersion} · ${widget.bundle.sessionCount} 个会话 · ${widget.bundle.totalMessages} 条消息',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -1108,7 +1108,7 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
                 isExpanded: true,
                 decoration: const InputDecoration(
                   isDense: true,
-                  labelText: 'If chat already exists',
+                  labelText: '若对话已存在',
                 ),
                 items: ChatRestoreConflictMode.values
                     .map(
@@ -1144,7 +1144,7 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '${plan.newSessions} new · ${plan.updatedSessions} update · ${plan.copiedSessions} copy · ${plan.skippedSessions} skip (${plan.totalMessagesToWrite} msgs)',
+                  '新增 ${plan.newSessions} · 更新 ${plan.updatedSessions} · 复制 ${plan.copiedSessions} · 跳过 ${plan.skippedSessions}（共 ${plan.totalMessagesToWrite} 条消息）',
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSecondaryContainer,
@@ -1156,7 +1156,7 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Chats in backup (${_selectedIds.length}/${widget.bundle.entries.length})',
+                      '备份中的会话（${_selectedIds.length}/${widget.bundle.entries.length}）',
                       style: theme.textTheme.labelMedium,
                     ),
                   ),
@@ -1166,11 +1166,11 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
                         for (final e in widget.bundle.entries) e.session.id,
                       };
                     }),
-                    child: const Text('All'),
+                    child: const Text('全部'),
                   ),
                   TextButton(
                     onPressed: () => setState(() => _selectedIds.clear()),
-                    child: const Text('None'),
+                    child: const Text('无'),
                   ),
                 ],
               ),
@@ -1194,7 +1194,7 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
                         style: const TextStyle(fontSize: 12.5),
                       ),
                       subtitle: Text(
-                        '${e.messages.length} msgs · ${exists ? "Exists locally" : "New"}',
+                        '${e.messages.length} 条消息 · ${exists ? "本地已存在" : "新增"}',
                         style: const TextStyle(fontSize: 11),
                       ),
                       onChanged: (v) => setState(() {
@@ -1215,7 +1215,7 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: const Text('取消'),
         ),
         FilledButton(
           onPressed: _selectedIds.isEmpty || plan.restoredTotal == 0
@@ -1224,7 +1224,7 @@ class _RestorePreviewDialogState extends State<_RestorePreviewDialog> {
                     mode: _mode,
                     selectedIds: Set<String>.from(_selectedIds),
                   )),
-          child: Text('Restore (${plan.restoredTotal})'),
+          child: Text('恢复（${plan.restoredTotal}）'),
         ),
       ],
     );

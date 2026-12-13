@@ -61,7 +61,7 @@ class SidePanelTabs extends ConsumerWidget {
                   ),
                 ),
                 PopupMenuButton<SidePanelTabKind>(
-                  tooltip: 'New Side Tab',
+                  tooltip: '新建侧边标签',
                   icon: const Icon(Icons.add, size: 18),
                   onSelected: (kind) {
                     ref.read(sidePanelProvider.notifier).openTab(
@@ -75,28 +75,28 @@ class SidePanelTabs extends ConsumerWidget {
                   itemBuilder: (_) => const [
                     PopupMenuItem(
                       value: SidePanelTabKind.files,
-                      child: Text('Files'),
+                      child: Text('文件'),
                     ),
                     PopupMenuItem(
                       value: SidePanelTabKind.terminal,
-                      child: Text('Terminal'),
+                      child: Text('终端'),
                     ),
                     PopupMenuItem(
                       value: SidePanelTabKind.preview,
-                      child: Text('Web Preview + Console'),
+                      child: Text('网页预览 + 控制台'),
                     ),
                     PopupMenuItem(
                       value: SidePanelTabKind.browser,
-                      child: Text('Built-in Browser'),
+                      child: Text('内置浏览器'),
                     ),
                     PopupMenuItem(
                       value: SidePanelTabKind.usage,
-                      child: Text('Usage Limits'),
+                      child: Text('用量限制'),
                     ),
                   ],
                 ),
                 IconButton(
-                  tooltip: 'Hide Side Panel (Ctrl+Shift+B)',
+                  tooltip: '隐藏侧栏 (Ctrl+Shift+B)',
                   iconSize: 18,
                   onPressed: () =>
                       ref.read(sidePanelProvider.notifier).toggleSidePanel(),

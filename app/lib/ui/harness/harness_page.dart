@@ -56,7 +56,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
     Navigator.of(context).pop();
     final res = await notifier.compactThread(
       instructions:
-          'Summarize decisions, touched files, open blockers, and verified checks concisely.',
+          '简洁总结决策、改动过的文件、未解决的阻塞与已验证的检查。',
     );
     if (!res.ok) {
       messenger.showSnackBar(SnackBar(content: Text(res.message)));
@@ -70,23 +70,23 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
     final updated = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Verification Gate Command'),
+        title: const Text('验证门命令'),
         content: TextField(
           controller: ctrl,
           decoration: const InputDecoration(
-            labelText: 'Command (leave empty for auto-detect)',
-            hintText: 'e.g. flutter test',
+            labelText: '命令（留空自动检测）',
+            hintText: '例如：flutter test',
           ),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),
@@ -102,24 +102,24 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
     final desc = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add Feature Requirement'),
+        title: const Text('添加功能需求'),
         content: TextField(
           controller: ctrl,
           minLines: 2,
           maxLines: 4,
           decoration: const InputDecoration(
-            hintText: 'Describe a single verifiable feature…',
+            hintText: '描述一个可验证的功能…',
           ),
           autofocus: true,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Add'),
+            child: const Text('添加'),
           ),
         ],
       ),
@@ -148,10 +148,10 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Harness Engineering'),
+        title: const Text('Harness 工程'),
         actions: [
           IconButton(
-            tooltip: 'Refresh workspace artifacts',
+            tooltip: '刷新工作区产物',
             onPressed: harness.loading
                 ? null
                 : () => ref.read(harnessProvider.notifier).refreshWorkspace(),
@@ -182,7 +182,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Context Window Budget',
+                          '上下文窗口预算',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -224,7 +224,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                       FilledButton.tonalIcon(
                         onPressed: _compactThread,
                         icon: const Icon(Icons.compress_rounded, size: 16),
-                        label: const Text('Compact Thread'),
+                        label: const Text('压缩会话'),
                       ),
                     ],
                   ),
@@ -243,7 +243,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
                   child: Text(
-                    'Guardrails & Circuit Breakers',
+                    '防护与熔断',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -252,9 +252,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.loop_rounded, size: 20),
-                  title: const Text('Doom-Loop Circuit Breaker'),
+                  title: const Text('死循环熔断'),
                   subtitle: const Text(
-                    'Detects repeated identical calls & ping-pong cycles',
+                    '检测重复的相同调用与来回摇摆',
                   ),
                   value: harness.loopBreakerEnabled,
                   onChanged: (v) =>
@@ -264,9 +264,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.bolt_rounded, size: 20),
-                  title: const Text('Auto-Pivot Stuck Loops'),
+                  title: const Text('卡死循环自动转向'),
                   subtitle: const Text(
-                    'Stops repeated failures automatically & injects a pivot prompt',
+                    '自动阻止重复失败并注入转向提示',
                   ),
                   value: harness.autoPivotLoopEnabled,
                   onChanged: harness.loopBreakerEnabled
@@ -279,9 +279,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.savings_outlined, size: 20),
-                  title: const Text('Quota Saver Mode'),
+                  title: const Text('省配额模式'),
                   subtitle: const Text(
-                    'Adaptive 256K–800K auto-compact, Compaction effort profile & minimal MCP tools',
+                    '自适应 256K–800K 自动压缩、压缩强度配置与精简 MCP 工具',
                   ),
                   value: harness.quotaSaverEnabled,
                   onChanged: (v) =>
@@ -291,9 +291,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.alt_route_rounded, size: 20),
-                  title: const Text('Category Effort Routing'),
+                  title: const Text('按类别分配思考强度'),
                   subtitle: const Text(
-                    'Uses your configured Thinking Effort per category (Chat, Normal, Refactor, Deep, Compaction)',
+                    '按任务类别（对话、普通、重构、深度、压缩）使用你配置的思考强度',
                   ),
                   value: harness.smartRoutingEnabled,
                   onChanged: (v) =>
@@ -310,7 +310,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                           children: [
                             Expanded(
                               child: Text(
-                                'Effort Per Category',
+                                '按类别设定强度',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -328,13 +328,13 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                                   : () => ref
                                       .read(harnessProvider.notifier)
                                       .resetEffortProfile(),
-                              child: const Text('Reset defaults'),
+                              child: const Text('恢复默认'),
                             ),
                           ],
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Always obeys your active model — only Thinking Effort changes per task category (inline !low–!max tags still override).',
+                          '始终使用当前模型 —— 仅按任务类别改变思考强度（行内 !low–!max 标记仍会覆盖）。',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -371,7 +371,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                                 ),
                                 const SizedBox(width: 8),
                                 PopupMenuButton<String>(
-                                  tooltip: 'Set effort for ${cat.label}',
+                                  tooltip: '设置 ${cat.label} 的思考强度',
                                   onSelected: (value) => ref
                                       .read(harnessProvider.notifier)
                                       .setCategoryEffort(cat, value),
@@ -448,7 +448,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Inference Speed Tier',
+                        '推理速度档位',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -457,11 +457,11 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                       Text(
                         switch (settings.speedTier) {
                           InferenceSpeedTier.regular =>
-                            'Regular: Keeps your selected model & applies your Category Effort Profile',
+                            '常规：保持所选模型，并应用你的类别思考强度配置',
                           InferenceSpeedTier.fast =>
-                            'Fast: Keeps your selected model & caps Thinking Effort at Medium (Low on simple prompts)',
+                            '快速：保持所选模型，思考强度上限为中等（简单提示词用低）',
                           InferenceSpeedTier.ultrafast =>
-                            'Ultrafast: Keeps your selected model with Low Thinking Effort for fastest responses',
+                            '极速：保持所选模型，思考强度为低，响应最快',
                         },
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -492,9 +492,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.gpp_good_outlined, size: 20),
-                  title: const Text('Command & Path Safety Guard'),
+                  title: const Text('命令与路径安全守卫'),
                   subtitle: const Text(
-                    'Blocks catastrophic deletes, raw disk writes & credential overwrites (outputs >6KB offloaded)',
+                    '拦截灾难性删除、裸磁盘写入与凭据覆盖（超过 6KB 的输出转存）',
                   ),
                   value: harness.guardrailsEnabled,
                   onChanged: (v) =>
@@ -504,9 +504,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.history_rounded, size: 20),
-                  title: const Text('Pre-Turn Git Checkpoints'),
+                  title: const Text('回合前 Git 检查点'),
                   subtitle: const Text(
-                    'Captures lightweight stash snapshots asynchronously for /rewind',
+                    '为 /rewind 异步保存轻量快照',
                   ),
                   value: harness.autoCheckpointEnabled,
                   onChanged: (v) =>
@@ -516,9 +516,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.fact_check_outlined, size: 20),
-                  title: const Text('Auto-Verify After Turn'),
+                  title: const Text('回合后自动验证'),
                   subtitle: const Text(
-                    'Runs verification gate locally after code edits (zero LLM tokens on pass)',
+                    '代码修改后在本地运行验证门（通过时不消耗 LLM token）',
                   ),
                   value: harness.autoVerifyEnabled,
                   onChanged: (v) =>
@@ -528,11 +528,11 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.compress_rounded, size: 20),
-                  title: const Text('Auto-Compact History'),
+                  title: const Text('自动压缩历史'),
                   subtitle: Text(
                     (harness.smartRoutingEnabled || harness.quotaSaverEnabled)
-                        ? 'Adaptive auto-compact (256K min · up to 800K for refactors) via ${ReasoningEffort.fromString(harness.effortProfile.compaction).label} effort'
-                        : 'Automatically summarizes context when usage exceeds 80%',
+                        ? '自适应自动压缩（最低 256K · 重构可到 800K），强度：${ReasoningEffort.fromString(harness.effortProfile.compaction).label}'
+                        : '用量超过 80% 时自动总结上下文',
                   ),
                   value: harness.autoCompactEnabled,
                   onChanged: (v) =>
@@ -546,7 +546,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Quota Saver Auto-Compact Cap',
+                          '省配额模式的自动压缩上限',
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -557,10 +557,10 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                           runSpacing: 6,
                           children: [
                             for (final opt in const [
-                              (tokens: 0, label: 'Auto (256K–800K)'),
-                              (tokens: 160000, label: '160K Balanced'),
-                              (tokens: 128000, label: '128K Aggressive'),
-                              (tokens: 96000, label: '96K Ultra'),
+                              (tokens: 0, label: '自动 (256K–800K)'),
+                              (tokens: 160000, label: '160K 均衡'),
+                              (tokens: 128000, label: '128K 激进'),
+                              (tokens: 96000, label: '96K 极致'),
                             ])
                               ChoiceChip(
                                 visualDensity: VisualDensity.compact,
@@ -580,9 +580,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.data_object_rounded, size: 20),
-                  title: const Text('Tool Output Variables (\$var)'),
+                  title: const Text('工具输出变量（\$var）'),
                   subtitle: const Text(
-                    'Stores large tool outputs as \$v_* variables so agents pass data by reference instead of re-typing tokens',
+                    '把较大的工具输出存为 \$v_* 变量，让智能体按引用传数据，而不是重复消耗令牌',
                   ),
                   value: harness.toolVariablesEnabled,
                   onChanged: (v) => ref
@@ -593,9 +593,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 SwitchListTile.adaptive(
                   dense: true,
                   secondary: const Icon(Icons.account_tree_outlined, size: 20),
-                  title: const Text('Smart Repo Map Context'),
+                  title: const Text('智能仓库地图上下文'),
                   subtitle: const Text(
-                    'Injects structural class/function symbols on new sessions to save tokens',
+                    '新会话注入结构化的类/函数符号以节省 token',
                   ),
                   value: harness.repoMapEnabled,
                   onChanged: (v) =>
@@ -605,11 +605,11 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.map_outlined, size: 20),
-                  title: const Text('Preview Repo Map'),
+                  title: const Text('预览仓库地图'),
                   subtitle: Text(
                     harness.repoMapPreview.isEmpty
-                        ? 'Tap to scan workspace symbols'
-                        : '${harness.repoMapPreview.split('\n').length} lines indexed',
+                        ? '点击扫描工作区符号'
+                        : '已索引 ${harness.repoMapPreview.split('\n').length} 行',
                   ),
                   trailing: const Icon(Icons.play_arrow_rounded, size: 20),
                   onTap: () => _showRepoMapDialog(context),
@@ -618,9 +618,9 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.verified_outlined, size: 20),
-                  title: const Text('Verification Gate'),
+                  title: const Text('验证门'),
                   subtitle: Text(
-                    verifyCmd ?? 'Not detected (tap to set custom command)',
+                    verifyCmd ?? '未检测到（点击设置自定义命令）',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -644,14 +644,14 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                     children: [
                       const Expanded(
                         child: Text(
-                          'Lifecycle Hooks (PreToolUse / PostToolUse)',
+                          '生命周期钩子（PreToolUse / PostToolUse）',
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                       TextButton.icon(
                         onPressed: () => _promptAddHookDialog(context),
                         icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Add Hook'),
+                        label: const Text('添加钩子'),
                       ),
                     ],
                   ),
@@ -693,14 +693,14 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Multi-Session Harness Topologies',
+                    '多会话 Harness 拓扑',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Structured Initializer → Incremental Coder → Adversarial Evaluator workflow stored in `.agy-harness/`.',
+                    '在 `.agy-harness/` 中保存的「结构化初始化 → 增量编码 → 对抗评估」流程。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -711,8 +711,8 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                       controller: _goalCtrl,
                       decoration: const InputDecoration(
                         isDense: true,
-                        labelText: 'Project / Milestone Goal',
-                        hintText: 'e.g. Implement OAuth login & add tests',
+                        labelText: '项目 / 里程碑目标',
+                        hintText: '例如：实现 OAuth 登录并补充测试',
                       ),
                     ),
                   ],
@@ -725,19 +725,19 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                         FilledButton.icon(
                           onPressed: () async {
                             final goal = _goalCtrl.text.trim().isEmpty
-                                ? 'Deliver verified milestone cleanly'
+                                ? '干净地交付已验证的里程碑'
                                 : _goalCtrl.text.trim();
                             await ref
                                 .read(harnessProvider.notifier)
                                 .initializeWorkspace(goal);
                           },
                           icon: const Icon(Icons.playlist_add_check, size: 18),
-                          label: const Text('Init .agy-harness'),
+                          label: const Text('初始化 .agy-harness'),
                         ),
                       FilledButton.tonalIcon(
                         onPressed: () {
                           final goal = _goalCtrl.text.trim().isEmpty
-                              ? 'Inspect codebase and scaffold verifiable feature ledger'
+                              ? '检查代码库并搭建可验证的功能账本'
                               : _goalCtrl.text.trim();
                           _sendAgentPrompt(
                             HarnessWorkspaceTemplates.buildInitializerPrompt(
@@ -747,7 +747,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                           );
                         },
                         icon: const Icon(Icons.rocket_launch_outlined, size: 17),
-                        label: const Text('Run Initializer Agent'),
+                        label: const Text('运行初始化智能体'),
                       ),
                       FilledButton.tonalIcon(
                         onPressed: () => _sendAgentPrompt(
@@ -759,8 +759,8 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                         icon: const Icon(Icons.play_arrow_rounded, size: 18),
                         label: Text(
                           harness.nextPendingFeature != null
-                              ? 'Next: ${harness.nextPendingFeature!.id}'
-                              : 'Next Feature Turn',
+                              ? '下一个：${harness.nextPendingFeature!.id}'
+                              : '下一功能回合',
                         ),
                       ),
                       OutlinedButton.icon(
@@ -771,7 +771,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                           ),
                         ),
                         icon: const Icon(Icons.policy_outlined, size: 17),
-                        label: const Text('Adversarial Diff Review'),
+                        label: const Text('对抗式差异审查'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () {
@@ -783,7 +783,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                           );
                         },
                         icon: const Icon(Icons.autorenew_rounded, size: 17),
-                        label: const Text('RSI Loop (/rsi)'),
+                        label: const Text('RSI 循环 (/rsi)'),
                       ),
                     ],
                   ),
@@ -807,7 +807,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Feature Ledger (${counts.passed}/${counts.total})',
+                          '功能账本（${counts.passed}/${counts.total}）',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -816,7 +816,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                       TextButton.icon(
                         onPressed: _promptAddFeature,
                         icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Add'),
+                        label: const Text('添加'),
                       ),
                     ],
                   ),
@@ -824,7 +824,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Text(
-                        'No `.agy-harness/feature_list.json` found in active workspace yet.',
+                        '当前工作区还没有 `.agy-harness/feature_list.json`。',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -869,7 +869,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Session Handoff Log (progress.txt)',
+                      '会话交接日志（progress.txt）',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -898,13 +898,13 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Smart Context Repo Map'),
+        title: const Text('智能上下文仓库地图'),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(
             child: SelectableText(
               mapText.isEmpty
-                  ? 'No supported source files found in active workspace.'
+                  ? '当前工作区没有找到可分析的源码文件。'
                   : mapText,
               style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
             ),
@@ -913,7 +913,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+            child: const Text('关闭'),
           ),
         ],
       ),
@@ -932,7 +932,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
-          title: const Text('Add Lifecycle Hook'),
+          title: const Text('添加生命周期钩子'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -940,22 +940,22 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 TextField(
                   controller: nameCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Hook Name',
-                    hintText: 'e.g. Block secrets or Auto-format',
+                    labelText: '钩子名称',
+                    hintText: '例如：拦截密钥、自动格式化',
                   ),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<LifecycleHookPhase>(
                   value: phase,
-                  decoration: const InputDecoration(labelText: 'Phase'),
+                  decoration: const InputDecoration(labelText: '阶段'),
                   items: const [
                     DropdownMenuItem(
                       value: LifecycleHookPhase.preToolUse,
-                      child: Text('PreToolUse'),
+                      child: Text('工具调用前（PreToolUse）'),
                     ),
                     DropdownMenuItem(
                       value: LifecycleHookPhase.postToolUse,
-                      child: Text('PostToolUse'),
+                      child: Text('工具调用后（PostToolUse）'),
                     ),
                   ],
                   onChanged: (v) {
@@ -972,11 +972,11 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: toolMatcher,
-                  decoration: const InputDecoration(labelText: 'Tool Matcher'),
+                  decoration: const InputDecoration(labelText: '工具匹配'),
                   items: const [
                     DropdownMenuItem(value: 'write_file', child: Text('write_file')),
                     DropdownMenuItem(value: 'shell', child: Text('shell')),
-                    DropdownMenuItem(value: '*', child: Text('All (*)')),
+                    DropdownMenuItem(value: '*', child: Text('全部 (*)')),
                   ],
                   onChanged: (v) {
                     if (v != null) setDialog(() => toolMatcher = v);
@@ -986,8 +986,8 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                 TextField(
                   controller: patternCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Path / Pattern (comma-separated)',
-                    hintText: '*.env,*.jks or *.dart',
+                    labelText: '路径 / 模式（逗号分隔）',
+                    hintText: '*.env、*.jks 或 *.dart',
                   ),
                 ),
                 if (action == LifecycleHookAction.command) ...[
@@ -995,7 +995,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                   TextField(
                     controller: cmdCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Shell Command ({file} placeholder)',
+                      labelText: 'Shell 命令（{file} 占位符）',
                       hintText: 'dart format {file}',
                     ),
                   ),
@@ -1006,11 +1006,11 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Add'),
+              child: const Text('添加'),
             ),
           ],
         ),
@@ -1033,7 +1033,7 @@ class _HarnessPageState extends ConsumerState<HarnessPage> {
                   ? cmdCtrl.text.trim()
                   : '',
               reason: action == LifecycleHookAction.block
-                  ? 'Blocked by PreToolUse hook "${nameCtrl.text.trim()}".'
+                  ? '被 PreToolUse 钩子拦截："${nameCtrl.text.trim()}"。'
                   : '',
             ),
           );

@@ -22,10 +22,10 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Phone Control & SafetyGate'),
+        title: const Text('手机操控与安全门'),
         actions: [
           IconButton(
-            tooltip: 'Refresh status',
+            tooltip: '刷新状态',
             onPressed: () => ref.read(phoneProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh),
           ),
@@ -54,8 +54,8 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                       Expanded(
                         child: Text(
                           phone.status.accessibilityConnected
-                              ? 'Accessibility Service Connected'
-                              : 'Accessibility Service Disabled',
+                              ? '无障碍服务已连接'
+                              : '无障碍服务已停用',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -65,18 +65,18 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                         onPressed: () => ref
                             .read(phoneProvider.notifier)
                             .openAccessibilitySettings(),
-                        child: const Text('Android Settings'),
+                        child: const Text('Android 设置'),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Enable AI Phone Control'),
+                    title: const Text('启用 AI 手机操控'),
                     subtitle: Text(
                       phone.status.mcpPort != null
-                          ? 'Local Phone MCP listening on 127.0.0.1:${phone.status.mcpPort}'
-                          : 'Allows Antigravity agents to read screen UI and tap/type',
+                          ? '本机手机 MCP 正在监听 127.0.0.1:${phone.status.mcpPort}'
+                          : '允许 Antigravity 智能体读取屏幕界面并点击/输入',
                     ),
                     value: phone.status.enabled,
                     onChanged: (v) =>
@@ -84,9 +84,9 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                   ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Strict SafetyGate Protection'),
+                    title: const Text('严格安全门保护'),
                     subtitle: const Text(
-                      'Blocks banking, payment, password managers, and system security screens by default',
+                      '默认拦截银行、支付、密码管理器与系统安全界面',
                     ),
                     value: phone.status.safetyGateStrict,
                     onChanged: (v) =>
@@ -102,7 +102,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                           }
                         : null,
                     icon: const Icon(Icons.account_tree_outlined),
-                    label: const Text('Test Screen Tree Inspection'),
+                    label: const Text('测试屏幕树检查'),
                   ),
                 ],
               ),
@@ -133,7 +133,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Device Gateway & Hardware Tools',
+                          '设备网关与硬件工具',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -143,15 +143,15 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                         visualDensity: VisualDensity.compact,
                         label: Text(
                           phone.status.shizukuAvailable
-                              ? 'Shizuku rish ready'
-                              : 'Standard user',
+                              ? 'Shizuku rish 就绪'
+                              : '标准用户',
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Exposes 11 MCP tools to Antigravity agents: screen, tap, type, telemetry, notify, clipboard, flashlight torch, vibrate, toast, browser URL, and Shizuku rish.',
+                    '向 Antigravity 智能体提供 11 个 MCP 工具：屏幕、点击、输入、遥测、通知、剪贴板、手电筒、振动、Toast、浏览器 URL 与 Shizuku rish。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -166,19 +166,19 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                           Chip(
                             visualDensity: VisualDensity.compact,
                             label: Text(
-                              'Battery ${phone.deviceInfo['battery']}%${phone.deviceInfo['charging'] == true ? ' (charging)' : ''}',
+                              '电量 ${phone.deviceInfo['battery']}%${phone.deviceInfo['charging'] == true ? '（充电中）' : ''}',
                             ),
                           ),
                         if (phone.deviceInfo['network'] != null)
                           Chip(
                             visualDensity: VisualDensity.compact,
-                            label: Text('Net: ${phone.deviceInfo['network']}'),
+                            label: Text('网络：${phone.deviceInfo['network']}'),
                           ),
                         if (phone.deviceInfo['storageFreeMb'] != null)
                           Chip(
                             visualDensity: VisualDensity.compact,
                             label: Text(
-                              'Free: ${phone.deviceInfo['storageFreeMb']} MB',
+                              '可用：${phone.deviceInfo['storageFreeMb']} MB',
                             ),
                           ),
                       ],
@@ -198,20 +198,20 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                               : Icons.flashlight_off_rounded,
                           size: 16,
                         ),
-                        label: Text(phone.torchOn ? 'Torch Off' : 'Torch On'),
+                        label: Text(phone.torchOn ? '关闭手电筒' : '打开手电筒'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => PhoneBridge.instance.vibrate(durationMs: 70),
                         icon: const Icon(Icons.vibration, size: 16),
-                        label: const Text('Vibrate'),
+                        label: const Text('振动'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => PhoneBridge.instance.postNotification(
                           title: 'Antigravity Go',
-                          message: 'Phone Gateway notification check succeeded.',
+                          message: '手机网关通知检查通过。',
                         ),
                         icon: const Icon(Icons.notifications_active_outlined, size: 16),
-                        label: const Text('Test Notify'),
+                        label: const Text('测试通知'),
                       ),
                       if (phone.status.shizukuAvailable) ...[
                         OutlinedButton.icon(
@@ -225,7 +225,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                             }
                           },
                           icon: const Icon(Icons.admin_panel_settings_outlined, size: 16),
-                          label: const Text('Shizuku id'),
+                          label: const Text('Shizuku 用户 ID'),
                         ),
                         OutlinedButton.icon(
                           onPressed: () async {
@@ -240,7 +240,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                             }
                           },
                           icon: const Icon(Icons.article_outlined, size: 16),
-                          label: const Text('Logcat'),
+                          label: const Text('日志抓取'),
                         ),
                         OutlinedButton.icon(
                           onPressed: () async {
@@ -254,7 +254,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                             }
                           },
                           icon: const Icon(Icons.view_quilt_outlined, size: 16),
-                          label: const Text('UI Dump'),
+                          label: const Text('界面导出'),
                         ),
                       ],
                     ],
@@ -282,7 +282,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                     children: [
                       const Expanded(
                         child: Text(
-                          'Phone Control Self-Check',
+                          '手机操控自检',
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -290,7 +290,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                         onPressed: () =>
                             ref.read(phoneProvider.notifier).runSelfCheck(),
                         icon: const Icon(Icons.fact_check_outlined, size: 16),
-                        label: const Text('Run Self-Check'),
+                        label: const Text('运行自检'),
                       ),
                     ],
                   ),
@@ -301,19 +301,19 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                       runSpacing: 6,
                       children: [
                         _CheckPill(
-                          label: 'Accessibility',
+                          label: '无障碍',
                           ok: phone.selfCheck!.accessibilityConnected,
                         ),
                         _CheckPill(
-                          label: 'Notifications',
+                          label: '通知',
                           ok: phone.selfCheck!.notificationsGranted,
                         ),
                         _CheckPill(
-                          label: 'All Files Storage',
+                          label: '所有文件存储',
                           ok: phone.selfCheck!.storageGranted,
                         ),
                         _CheckPill(
-                          label: 'Battery Unrestricted',
+                          label: '电池不受限制',
                           ok: phone.selfCheck!.batteryOptimizationIgnored,
                         ),
                         _CheckPill(
@@ -323,7 +323,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                         _CheckPill(
                           label: phone.selfCheck!.mcpPort != null
                               ? 'MCP :${phone.selfCheck!.mcpPort}'
-                              : 'MCP Loopback',
+                              : 'MCP 回环',
                           ok: phone.selfCheck!.mcpRunning,
                         ),
                       ],
@@ -345,19 +345,19 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                     children: [
                       const Expanded(
                         child: Text(
-                          'Per-App Rules',
+                          '单应用规则',
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                       TextButton.icon(
                         onPressed: () => _showAddRuleDialog(context),
                         icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Add Rule'),
+                        label: const Text('添加规则'),
                       ),
                     ],
                   ),
                   Text(
-                    'Override SafetyGate per Android package (Allow, Confirm, or Block). Sensitive password fields stay protected.',
+                    '按 Android 包名覆盖 SafetyGate（允许、确认或阻止）。敏感密码输入框始终受保护。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -369,10 +369,10 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         title: Text(entry.key),
-                        subtitle: Text('Mode: ${entry.value}'),
+                        subtitle: Text('模式：${entry.value}'),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline, size: 18),
-                          tooltip: 'Remove rule',
+                          tooltip: '移除规则',
                           onPressed: () => ref
                               .read(phoneProvider.notifier)
                               .setAppRule(entry.key, null),
@@ -388,7 +388,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
             children: [
               Expanded(
                 child: Text(
-                  'Recent Phone Actions',
+                  '最近的手机操作',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -399,7 +399,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
                   onPressed: () =>
                       ref.read(phoneProvider.notifier).clearActionLog(),
                   icon: const Icon(Icons.clear_all, size: 16),
-                  label: const Text('Clear'),
+                  label: const Text('清空'),
                 ),
             ],
           ),
@@ -407,7 +407,7 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
           if (phone.actions.isEmpty)
             const Card(
               child: ListTile(
-                title: Text('No phone control actions recorded yet'),
+                title: Text('还没有记录到手机操控动作'),
               ),
             ),
           for (final a in phone.actions)
@@ -435,25 +435,25 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setStateDialog) => AlertDialog(
-          title: const Text('Add Per-App Safety Rule'),
+          title: const Text('添加单应用安全规则'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: pkgController,
                 decoration: const InputDecoration(
-                  labelText: 'Package name or token',
-                  hintText: 'e.g. com.whatsapp',
+                  labelText: '包名或 token',
+                  hintText: '例如：com.whatsapp',
                 ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: mode,
-                decoration: const InputDecoration(labelText: 'Action policy'),
+                decoration: const InputDecoration(labelText: '行为策略'),
                 items: const [
-                  DropdownMenuItem(value: 'allow', child: Text('Allow')),
-                  DropdownMenuItem(value: 'confirm', child: Text('Confirm')),
-                  DropdownMenuItem(value: 'block', child: Text('Block')),
+                  DropdownMenuItem(value: 'allow', child: Text('允许')),
+                  DropdownMenuItem(value: 'confirm', child: Text('确认')),
+                  DropdownMenuItem(value: 'block', child: Text('拦截')),
                 ],
                 onChanged: (v) {
                   if (v != null) setStateDialog(() => mode = v);
@@ -464,11 +464,11 @@ class _PhoneControlPageState extends ConsumerState<PhoneControlPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Save'),
+              child: const Text('保存'),
             ),
           ],
         ),

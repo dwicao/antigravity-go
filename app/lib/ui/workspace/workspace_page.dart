@@ -82,13 +82,13 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
               cacheWidth: 1200,
               fit: BoxFit.contain,
               errorBuilder: (_, _, _) =>
-                  const Text('Unable to preview image file.'),
+                  const Text('无法预览图片文件。'),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Close'),
+              child: const Text('关闭'),
             ),
           ],
         ),
@@ -132,7 +132,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
             if (!isBinary && !editing)
               TextButton(
                 onPressed: () => setLocal(() => editing = true),
-                child: const Text('Edit'),
+                child: const Text('编辑'),
               ),
             if (editing)
               FilledButton(
@@ -145,17 +145,17 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(ok ? 'Saved $name' : 'Failed to save $name'),
+                        content: Text(ok ? '已保存 $name' : '保存 $name 失败'),
                       ),
                     );
                     await _loadDir(_currentPath);
                   }
                 },
-                child: const Text('Save'),
+                child: const Text('保存'),
               ),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Close'),
+              child: const Text('关闭'),
             ),
           ],
         ),
@@ -170,23 +170,23 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(isDir ? 'New Folder' : 'New File'),
+        title: Text(isDir ? '新建文件夹' : '新建文件'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           decoration: InputDecoration(
-            labelText: isDir ? 'Folder name' : 'File name',
+            labelText: isDir ? '文件夹名称' : '文件名',
             hintText: isDir ? 'src' : 'notes.md',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Create'),
+            child: const Text('创建'),
           ),
         ],
       ),
@@ -200,7 +200,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     if (mounted) {
       if (!ok) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to create $name')),
+          SnackBar(content: Text('创建 $name 失败')),
         );
       }
       await _loadDir(_currentPath);
@@ -211,16 +211,16 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Delete $name?'),
-        content: Text('This will permanently delete `$path`.'),
+        title: Text('删除 $name？'),
+        content: Text('这会永久删除 `$path`。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: const Text('删除'),
           ),
         ],
       ),
@@ -251,7 +251,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
       appBar: AppBar(
         title: Text(
           _currentPath.isEmpty
-              ? 'Workspace Explorer'
+              ? '工作区浏览'
               : _currentPath.split('/').last.isEmpty
                   ? '/'
                   : _currentPath.split('/').last,
@@ -259,7 +259,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
         actions: [
           if (_currentPath.isNotEmpty)
             PopupMenuButton<String>(
-              tooltip: 'Folder actions',
+              tooltip: '文件夹操作',
               onSelected: (action) async {
                 if (action == 'new_file') {
                   await _createEntry(isDir: false);
@@ -273,28 +273,28 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                       );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Active project set to $_currentPath')),
+                      SnackBar(content: Text('当前项目已设为 $_currentPath')),
                     );
                   }
                 }
               },
               itemBuilder: (_) => const [
-                PopupMenuItem(value: 'new_file', child: Text('New File')),
-                PopupMenuItem(value: 'new_dir', child: Text('New Folder')),
+                PopupMenuItem(value: 'new_file', child: Text('新建文件')),
+                PopupMenuItem(value: 'new_dir', child: Text('新建文件夹')),
                 PopupMenuItem(
                   value: 'use_project',
-                  child: Text('Use Folder as Active Project'),
+                  child: Text('将文件夹设为当前项目'),
                 ),
               ],
             ),
           if (_currentPath.isNotEmpty && _currentPath != '/')
             IconButton(
-              tooltip: 'Parent folder',
+              tooltip: '上级文件夹',
               onPressed: _navigateUp,
               icon: const Icon(Icons.arrow_upward),
             ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: '刷新',
             onPressed: () => _loadDir(_currentPath),
             icon: const Icon(Icons.refresh),
           ),
@@ -316,14 +316,14 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
-                      'All Files Access is not granted yet. Enable it to browse /storage/emulated/0 and Downloads.',
+                      '还没有「所有文件访问」权限。开启后才能浏览 /storage/emulated/0 与「下载」。',
                     ),
                   ),
                   FilledButton.tonal(
                     onPressed: () => ref
                         .read(permissionsProvider.notifier)
                         .requestAllFilesAccess(),
-                    child: const Text('Grant Access'),
+                    child: const Text('授予访问权限'),
                   ),
                 ],
               ),
@@ -336,13 +336,13 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 children: [
                   ActionChip(
                     avatar: const Icon(Icons.terminal, size: 16),
-                    label: const Text('App Workspace'),
+                    label: const Text('应用工作区'),
                     onPressed: () => _loadDir(runtimeRoot),
                   ),
                   const SizedBox(width: 8),
                   ActionChip(
                     avatar: const Icon(Icons.sd_storage_outlined, size: 16),
-                    label: const Text('Internal Storage'),
+                    label: const Text('内置存储'),
                     onPressed: () async {
                       if (!allFilesAccess) {
                         await ref
@@ -355,7 +355,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                   const SizedBox(width: 8),
                   ActionChip(
                     avatar: const Icon(Icons.download_outlined, size: 16),
-                    label: const Text('Downloads'),
+                    label: const Text('下载'),
                     onPressed: () async {
                       if (!allFilesAccess) {
                         await ref
@@ -375,7 +375,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
               onChanged: (v) => setState(() => _searchQuery = v),
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search, size: 18),
-                hintText: 'Filter files in folder…',
+                hintText: '筛选文件夹内文件…',
                 isDense: true,
               ),
             ),
@@ -401,7 +401,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                 : visibleEntries.isEmpty
                     ? const Center(
                         child: Text(
-                          'Folder is empty, runtime not installed, or All Files Access is required.',
+                          '文件夹为空、运行时未安装，或需要「所有文件访问权限」。',
                           textAlign: TextAlign.center,
                         ),
                       )
@@ -425,7 +425,7 @@ class _WorkspacePageState extends ConsumerState<WorkspacePage> {
                               subtitle: Text(item['size'] ?? ''),
                               trailing: IconButton(
                                 icon: const Icon(Icons.delete_outline, size: 18),
-                                tooltip: 'Delete',
+                                tooltip: '删除',
                                 onPressed: () => _deleteEntry(path, name),
                               ),
                               onTap: () => isDir

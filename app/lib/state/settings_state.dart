@@ -33,32 +33,32 @@ enum InferenceSpeedTier {
 /// preset and `agy --mode` so conflicting/duplicate pills aren't shown.
 enum AgentComposerMode {
   autoDev(
-    label: 'Auto-Dev',
-    description: 'Runs continuously except destructive commands',
+    label: '自动开发',
+    description: '除破坏性命令外持续运行',
     permissionPreset: AntigravityPermissionPreset.turbo,
     executionMode: 'default',
   ),
   acceptEdits(
-    label: 'Accept Edits',
-    description: 'Auto-approves file edits, asks before commands',
+    label: '接受修改',
+    description: '自动批准文件修改，执行命令前询问',
     permissionPreset: AntigravityPermissionPreset.standard,
     executionMode: 'accept-edits',
   ),
   standard(
-    label: 'Standard',
-    description: 'Auto-read; asks before file edits & commands',
+    label: '标准',
+    description: '自动读取；文件修改与命令执行前询问',
     permissionPreset: AntigravityPermissionPreset.standard,
     executionMode: 'default',
   ),
   planOnly(
-    label: 'Plan / Ask Only',
-    description: 'Read-only planning; asks before edits & commands',
+    label: '仅规划 / 仅询问',
+    description: '只读规划；修改与命令前询问',
     permissionPreset: AntigravityPermissionPreset.requestReview,
     executionMode: 'plan',
   ),
   autoSandbox(
-    label: 'Auto (Sandbox)',
-    description: 'Uses remote host OS terminal sandbox',
+    label: '自动（沙箱）',
+    description: '使用远程主机系统终端沙箱',
     permissionPreset: AntigravityPermissionPreset.auto,
     executionMode: 'auto',
   );
@@ -108,7 +108,7 @@ class AppSettings {
     this.notifyOnTurnComplete = true,
     this.notifyOnApproval = true,
     this.notifyBackgroundOnly = true,
-    this.localeCode = 'en',
+    this.localeCode = 'zh',
     this.speedTier = InferenceSpeedTier.regular,
     this.useG1Credits = false,
     this.permissionPreset = AntigravityPermissionPreset.turbo,
@@ -268,7 +268,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
       ),
       localeCode: _dirtyKeys.contains('agy_locale')
           ? state.localeCode
-          : (prefs.getString('agy_locale') ?? 'en'),
+          : (prefs.getString('agy_locale') ?? 'zh'),
       speedTier: _dirtyKeys.contains('agy_speed_tier')
           ? state.speedTier
           : InferenceSpeedTier.values.firstWhere(

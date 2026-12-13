@@ -143,7 +143,7 @@ class OverviewPanel extends ConsumerWidget {
                     size: 18, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Overview',
+                  '概览',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -152,7 +152,7 @@ class OverviewPanel extends ConsumerWidget {
                 if (onClose != null)
                   IconButton(
                     iconSize: 18,
-                    tooltip: 'Close Overview',
+                    tooltip: '关闭概览',
                     onPressed: onClose,
                     icon: const Icon(Icons.close),
                   ),
@@ -173,8 +173,8 @@ class OverviewPanel extends ConsumerWidget {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.difference_outlined, size: 18),
-                          title: const Text('Files Changed (Diff)'),
-                          subtitle: const Text('Git uncommitted changes & diffs'),
+                          title: const Text('变更文件（差异）'),
+                          subtitle: const Text('Git 未提交变更与差异'),
                           trailing: const Icon(Icons.chevron_right, size: 18),
                           onTap: () {
                             onClose?.call();
@@ -189,14 +189,14 @@ class OverviewPanel extends ConsumerWidget {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.folder_outlined, size: 18),
-                          title: const Text('Files'),
-                          subtitle: const Text('Project & device storage tree'),
+                          title: const Text('文件'),
+                          subtitle: const Text('项目与设备存储树'),
                           trailing: const Icon(Icons.chevron_right, size: 18),
                           onTap: () => openSideTab(
                             const SidePanelTab(
                               id: 'files',
                               kind: SidePanelTabKind.files,
-                              title: 'Files',
+                              title: '文件',
                             ),
                           ),
                         ),
@@ -204,14 +204,14 @@ class OverviewPanel extends ConsumerWidget {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.terminal, size: 18),
-                          title: const Text('Terminal'),
-                          subtitle: const Text('Integrated shell & agy TUI'),
+                          title: const Text('终端'),
+                          subtitle: const Text('内置 shell 与 agy TUI'),
                           trailing: const Icon(Icons.chevron_right, size: 18),
                           onTap: () => openSideTab(
                             const SidePanelTab(
                               id: 'terminal',
                               kind: SidePanelTabKind.terminal,
-                              title: 'Terminal',
+                              title: '终端',
                             ),
                           ),
                         ),
@@ -219,14 +219,14 @@ class OverviewPanel extends ConsumerWidget {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.public, size: 18),
-                          title: const Text('Browser'),
-                          subtitle: const Text('Built-in browser & Remote Control'),
+                          title: const Text('浏览器'),
+                          subtitle: const Text('内置浏览器与远程控制'),
                           trailing: const Icon(Icons.chevron_right, size: 18),
                           onTap: () => openSideTab(
                             const SidePanelTab(
                               id: 'browser',
                               kind: SidePanelTabKind.browser,
-                              title: 'Browser',
+                              title: '浏览器',
                             ),
                           ),
                         ),
@@ -234,9 +234,9 @@ class OverviewPanel extends ConsumerWidget {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.engineering_outlined, size: 18),
-                          title: const Text('Harness Engineering'),
+                          title: const Text('Harness 工程'),
                           subtitle: Text(
-                            'Context $ctxPercentage%, loop guard, /rewind & ledger',
+                            '上下文 $ctxPercentage%，循环保护，/rewind 与账本',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -289,8 +289,8 @@ class OverviewPanel extends ConsumerWidget {
                                 Expanded(
                                   child: Text(
                                     bgTasks.isEmpty
-                                        ? 'Background Tasks'
-                                        : 'Background Tasks (${bgTasks.length})',
+                                        ? '后台任务'
+                                        : '后台任务（${bgTasks.length}）',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelLarge?.copyWith(
@@ -305,7 +305,7 @@ class OverviewPanel extends ConsumerWidget {
                             const SizedBox(height: 6),
                             if (bgTasks.isEmpty)
                               Text(
-                                'No active background tasks',
+                                '没有运行中的后台任务',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -338,7 +338,7 @@ class OverviewPanel extends ConsumerWidget {
                                             minWidth: 24,
                                             minHeight: 24,
                                           ),
-                                          tooltip: 'Force stop task',
+                                          tooltip: '强制停止任务',
                                           onPressed: () => ref
                                               .read(chatProvider.notifier)
                                               .forceStopTask(
@@ -370,7 +370,7 @@ class OverviewPanel extends ConsumerWidget {
                                                 .selectSession(task.sessionId!);
                                             onClose?.call();
                                           },
-                                          child: const Text('Open'),
+                                          child: const Text('打开'),
                                         ),
                                     ],
                                   ),
@@ -404,7 +404,7 @@ class OverviewPanel extends ConsumerWidget {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'Quotas & Limits',
+                                    '配额与限制',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelLarge?.copyWith(
@@ -426,12 +426,12 @@ class OverviewPanel extends ConsumerWidget {
                                       if (usage.weeklyRemaining != null)
                                         'Weekly: ${formatQuotaPct(usage.weeklyRemaining!)} left (${formatQuotaPct(100.0 - usage.weeklyRemaining!)} used${usage.weeklyResetAt != null ? ", ${formatResetCountdown(usage.weeklyResetAt!)}" : (usage.weeklyResetText != null ? ", ${usage.weeklyResetText}" : "")})',
                                     ].join(' · ')
-                                  : '5h: ${usage.fiveHourLedgerTotal} tok · 7d: ${usage.weeklyLedgerTotal} tok',
+                                  : '5 小时：${usage.fiveHourLedgerTotal} 令牌 · 7 天：${usage.weeklyLedgerTotal} 令牌',
                               style: theme.textTheme.bodySmall,
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Argon · Neon/Carbon · Hydrogen · Claude & GPT',
+                              'Argon · Neon/Carbon · Hydrogen · Claude 与 GPT',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -446,7 +446,7 @@ class OverviewPanel extends ConsumerWidget {
                   // Artifacts Section
                   if (artifacts.isNotEmpty) ...[
                     Text(
-                      'Artifacts (${artifacts.length})',
+                      '产物（${artifacts.length}）',
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -460,7 +460,7 @@ class OverviewPanel extends ConsumerWidget {
                           dense: true,
                           leading: const Icon(Icons.article_outlined, size: 18),
                           title: Text(
-                            'Artifact #${i + 1}',
+                            '产物 #${i + 1}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -473,7 +473,7 @@ class OverviewPanel extends ConsumerWidget {
                             SidePanelTab(
                               id: 'artifact-${artifacts[i].id}',
                               kind: SidePanelTabKind.artifact,
-                              title: 'Artifact #${i + 1}',
+                              title: '产物 #${i + 1}',
                               content: artifacts[i].text,
                             ),
                           ),
@@ -485,7 +485,7 @@ class OverviewPanel extends ConsumerWidget {
                   // Modified Files Section
                   if (modifiedFiles.isNotEmpty) ...[
                     Text(
-                      'Modified / Referenced Files (${modifiedFiles.length})',
+                      '修改 / 引用的文件（${modifiedFiles.length}）',
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -525,7 +525,7 @@ class OverviewPanel extends ConsumerWidget {
 
                   // Tool Steps & Phone Control Summary
                   Text(
-                    'Device & Policy',
+                    '设备与策略',
                     style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -539,22 +539,22 @@ class OverviewPanel extends ConsumerWidget {
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.security, size: 18),
-                          title: Text('Preset: ${settings.presetLabel}'),
+                          title: Text('预设：${settings.presetLabel}'),
                           subtitle: Text(
                             settings.allowNonWorkspaceAccess
-                                ? 'Non-workspace file access: Allowed'
-                                : 'Non-workspace file access: Restricted',
+                                ? '非工作区文件访问：已允许'
+                                : '非工作区文件访问：已限制',
                           ),
                         ),
                         const Divider(height: 1),
                         ListTile(
                           dense: true,
                           leading: const Icon(Icons.touch_app_outlined, size: 18),
-                          title: const Text('Phone Control'),
+                          title: const Text('手机操控'),
                           subtitle: Text(
                             accessibilityConnected
-                                ? 'Accessibility connected'
-                                : 'Accessibility off',
+                                ? '无障碍已连接'
+                                : '无障碍已关闭',
                           ),
                           trailing: const Icon(Icons.chevron_right, size: 18),
                           onTap: () => Navigator.of(context).push(

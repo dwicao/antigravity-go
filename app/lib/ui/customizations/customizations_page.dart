@@ -37,10 +37,10 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Customizations'),
+        title: const Text('自定义'),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'New AGENTS.md or SKILL.md',
+            tooltip: '新建 AGENTS.md 或 SKILL.md',
             icon: const Icon(Icons.add),
             onSelected: (action) {
               if (action == 'load_skill') {
@@ -63,7 +63,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 child: ListTile(
                   dense: true,
                   leading: Icon(Icons.upload_file_rounded),
-                  title: Text('Load SKILL.md from file'),
+                  title: Text('从文件载入 SKILL.md'),
                 ),
               ),
               PopupMenuItem(
@@ -71,7 +71,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 child: ListTile(
                   dense: true,
                   leading: Icon(Icons.psychology_outlined),
-                  title: Text('New Skill (SKILL.md)'),
+                  title: Text('新建技能（SKILL.md）'),
                 ),
               ),
               PopupMenuItem(
@@ -79,7 +79,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 child: ListTile(
                   dense: true,
                   leading: Icon(Icons.extension_outlined),
-                  title: Text('Add HTTP/SSE MCP Server'),
+                  title: Text('添加 HTTP/SSE MCP 服务器'),
                 ),
               ),
               PopupMenuItem(
@@ -87,7 +87,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 child: ListTile(
                   dense: true,
                   leading: Icon(Icons.description_outlined),
-                  title: Text('Project AGENTS.md'),
+                  title: Text('项目 AGENTS.md'),
                 ),
               ),
               PopupMenuItem(
@@ -95,13 +95,13 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 child: ListTile(
                   dense: true,
                   leading: Icon(Icons.public),
-                  title: Text('Global AGENTS.md'),
+                  title: Text('全局 AGENTS.md'),
                 ),
               ),
             ],
           ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: '刷新',
             onPressed: () =>
                 ref.read(customizationsProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh),
@@ -116,7 +116,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
             child: Row(
               children: [
                 FilterChip(
-                  label: const Text('All'),
+                  label: const Text('全部'),
                   selected: _filter == null,
                   onSelected: (_) => setState(() => _filter = null),
                 ),
@@ -136,7 +136,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
             child: filtered.isEmpty
                 ? const Center(
                     child: Text(
-                      'No rules, AGENTS.md, SKILL.md, or MCP servers found yet.',
+                      '还没有找到规则、AGENTS.md、SKILL.md 或 MCP 服务器。',
                     ),
                   )
                 : ListView.builder(
@@ -151,8 +151,8 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                               item.enabled &&
                               pinnedSlugs.contains(slug);
                       final statusTag = !item.enabled
-                          ? ' · Not created'
-                          : (isPinnedSkill ? ' · Pinned active' : '');
+                          ? ' · 未创建'
+                          : (isPinnedSkill ? ' · 已固定生效' : '');
                       return Card(
                         child: ListTile(
                           leading: Icon(
@@ -183,8 +183,8 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                                         item.enabled)
                                       IconButton(
                                         tooltip: isPinnedSkill
-                                            ? 'Unpin from active chat'
-                                            : 'Pin active in chat (always obey)',
+                                            ? '从当前对话取消固定'
+                                            : '在当前对话固定生效（始终遵循）',
                                         visualDensity: VisualDensity.compact,
                                         icon: Icon(
                                           isPinnedSkill
@@ -254,7 +254,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          item.enabled ? 'Edit ${item.name}' : 'Create ${item.name}',
+          item.enabled ? '编辑 ${item.name}' : '新建 ${item.name}',
         ),
         content: SizedBox(
           width: double.maxFinite,
@@ -265,7 +265,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
               children: [
                 if (item.kind == CustomizationKind.skill) ...[
                   Text(
-                    'Invoke in chat with `$slashTrigger <task>`',
+                    '在对话中用 `$slashTrigger <task>` 调用',
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
@@ -276,8 +276,8 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                   decoration: InputDecoration(
                     hintText: item.kind == CustomizationKind.skill
-                        ? 'YAML frontmatter (name, description) + skill instructions…'
-                        : 'Write persistent instructions for Antigravity…',
+                        ? 'YAML frontmatter（name、description）+ 技能说明…'
+                        : '为 Antigravity 写长期生效的指令…',
                   ),
                 ),
               ],
@@ -290,19 +290,19 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: '$slashTrigger '));
                 ScaffoldMessenger.of(ctx).showSnackBar(
-                  SnackBar(content: Text('Copied $slashTrigger')),
+                  SnackBar(content: Text('已复制 $slashTrigger')),
                 );
               },
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('Copy /cmd'),
+              label: const Text('复制 /cmd'),
             ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),
@@ -335,7 +335,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Tap Refresh or open a workspace to edit AGENTS.md'),
+          content: Text('点刷新或打开工作区以编辑 AGENTS.md'),
         ),
       );
     }
@@ -350,7 +350,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('New Agent Skill (SKILL.md)'),
+          title: const Text('新建智能体技能（SKILL.md）'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -359,23 +359,23 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 controller: nameCtrl,
                 autofocus: true,
                 decoration: const InputDecoration(
-                  labelText: 'Skill Name',
-                  hintText: 'e.g. release-check',
+                  labelText: '技能名称',
+                  hintText: '例如：release-check',
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: descCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Description',
-                  hintText: 'What this skill does & when to trigger it',
+                  labelText: '描述',
+                  hintText: '这个技能做什么、什么时候触发',
                 ),
               ),
               const SizedBox(height: 12),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'Project', label: Text('Project')),
-                  ButtonSegment(value: 'Global', label: Text('Global')),
+                  ButtonSegment(value: 'Project', label: Text('项目')),
+                  ButtonSegment(value: 'Global', label: Text('全局')),
                 ],
                 selected: {scope},
                 onSelectionChanged: (s) =>
@@ -386,14 +386,14 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () {
                 if (nameCtrl.text.trim().isEmpty) return;
                 Navigator.of(ctx).pop(true);
               },
-              child: const Text('Create'),
+              child: const Text('创建'),
             ),
           ],
         ),
@@ -431,7 +431,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
-          title: const Text('Add HTTP / SSE MCP Server'),
+          title: const Text('添加 HTTP / SSE MCP 服务器'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -440,15 +440,15 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 TextField(
                   controller: nameCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Server Name',
-                    hintText: 'e.g. github-mcp',
+                    labelText: '服务器名称',
+                    hintText: '例如：github-mcp',
                   ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: urlCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'MCP Endpoint URL (HTTP / SSE)',
+                    labelText: 'MCP 端点地址（HTTP / SSE）',
                     hintText: 'http://127.0.0.1:8080/mcp',
                   ),
                 ),
@@ -456,7 +456,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 TextField(
                   controller: authCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Authorization Header (optional)',
+                    labelText: '授权头（可选）',
                     hintText: 'Bearer <token>',
                   ),
                 ),
@@ -467,12 +467,12 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                       : () async {
                           final uri = Uri.tryParse(urlCtrl.text.trim());
                           if (uri == null) {
-                            setDialog(() => probeStatus = 'Invalid URL');
+                            setDialog(() => probeStatus = 'URL 无效');
                             return;
                           }
                           setDialog(() {
                             probing = true;
-                            probeStatus = 'Probing MCP server…';
+                            probeStatus = '正在探测 MCP 服务器…';
                           });
                           final client = McpHttpClient();
                           try {
@@ -487,8 +487,8 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                               setDialog(() {
                                 probing = false;
                                 probeStatus = res.ok
-                                    ? 'Connected (${res.serverName ?? "MCP"}) · ${res.tools.length} tool(s)'
-                                    : 'Failed: ${res.error}';
+                                    ? '已连接（${res.serverName ?? "MCP"}） · ${res.tools.length} 个工具'
+                                    : '失败：${res.error}';
                               });
                             }
                           } finally {
@@ -496,7 +496,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                           }
                         },
                   icon: const Icon(Icons.network_check, size: 16),
-                  label: const Text('Test MCP Handshake'),
+                  label: const Text('测试 MCP 握手'),
                 ),
                 if (probeStatus != null) ...[
                   const SizedBox(height: 6),
@@ -511,7 +511,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () {
@@ -521,7 +521,7 @@ class _CustomizationsPageState extends ConsumerState<CustomizationsPage> {
                 }
                 Navigator.of(ctx).pop(true);
               },
-              child: const Text('Save'),
+              child: const Text('保存'),
             ),
           ],
         ),

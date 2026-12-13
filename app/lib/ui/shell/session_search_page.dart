@@ -56,7 +56,7 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
     final theme = Theme.of(context);
     final sessions = ref.watch(sessionsProvider).sessions;
     return Scaffold(
-      appBar: AppBar(title: const Text('Search All Conversations')),
+      appBar: AppBar(title: const Text('搜索全部对话')),
       body: Column(
         children: [
           Padding(
@@ -66,7 +66,7 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
               autofocus: true,
               onChanged: _onQueryChanged,
               decoration: InputDecoration(
-                hintText: 'Search messages, folders, or titles…',
+                hintText: '搜索消息、文件夹或标题…',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _controller.text.isEmpty
                     ? null
@@ -87,7 +87,7 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       Text(
-                        'Recent & Pinned (${sessions.length})',
+                        '最近与置顶（${sessions.length}）',
                         style: theme.textTheme.labelMedium,
                       ),
                       const SizedBox(height: 8),
@@ -110,7 +110,7 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: IconButton(
-                              tooltip: 'Replay & Export',
+                              tooltip: '回放与导出',
                               icon: const Icon(Icons.play_circle_outline),
                               onPressed: () {
                                 Navigator.of(context).push(
@@ -134,7 +134,7 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
                   )
                 : _hits.isEmpty && !_searching
                     ? const Center(
-                        child: Text('No matching messages found.'),
+                        child: Text('没有匹配的消息。'),
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),

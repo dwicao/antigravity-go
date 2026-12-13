@@ -226,7 +226,7 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
       if (!ref.mounted) return null;
       state = state.copyWith(
         checking: false,
-        errorMessage: 'Failed checking updates: $e',
+        errorMessage: '检查更新失败：$e',
       );
       return null;
     }

@@ -83,8 +83,8 @@ class _FoldedToolsBarState extends State<FoldedToolsBar> {
     final summary = running > 0
         ? 'Running $running tool step${running == 1 ? '' : 's'} (${tools.length} total)'
         : failed > 0
-            ? '${tools.length} tool steps ($failed failed)'
-            : '${tools.length} tool steps completed';
+            ? '${tools.length} 个工具步骤（${failed} 个失败）'
+            : '已完成 ${tools.length} 个工具步骤';
 
     return Card(
       margin: EdgeInsets.zero,
@@ -131,7 +131,7 @@ class _FoldedToolsBarState extends State<FoldedToolsBar> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '• ${AgySecretMask.mask(displayTool)} (${t.state.name}$dur)',
+                          '• ${AgySecretMask.mask(displayTool)}（${t.state.name}$dur）',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: semantic.textPrimary,
@@ -241,7 +241,7 @@ class _MilestoneStackCardState extends State<MilestoneStackCard> {
     }
     if (lower.contains('define_subagent') ||
         lower.contains('defining subagent')) {
-      return 'Define subagent';
+      return '定义子智能体';
     }
     if (lower.contains('manage_subagents') ||
         lower.contains('managing subagents')) {
@@ -356,11 +356,11 @@ class _MilestoneStackCardState extends State<MilestoneStackCard> {
       return '$searches search${searches == 1 ? '' : 'es'}';
     }
     final parts = <String>[
-      if (reads > 0) '$reads read',
-      if (edits > 0) '$edits edited',
-      if (searches > 0) '$searches search',
-      if (commands > 0) '$commands ran',
-      if (others > 0) '$others other',
+      if (reads > 0) '$reads 读取',
+      if (edits > 0) '$edits 编辑',
+      if (searches > 0) '$searches 搜索',
+      if (commands > 0) '$commands 命令',
+      if (others > 0) '$others 其他',
     ];
     return 'Completed $total step${total == 1 ? '' : 's'} · ${parts.join(', ')}';
   }
@@ -507,7 +507,7 @@ class _MilestoneStackCardState extends State<MilestoneStackCard> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Thinking — $preview',
+                      '思考中 — $preview',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(

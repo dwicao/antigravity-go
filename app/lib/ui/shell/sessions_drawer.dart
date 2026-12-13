@@ -87,12 +87,12 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
       orElse: () => projects.projects.first,
     );
     final activeHostLabel = hosts.activeHostId == 'local'
-        ? 'On Device'
+        ? '本机'
         : hosts.sshHosts
                 .where((h) => h.id == hosts.activeHostId)
                 .map((h) => 'SSH · ${h.name}')
                 .firstOrNull ??
-            'On Device';
+            '本机';
 
     return SafeArea(
       child: LayoutBuilder(
@@ -120,7 +120,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Command Palette (Ctrl+K)',
+                    tooltip: '命令面板 (Ctrl+K)',
                     iconSize: 18,
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints(
@@ -132,7 +132,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                     icon: const Icon(Icons.search),
                   ),
                   IconButton(
-                    tooltip: 'Search all chat messages',
+                    tooltip: '搜索全部对话消息',
                     iconSize: 18,
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints(
@@ -163,7 +163,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                       widget.onClose?.call();
                     },
                     icon: const Icon(Icons.add, size: 15),
-                    label: const Text('New', style: TextStyle(fontSize: 12)),
+                    label: const Text('新建', style: TextStyle(fontSize: 12)),
                   ),
                 ],
               ),
@@ -178,7 +178,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                     child: _CompactPickerPill(
                       icon: Icons.folder_outlined,
                       label: activeProject.name,
-                      tooltip: 'Switch project',
+                      tooltip: '切换项目',
                       itemBuilder: (_) => [
                         for (final p in projects.projects)
                           PopupMenuItem(
@@ -195,7 +195,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                             children: [
                               Icon(Icons.create_new_folder_outlined, size: 16),
                               SizedBox(width: 8),
-                              Text('New Project…'),
+                              Text('新建项目…'),
                             ],
                           ),
                         ),
@@ -216,11 +216,11 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                           ? Icons.smartphone_outlined
                           : Icons.dns_outlined,
                       label: activeHostLabel,
-                      tooltip: 'Switch execution host',
+                      tooltip: '切换执行主机',
                       itemBuilder: (_) => [
                         const PopupMenuItem(
                           value: 'local',
-                          child: Text('On Device (Android)'),
+                          child: Text('设备本机 (Android)'),
                         ),
                         for (final h in hosts.sshHosts)
                           PopupMenuItem(
@@ -237,7 +237,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                             children: [
                               Icon(Icons.dns_outlined, size: 16),
                               SizedBox(width: 8),
-                              Text('Manage SSH Hosts…'),
+                              Text('管理 SSH 主机…'),
                             ],
                           ),
                         ),
@@ -266,7 +266,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                 style: const TextStyle(fontSize: 12.5),
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
-                  hintText: 'Filter chats…',
+                  hintText: '筛选对话…',
                   hintStyle: const TextStyle(fontSize: 12),
                   prefixIcon: const Icon(Icons.filter_list, size: 16),
                   prefixIconConstraints: const BoxConstraints(
@@ -295,13 +295,13 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   children: [
                     _CompactFilterChip(
-                      label: 'All',
+                      label: '全部',
                       selected: _folderFilter.isEmpty,
                       onTap: () => setState(() => _folderFilter = ''),
                     ),
                     if (sessions.sessions.any((s) => s.pinned))
                       _CompactFilterChip(
-                        label: 'Pinned',
+                        label: '已固定',
                         selected: _folderFilter == '__pinned__',
                         onTap: () => setState(
                           () => _folderFilter =
@@ -318,7 +318,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                       ),
                     if (archivedCount > 0)
                       _CompactFilterChip(
-                        label: 'Archived ($archivedCount)',
+                        label: '已归档（$archivedCount）',
                         selected: _folderFilter == '__archived__',
                         onTap: () => setState(
                           () => _folderFilter =
@@ -342,7 +342,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                 children: [
                   _SidebarNavTile(
                     icon: Icons.schedule_rounded,
-                    title: 'Automations',
+                    title: '自动化',
                     onTap: () {
                       widget.onClose?.call();
                       Navigator.of(context).push(
@@ -354,8 +354,8 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                   ),
                   _SidebarNavTile(
                     icon: Icons.extension_outlined,
-                    title: 'Customizations',
-                    badge: 'Rules · MCP',
+                    title: '自定义',
+                    badge: '规则 · MCP',
                     onTap: () {
                       widget.onClose?.call();
                       Navigator.of(context).push(
@@ -367,7 +367,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                   ),
                   _SidebarNavTile(
                     icon: Icons.bar_chart_rounded,
-                    title: 'Stats & Spend',
+                    title: '统计与花费',
                     onTap: () {
                       widget.onClose?.call();
                       Navigator.of(context).push(
@@ -379,7 +379,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                   ),
                   _SidebarNavTile(
                     icon: Icons.backup_outlined,
-                    title: 'Backup & Restore Chats',
+                    title: '备份与恢复对话',
                     onTap: () {
                       widget.onClose?.call();
                       Navigator.of(context).push(
@@ -391,7 +391,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                   ),
                   _SidebarNavTile(
                     icon: Icons.speed_rounded,
-                    title: 'Usage Limits',
+                    title: '用量限制',
                     onTap: () {
                       widget.onClose?.call();
                       Navigator.of(context).push(
@@ -403,7 +403,7 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                   ),
                   _SidebarNavTile(
                     icon: Icons.settings_outlined,
-                    title: 'Settings',
+                    title: '设置',
                     onTap: () {
                       widget.onClose?.call();
                       Navigator.of(context).push(
@@ -442,8 +442,8 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                             auth.isAuthenticated
                                 ? (auth.email ??
                                     auth.displayName ??
-                                    'Signed in')
-                                : 'Sign in with Google',
+                                    '已登录')
+                                : '使用 Google 登录',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelMedium?.copyWith(
@@ -453,11 +453,11 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
                           Text(
                             auth.isAuthenticated
                                 ? (auth.savedAccounts.length > 1
-                                    ? '${auth.planTier.label} · ${auth.savedAccounts.length} accounts'
+                                    ? '${auth.planTier.label} · ${auth.savedAccounts.length} 个账号'
                                     : auth.planTier.label)
                                 : (auth.savedAccounts.isNotEmpty
-                                    ? '${auth.savedAccounts.length} saved account(s)'
-                                    : 'Connect Google Account'),
+                                    ? '已保存 ${auth.savedAccounts.length} 个账号'
+                                    : '连接 Google 账号'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(
@@ -482,28 +482,28 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
             final triageLabel = s.archived
                 ? 'Archived'
                 : isRunning
-                    ? (subCount > 0 ? 'Running · $subCount sub' : 'Running')
+                    ? (subCount > 0 ? '运行中 · $subCount 个子任务' : 'Running')
                     : null;
             final menuItems = [
               PopupMenuItem(
                 value: 'pin',
                 child: Text(s.pinned ? 'Unpin' : 'Pin'),
               ),
-              const PopupMenuItem(value: 'folder', child: Text('Folder')),
+              const PopupMenuItem(value: 'folder', child: Text('文件夹')),
               PopupMenuItem(
                 value: 'archive',
                 child: Text(s.archived ? 'Restore' : 'Archive'),
               ),
               const PopupMenuItem(
                 value: 'replay',
-                child: Text('Replay & Export'),
+                child: Text('回放与导出'),
               ),
               const PopupMenuItem(
                 value: 'backup',
-                child: Text('Backup Chat…'),
+                child: Text('备份对话…'),
               ),
-              const PopupMenuItem(value: 'rename', child: Text('Rename')),
-              const PopupMenuItem(value: 'delete', child: Text('Delete')),
+              const PopupMenuItem(value: 'rename', child: Text('重命名')),
+              const PopupMenuItem(value: 'delete', child: Text('删除')),
             ];
             return _CompactSessionRow(
               session: s,
@@ -565,19 +565,19 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('New Project'),
+        title: const Text('新建项目'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Project Name'),
+              decoration: const InputDecoration(labelText: '项目名称'),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: folderCtrl,
               decoration: const InputDecoration(
-                labelText: 'Folder Path',
+                labelText: '文件夹路径',
                 hintText: '/storage/emulated/0/Download/Projects',
               ),
             ),
@@ -586,11 +586,11 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Create'),
+            child: const Text('创建'),
           ),
         ],
       ),
@@ -613,16 +613,16 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
     final updated = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Rename Session'),
+        title: const Text('重命名会话'),
         content: TextField(controller: ctrl, autofocus: true),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),
@@ -675,23 +675,23 @@ class _SessionsDrawerState extends ConsumerState<SessionsDrawer> {
     final updated = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Assign Session Folder'),
+        title: const Text('指定会话文件夹'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: 'Folder name (leave blank to clear)',
-            hintText: 'e.g. Work, Bugfixes, Research',
+            labelText: '文件夹名称（留空即清除）',
+            hintText: '例如：工作、修 bug、调研',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),

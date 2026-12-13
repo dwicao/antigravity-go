@@ -104,7 +104,7 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
       );
       if (!mounted) return;
       setState(() {
-        _output = out.trim().isEmpty ? '(completed with no output)' : out.trim();
+        _output = out.trim().isEmpty ? '（已完成，无输出）' : out.trim();
       });
       if (refreshLists) {
         await _loadStructuredLists();
@@ -136,11 +136,11 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Run'),
+            child: const Text('运行'),
           ),
         ],
       ),
@@ -167,10 +167,10 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Antigravity CLI & Flags'),
+        title: const Text('Antigravity CLI 与开关'),
         actions: [
           IconButton(
-            tooltip: 'Refresh agents, MCP, & plugins',
+            tooltip: '刷新智能体、MCP 与插件',
             onPressed: _running ? null : _loadStructuredLists,
             icon: const Icon(Icons.refresh),
           ),
@@ -181,7 +181,7 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
         children: [
           if (_mcpServers.isNotEmpty) ...[
             _ManagedListCard(
-              title: 'MCP Servers (${_mcpServers.length})',
+              title: 'MCP 服务器（${_mcpServers.length}）',
               items: _mcpServers,
               busy: _running,
               onToggle: (item, enabled) => _runAgy(
@@ -197,7 +197,7 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
           ],
           if (_plugins.isNotEmpty) ...[
             _ManagedListCard(
-              title: 'Plugins (${_plugins.length})',
+              title: '插件（${_plugins.length}）',
               items: _plugins,
               busy: _running,
               onToggle: (item, enabled) => _runAgy(
@@ -218,7 +218,7 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'CLI Subcommands (`agy <cmd>`)',
+                    'CLI 子命令（`agy <cmd>`）',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -253,8 +253,8 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                         onPressed: _running
                             ? null
                             : () => _promptAndRun(
-                                  'Add MCP Server',
-                                  'name command-or-url (e.g. fs npx -y ...)',
+                                  '添加 MCP 服务器',
+                                  '名称 命令或 URL（例如 fs npx -y ...）',
                                   (v) => ['mcp', 'add', ...v.split(RegExp(r'\s+'))],
                                   refreshLists: true,
                                 ),
@@ -265,8 +265,8 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                         onPressed: _running
                             ? null
                             : () => _promptAndRun(
-                                  'Install Plugin',
-                                  'plugin name or path',
+                                  '安装插件',
+                                  '插件名称或路径',
                                   (v) => ['plugin', 'install', v],
                                   refreshLists: true,
                                 ),
@@ -350,14 +350,14 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Turn CLI Flags',
+                    '回合 CLI 开关',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Passed automatically to `agy` turns when configured.',
+                    '配置后会自动传给 `agy` 回合。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: semantic.textSecondary,
                     ),
@@ -370,12 +370,12 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                           : '',
                       isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Select Discovered Agent (--agent)',
+                        labelText: '选择已发现的智能体 (--agent)',
                       ),
                       items: [
                         const DropdownMenuItem(
                           value: '',
-                          child: Text('Default agent'),
+                          child: Text('默认智能体'),
                         ),
                         for (final agent in _agents)
                           DropdownMenuItem(
@@ -397,8 +397,8 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                   TextFormField(
                     controller: _agentCtrl,
                     decoration: const InputDecoration(
-                      labelText: '--agent (named agent preset)',
-                      hintText: 'Leave empty for default',
+                      labelText: '--agent（命名智能体预设）',
+                      hintText: '留空使用默认值',
                     ),
                     onChanged: notifier.setActiveAgent,
                   ),
@@ -406,8 +406,8 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                   TextFormField(
                     initialValue: settings.remoteAgent,
                     decoration: const InputDecoration(
-                      labelText: '--remote-agent (target remote agent ID)',
-                      hintText: 'Optional',
+                      labelText: '--remote-agent（目标远程智能体 ID）',
+                      hintText: '可选',
                     ),
                     onChanged: notifier.setRemoteAgent,
                   ),
@@ -418,8 +418,8 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                         : '',
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: '--print-timeout (seconds)',
-                      hintText: '0 or blank for CLI default',
+                      labelText: '--print-timeout（秒）',
+                      hintText: '0 或留空使用 CLI 默认',
                     ),
                     onChanged: (v) => notifier.setPrintTimeoutSeconds(
                       int.tryParse(v.trim()) ?? 0,
@@ -430,7 +430,7 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('--continue'),
                     subtitle: const Text(
-                      'Continue most recent workspace conversation',
+                      '继续最近一次工作区对话',
                     ),
                     value: settings.continueLast,
                     onChanged: notifier.setContinueLast,
@@ -439,7 +439,7 @@ class _CliManagerPageState extends ConsumerState<CliManagerPage> {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('--disable-slash-commands'),
                     subtitle: const Text(
-                      'Treat leading / prompts as plain literal text',
+                      '以 / 开头的提示词按纯文本处理',
                     ),
                     value: settings.disableSlashCommands,
                     onChanged: notifier.setDisableSlashCommands,
@@ -508,7 +508,7 @@ class _ManagedListCard extends StatelessWidget {
                       onChanged: busy ? null : (v) => onToggle(item, v),
                     ),
                     IconButton(
-                      tooltip: 'Remove ${item.name}',
+                      tooltip: '移除 ${item.name}',
                       icon: const Icon(Icons.delete_outline, size: 18),
                       onPressed: busy ? null : () => onRemove(item),
                     ),

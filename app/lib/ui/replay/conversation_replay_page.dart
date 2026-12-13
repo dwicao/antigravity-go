@@ -106,7 +106,7 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
     await Clipboard.setData(ClipboardData(text: md));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Conversation Markdown copied')),
+      const SnackBar(content: Text('对话 Markdown 已复制')),
     );
   }
 
@@ -117,10 +117,10 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
     final shown = _visibleCount.clamp(0, total);
     return Scaffold(
       appBar: AppBar(
-        title: Text('Replay · ${widget.session.title}'),
+        title: Text('回放 · ${widget.session.title}'),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Export / Share',
+            tooltip: '导出 / 分享',
             onSelected: (v) async {
               if (v == 'copy_md') {
                 await _exportMarkdown(saveFile: false);
@@ -136,7 +136,7 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
                 await Clipboard.setData(ClipboardData(text: json));
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Conversation JSON copied')),
+                    const SnackBar(content: Text('对话 JSON 已复制')),
                   );
                 }
               } else if (v == 'backup_chat') {
@@ -171,8 +171,8 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
                     SnackBar(
                       content: Text(
                         saved != null
-                            ? 'Backup saved to $saved'
-                            : 'Could not save backup to Downloads',
+                            ? '备份已保存到 $saved'
+                            : '备份没能保存到「下载」目录',
                       ),
                     ),
                   );
@@ -180,13 +180,13 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
               }
             },
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'copy_md', child: Text('Copy Markdown')),
-              PopupMenuItem(value: 'save_md', child: Text('Save Markdown to Downloads')),
-              PopupMenuItem(value: 'share_md', child: Text('Share via Android')),
-              PopupMenuItem(value: 'copy_json', child: Text('Copy Raw JSON')),
+              PopupMenuItem(value: 'copy_md', child: Text('复制 Markdown')),
+              PopupMenuItem(value: 'save_md', child: Text('保存 Markdown 到下载目录')),
+              PopupMenuItem(value: 'share_md', child: Text('通过 Android 分享')),
+              PopupMenuItem(value: 'copy_json', child: Text('复制原始 JSON')),
               PopupMenuDivider(),
-              PopupMenuItem(value: 'save_backup_gz', child: Text('Save Backup (.json.gz)')),
-              PopupMenuItem(value: 'backup_chat', child: Text('Open Chat Backup & Restore…')),
+              PopupMenuItem(value: 'save_backup_gz', child: Text('保存备份（.json.gz）')),
+              PopupMenuItem(value: 'backup_chat', child: Text('打开对话备份与恢复…')),
             ],
           ),
         ],
@@ -195,7 +195,7 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
           ? const Center(child: CircularProgressIndicator())
           : total == 0
               ? const Center(
-                  child: Text('No messages recorded in this session yet.'),
+                  child: Text('本次会话还没有消息记录。'),
                 )
               : Column(
                   children: [
@@ -221,7 +221,7 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
                               Row(
                                 children: [
                                   Text(
-                                    'Step $shown of $total',
+                                    '第 $shown 步，共 $total 步',
                                     style: theme.textTheme.labelMedium?.copyWith(
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -261,14 +261,14 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   IconButton(
-                                    tooltip: 'First step',
+                                    tooltip: '第一步',
                                     onPressed: shown > 1
                                         ? () => setState(() => _visibleCount = 1)
                                         : null,
                                     icon: const Icon(Icons.first_page),
                                   ),
                                   IconButton(
-                                    tooltip: 'Previous step',
+                                    tooltip: '上一步',
                                     onPressed: shown > 1
                                         ? () => setState(() => _visibleCount--)
                                         : null,
@@ -282,14 +282,14 @@ class _ConversationReplayPageState extends State<ConversationReplayPage> {
                                     label: Text(_playing ? 'Pause' : 'Play'),
                                   ),
                                   IconButton(
-                                    tooltip: 'Next step',
+                                    tooltip: '下一步',
                                     onPressed: shown < total
                                         ? () => setState(() => _visibleCount++)
                                         : null,
                                     icon: const Icon(Icons.skip_next),
                                   ),
                                   IconButton(
-                                    tooltip: 'Show all',
+                                    tooltip: '显示全部',
                                     onPressed: shown < total
                                         ? () =>
                                             setState(() => _visibleCount = total)

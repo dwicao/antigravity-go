@@ -79,7 +79,7 @@ class _WorkspaceChangesBannerState
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
-                            '${files.length} file${files.length == 1 ? '' : 's'} changed',
+                            '${files.length} 个文件有改动',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelMedium?.copyWith(
@@ -116,7 +116,7 @@ class _WorkspaceChangesBannerState
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Diff',
+                        '差异',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w700,
@@ -133,7 +133,7 @@ class _WorkspaceChangesBannerState
                 ),
               ),
               IconButton(
-                tooltip: _expanded ? 'Collapse changes' : 'Expand changes',
+                tooltip: _expanded ? '收起改动' : '展开改动',
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints.tightFor(
                   width: 32,
@@ -235,7 +235,7 @@ class _WorkspaceChangesBannerState
                             DiffCountsBadge(added: f.added, removed: f.removed)
                           else if (f.created)
                             Text(
-                              'new',
+                              '新增',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: semantic.success,
                                 fontWeight: FontWeight.w700,
@@ -243,7 +243,7 @@ class _WorkspaceChangesBannerState
                             )
                           else if (f.deleted)
                             Text(
-                              'del',
+                              '删除',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: semantic.danger,
                                 fontWeight: FontWeight.w700,

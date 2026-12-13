@@ -77,15 +77,15 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Antigravity Account',
+                        'Antigravity 账号',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
                         auth.isAuthenticated
-                            ? '${auth.displayName ?? auth.email ?? "Signed in"} · ${auth.planTier.label}'
-                            : 'Sign in with Google to use AI agents & track limits',
+                            ? '${auth.displayName ?? auth.email ?? "已登录"} · ${auth.planTier.label}'
+                            : '用 Google 登录即可运行 AI 智能体并跟踪额度',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -113,7 +113,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Saved Accounts (${auth.savedAccounts.length})',
+                              '已保存账号（${auth.savedAccounts.length}）',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -122,7 +122,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                           TextButton.icon(
                             onPressed: _submitting ? null : _handleImport,
                             icon: const Icon(Icons.person_add_alt_1, size: 16),
-                            label: const Text('Add'),
+                            label: const Text('添加'),
                           ),
                         ],
                       ),
@@ -171,7 +171,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                       if (auth.gcpProject != null) ...[
                         const SizedBox(height: 6),
                         Text(
-                          'GCP Project: ${auth.gcpProject} (${auth.gcpLocation ?? "global"})',
+                          'GCP 项目：${auth.gcpProject}（${auth.gcpLocation ?? "global"}）',
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -182,7 +182,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                             onPressed: () =>
                                 ref.read(authProvider.notifier).refresh(),
                             icon: const Icon(Icons.refresh, size: 18),
-                            label: const Text('Refresh'),
+                            label: const Text('刷新'),
                           ),
                           const SizedBox(width: 10),
                           FilledButton.tonalIcon(
@@ -190,7 +190,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                               await ref.read(authProvider.notifier).signOut();
                             },
                             icon: const Icon(Icons.logout, size: 18),
-                            label: const Text('Sign Out'),
+                            label: const Text('退出登录'),
                           ),
                         ],
                       ),
@@ -203,8 +203,8 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
             SegmentedButton<int>(
               segments: const [
                 ButtonSegment(value: 0, label: Text('Google')),
-                ButtonSegment(value: 1, label: Text('Enterprise')),
-                ButtonSegment(value: 2, label: Text('API Key')),
+                ButtonSegment(value: 1, label: Text('企业版')),
+                ButtonSegment(value: 2, label: Text('API 密钥')),
               ],
               selected: {_tab},
               onSelectionChanged: (s) => setState(() => _tab = s.first),
@@ -222,7 +222,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Text(
-                            'Install the on-device Antigravity CLI (`agy`) first so Google OAuth tokens can be stored & used locally.',
+                            '先安装本机 Antigravity CLI（`agy`），Google OAuth 令牌才能保存在本地并使用。',
                           ),
                         ),
                         TextButton(
@@ -255,7 +255,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                               }
                             },
                       icon: const Icon(Icons.login),
-                      label: const Text('Sign in with Google Account'),
+                      label: const Text('用 Google 账号登录'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -278,7 +278,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                             }
                           },
                     icon: const Icon(Icons.verified_outlined, size: 18),
-                    label: const Text('Verify'),
+                    label: const Text('验证'),
                   ),
                 ],
               ),
@@ -291,7 +291,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Complete Google Sign-In in your browser, then paste the verification code below if prompted:',
+                          '在浏览器中完成 Google 登录，如果提示验证码，把验证码粘贴到下方：',
                           style: theme.textTheme.bodySmall,
                         ),
                         const SizedBox(height: 8),
@@ -302,7 +302,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                               onPressed: () => GoogleAuthService()
                                   .openOAuthUrl(auth.pendingOAuthUrl!),
                               icon: const Icon(Icons.open_in_browser, size: 18),
-                              label: const Text('Open Google Auth'),
+                              label: const Text('打开 Google 授权'),
                             ),
                             TextButton.icon(
                               onPressed: () {
@@ -311,12 +311,12 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                                 );
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('OAuth URL copied'),
+                                    content: Text('OAuth 链接已复制'),
                                   ),
                                 );
                               },
                               icon: const Icon(Icons.copy, size: 18),
-                              label: const Text('Copy URL'),
+                              label: const Text('复制链接'),
                             ),
                           ],
                         ),
@@ -330,8 +330,8 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                 TextField(
                   controller: _codeController,
                   decoration: const InputDecoration(
-                    labelText: 'Authorization / Verification Code',
-                    hintText: 'Paste code from Google OAuth page',
+                    labelText: '授权码 / 验证码',
+                    hintText: '粘贴 Google 授权页上的代码',
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -346,7 +346,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                       nav.pop();
                     }
                   },
-                  child: const Text('Complete Google Sign-In'),
+                  child: const Text('完成 Google 登录'),
                 ),
               ],
               if (auth.errorMessage != null) ...[
@@ -360,14 +360,14 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
               TextField(
                 controller: _projectController,
                 decoration: const InputDecoration(
-                  labelText: 'Google Cloud Project ID',
+                  labelText: 'Google Cloud 项目 ID',
                   hintText: 'my-gcp-project',
                 ),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 value: _gcpLocation,
-                decoration: const InputDecoration(labelText: 'Region'),
+                decoration: const InputDecoration(labelText: '区域'),
                 items: const [
                   DropdownMenuItem(value: 'global', child: Text('global')),
                   DropdownMenuItem(value: 'us', child: Text('us')),
@@ -393,7 +393,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                             .startGoogleSignIn(enterprise: true);
                       },
                 icon: const Icon(Icons.business),
-                label: const Text('Sign in with Gemini Enterprise'),
+                label: const Text('用 Gemini 企业版登录'),
               ),
             ] else ...[
               TextField(
@@ -414,7 +414,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                   if (mounted) nav.pop();
                 },
                 icon: const Icon(Icons.key),
-                label: const Text('Save API Key Securely'),
+                label: const Text('安全保存 API Key'),
               ),
             ],
             const SizedBox(height: 16),
@@ -434,7 +434,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Transfer Credentials',
+                            '迁移凭据',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -444,7 +444,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Export an AES-256 encrypted backup or import one or multiple `.agycreds.json` files to switch between accounts without repeating Google OAuth.',
+                      '导出 AES-256 加密备份，或导入一个/多个 `.agycreds.json` 文件，即可切换账号而无需重新走 Google OAuth。',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -462,7 +462,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                                 Icons.file_upload_outlined,
                                 size: 18,
                               ),
-                              label: const Text('Export'),
+                              label: const Text('导出'),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -474,7 +474,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                               Icons.file_download_outlined,
                               size: 18,
                             ),
-                            label: const Text('Import Credentials'),
+                            label: const Text('导入凭据'),
                           ),
                         ),
                       ],
@@ -505,10 +505,10 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
         builder: (ctx, setDialogState) => AlertDialog(
           title: Text(
             isExport
-                ? 'Protect Credentials Backup'
+                ? '保护凭据备份'
                 : (subjectLabel != null
-                    ? 'Decrypt $subjectLabel'
-                    : 'Decrypt Credentials'),
+                    ? '解密 $subjectLabel'
+                    : '解密凭据'),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -516,8 +516,8 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
             children: [
               Text(
                 isExport
-                    ? 'Enter a passphrase (min 4 characters) to encrypt ${subjectLabel ?? "your OAuth tokens"} with AES-256-GCM.'
-                    : 'Enter the passphrase used when exporting ${subjectLabel ?? "this credentials backup"}.',
+                    ? '输入口令（至少 4 个字符），用 AES-256-GCM 加密 ${subjectLabel ?? "你的 OAuth 令牌"}。'
+                    : '输入导出 ${subjectLabel ?? "这份凭据备份"} 时用的口令。',
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
@@ -526,7 +526,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                 obscureText: obscure,
                 autofocus: true,
                 decoration: InputDecoration(
-                  labelText: 'Passphrase',
+                  labelText: '口令',
                   errorText: errorText,
                   suffixIcon: IconButton(
                     icon: Icon(
@@ -543,7 +543,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                   controller: confirmCtrl,
                   obscureText: obscure,
                   decoration: const InputDecoration(
-                    labelText: 'Confirm Passphrase',
+                    labelText: '确认口令',
                   ),
                 ),
               ],
@@ -552,26 +552,26 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () {
                 final p = passCtrl.text.trim();
                 if (p.length < 4) {
                   setDialogState(
-                    () => errorText = 'Minimum 4 characters required',
+                    () => errorText = '至少需要 4 个字符',
                   );
                   return;
                 }
                 if (isExport && p != confirmCtrl.text.trim()) {
                   setDialogState(
-                    () => errorText = 'Passphrases do not match',
+                    () => errorText = '两次口令不一致',
                   );
                   return;
                 }
                 Navigator.of(ctx).pop(p);
               },
-              child: Text(isExport ? 'Encrypt & Export' : 'Unlock'),
+              child: Text(isExport ? '加密并导出' : 'Unlock'),
             ),
           ],
         ),
@@ -588,13 +588,13 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
       await ref.read(authProvider.notifier).switchAccount(account.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Switched to ${account.displayName}')),
+        SnackBar(content: Text('已切换到 ${account.displayName}')),
       );
     } catch (e) {
       if (mounted) {
         final msg = e is PlatformException ? (e.message ?? e.code) : '$e';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Switch failed: $msg')),
+          SnackBar(content: Text('切换失败：$msg')),
         );
       }
     } finally {
@@ -606,18 +606,18 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove Saved Account'),
+        title: const Text('移除已保存账号'),
         content: Text(
-          'Remove ${account.displayName} from saved accounts on this device?',
+          '要从本机已保存账号中移除 ${account.displayName} 吗？',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Remove'),
+            child: const Text('移除'),
           ),
         ],
       ),
@@ -628,7 +628,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
       await ref.read(authProvider.notifier).removeAccount(account.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Removed ${account.displayName}')),
+        SnackBar(content: Text('已移除 ${account.displayName}')),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -663,9 +663,9 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Encrypted Backup Ready'),
+          title: const Text('加密备份已就绪'),
           content: const Text(
-            'Save the encrypted `.agycreds.json` file to Downloads or share it directly to your other Android phone.',
+            '把加密的 `.agycreds.json` 文件保存到「下载」目录，或直接分享到你的另一台 Android 手机。',
           ),
           actions: [
             TextButton.icon(
@@ -675,24 +675,24 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Encrypted credentials copied'),
+                      content: Text('加密凭据已复制'),
                     ),
                   );
                 }
               },
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('Copy'),
+              label: const Text('复制'),
             ),
             TextButton.icon(
               onPressed: () async {
                 Navigator.of(ctx).pop();
                 await SessionExportHelper.shareText(
-                  'Antigravity Go Credentials',
+                  'Antigravity Go 凭据',
                   bundle,
                 );
               },
               icon: const Icon(Icons.share_outlined, size: 16),
-              label: const Text('Share'),
+              label: const Text('分享'),
             ),
             FilledButton.icon(
               onPressed: () async {
@@ -708,15 +708,15 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
                     SnackBar(
                       content: Text(
                         saved != null
-                            ? 'Saved to $saved'
-                            : 'Save unavailable on this device',
+                            ? '已保存到 $saved'
+                            : '本机不支持保存',
                       ),
                     ),
                   );
                 }
               },
               icon: const Icon(Icons.download_rounded, size: 16),
-              label: const Text('Save File'),
+              label: const Text('保存文件'),
             ),
           ],
         ),
@@ -725,7 +725,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
       if (mounted) {
         final msg = e is PlatformException ? (e.message ?? e.code) : '$e';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $msg')),
+          SnackBar(content: Text('导出失败：$msg')),
         );
       }
     } finally {
@@ -738,24 +738,24 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
     final sourceChoice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Import Credentials'),
+        title: const Text('导入凭据'),
         content: const Text(
-          'Pick one or more `.agycreds.json` files to add multiple accounts, or paste an encrypted bundle.',
+          '选择一个或多个 `.agycreds.json` 文件以添加多个账号，也可以粘贴加密的凭据包。',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           TextButton.icon(
             onPressed: () => Navigator.of(ctx).pop('paste'),
             icon: const Icon(Icons.paste_rounded, size: 16),
-            label: const Text('Paste Text'),
+            label: const Text('粘贴文本'),
           ),
           FilledButton.icon(
             onPressed: () => Navigator.of(ctx).pop('file'),
             icon: const Icon(Icons.folder_open_outlined, size: 16),
-            label: const Text('Pick File(s)'),
+            label: const Text('选择文件'),
           ),
         ],
       ),
@@ -785,7 +785,7 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
       final pasted = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Paste Encrypted Bundle'),
+          title: const Text('粘贴加密凭据包'),
           content: TextField(
             controller: ctrl,
             maxLines: 6,
@@ -797,18 +797,18 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-              child: const Text('Next'),
+              child: const Text('下一步'),
             ),
           ],
         ),
       );
       ctrl.dispose();
       if (pasted != null && pasted.trim().isNotEmpty) {
-        entries.add((label: 'pasted bundle', json: pasted.trim()));
+        entries.add((label: '已粘贴的凭据包', json: pasted.trim()));
       }
     }
 
@@ -850,11 +850,11 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
           } catch (e) {
             final msg = e is PlatformException ? (e.message ?? e.code) : '$e';
             if (msg.toLowerCase().contains('passphrase')) {
-              retryError = 'Wrong passphrase for ${entry.label}';
+              retryError = '${entry.label} 的口令不正确';
               passphrase = null;
               sharedPassphrase = null;
             } else {
-              firstError ??= '${entry.label}: $msg';
+              firstError ??= '${entry.label}：$msg';
               done = true;
             }
           }
@@ -865,12 +865,12 @@ class _GoogleLoginSheetState extends ConsumerState<GoogleLoginSheet> {
       final messenger = ScaffoldMessenger.of(context);
       if (importedLabels.isNotEmpty) {
         final summary = importedLabels.length == 1
-            ? 'Imported account: ${importedLabels.first}'
-            : 'Imported ${importedLabels.length} accounts (${importedLabels.join(', ')})';
+            ? '已导入账号：${importedLabels.first}'
+            : '已导入 ${importedLabels.length} 个账号（${importedLabels.join(', ')}）';
         messenger.showSnackBar(SnackBar(content: Text(summary)));
       } else if (firstError != null) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Import failed: $firstError')),
+          SnackBar(content: Text('导入失败：$firstError')),
         );
       }
     } finally {
@@ -930,12 +930,12 @@ class _SavedAccountTile extends StatelessWidget {
           if (account.isActive)
             const Chip(
               visualDensity: VisualDensity.compact,
-              label: Text('Active', style: TextStyle(fontSize: 11)),
+              label: Text('当前', style: TextStyle(fontSize: 11)),
             )
           else
             TextButton(
               onPressed: busy ? null : onSwitch,
-              child: const Text('Switch'),
+              child: const Text('切换'),
             ),
           PopupMenuButton<String>(
             enabled: !busy,
@@ -945,8 +945,8 @@ class _SavedAccountTile extends StatelessWidget {
               if (v == 'remove') onRemove();
             },
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'export', child: Text('Export')),
-              PopupMenuItem(value: 'remove', child: Text('Remove')),
+              PopupMenuItem(value: 'export', child: Text('导出')),
+              PopupMenuItem(value: 'remove', child: Text('移除')),
             ],
           ),
         ],

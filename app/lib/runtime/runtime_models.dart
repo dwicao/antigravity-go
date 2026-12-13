@@ -25,7 +25,7 @@ class RuntimeStatus {
         binaryPath = null,
         workspaceRoot = null,
         installProgress = 0.0,
-        statusMessage = 'Not installed',
+        statusMessage = '未安装',
         errorMessage = null,
         safeMode = false;
 

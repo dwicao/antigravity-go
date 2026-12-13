@@ -26,13 +26,13 @@ class DevicePolicyState {
 
   String get warningLabel {
     if (isLowBattery && isCellular) {
-      return 'Low battery ($batteryPct%) & cellular data — high-tool tasks may drain battery and quota.';
+      return '电量低（$batteryPct%）且在使用移动数据 —— 工具密集的任务可能消耗较多电量与配额。';
     }
     if (isLowBattery) {
-      return 'Battery low ($batteryPct%) — consider Eco Mode for long agent turns.';
+      return '电量偏低（$batteryPct%）—— 长时间回合建议开启省电模式。';
     }
     if (isCellular) {
-      return 'On cellular network — heavy multi-tool tasks will use mobile data.';
+      return '当前使用移动网络 —— 工具密集的任务会消耗流量。';
     }
     return '';
   }

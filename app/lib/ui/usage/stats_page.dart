@@ -95,10 +95,10 @@ class _StatsPageState extends ConsumerState<StatsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Stats & Spend'),
+        title: const Text('统计与花费'),
         actions: [
           IconButton(
-            tooltip: 'Copy stats report',
+            tooltip: '复制统计报告',
             icon: const Icon(Icons.copy_all_outlined),
             onPressed: () async {
               await Clipboard.setData(
@@ -106,36 +106,36 @@ class _StatsPageState extends ConsumerState<StatsPage> {
               );
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Stats report copied')),
+                const SnackBar(content: Text('统计报告已复制')),
               );
             },
           ),
           IconButton(
-            tooltip: 'Usage Limits & Quotas',
+            tooltip: '用量限制与配额',
             icon: const Icon(Icons.speed_rounded),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const UsagePage()),
             ),
           ),
           PopupMenuButton<String>(
-            tooltip: 'More stats actions',
+            tooltip: '更多统计操作',
             onSelected: (v) async {
               if (v == 'reset') {
                 final confirmed = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Reset All-Time Stats?'),
+                    title: const Text('重置累计统计？'),
                     content: const Text(
-                      'Clears stored lifetime spend, token, and request totals. Your 14-day rolling ledger and chat transcripts remain intact.',
+                      '清除已保存的累计花费、令牌与请求总数。最近 14 天的滚动账本与聊天记录不受影响。',
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('Cancel'),
+                        child: const Text('取消'),
                       ),
                       FilledButton(
                         onPressed: () => Navigator.of(ctx).pop(true),
-                        child: const Text('Reset'),
+                        child: const Text('重置'),
                       ),
                     ],
                   ),
@@ -148,7 +148,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             itemBuilder: (_) => const [
               PopupMenuItem<String>(
                 value: 'reset',
-                child: Text('Reset All-Time Stats'),
+                child: Text('重置累计统计'),
               ),
             ],
           ),
@@ -210,43 +210,43 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                             width: colWidth,
                             icon: Icons.payments_outlined,
                             accent: theme.colorScheme.primary,
-                            label: 'Estimated Spend',
+                            label: '预估花费',
                             value: ModelPricingCatalog.formatUsd(
                               summary.estimatedCostUsd,
                             ),
                             sublabel: summary.cacheSavedUsd > 0
-                                ? 'Cache saved ${ModelPricingCatalog.formatUsd(summary.cacheSavedUsd)}'
-                                : '${summary.timeframe.label} API equiv.',
+                                ? '缓存节省 ${ModelPricingCatalog.formatUsd(summary.cacheSavedUsd)}'
+                                : '${summary.timeframe.label} API 等效',
                           ),
                           _KpiTile(
                             width: colWidth,
                             icon: Icons.bolt_rounded,
                             accent: theme.colorScheme.secondary,
-                            label: 'Requests / Turns',
+                            label: '请求 / 回合',
                             value: '${summary.requests}',
                             sublabel:
-                                'Avg ${ModelPricingCatalog.formatUsd(summary.avgCostPerRequestUsd)} / req',
+                                '平均 ${ModelPricingCatalog.formatUsd(summary.avgCostPerRequestUsd)} / 次请求',
                           ),
                           _KpiTile(
                             width: colWidth,
                             icon: Icons.token_outlined,
                             accent: theme.colorScheme.tertiary,
-                            label: 'Total Tokens',
+                            label: 'Token 总数',
                             value: UsageStatsSummary.formatCompactCount(
                               summary.usage.totalTokens,
                             ),
                             sublabel:
-                                'Avg ${UsageStatsSummary.formatCompactCount(summary.avgTokensPerRequest.round())} / req',
+                                '平均 ${UsageStatsSummary.formatCompactCount(summary.avgTokensPerRequest.round())} / 次请求',
                           ),
                           _KpiTile(
                             width: colWidth,
                             icon: Icons.cached_rounded,
                             accent: semantic.success,
-                            label: 'Cache Hit Rate',
+                            label: '缓存命中率',
                             value:
                                 '${summary.cacheHitRatePct.toStringAsFixed(1)}%',
                             sublabel:
-                                'Think ${summary.thinkingSharePct.toStringAsFixed(1)}% · ${summary.distinctSessions} chats',
+                                '思考 ${summary.thinkingSharePct.toStringAsFixed(1)}% · ${summary.distinctSessions} 个会话',
                           ),
                         ],
                       );
@@ -272,7 +272,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Token & Cost Breakdown',
+                            'Token 与费用明细',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(
@@ -293,37 +293,37 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                     const SizedBox(height: 10),
                     _BreakdownRow(
                       color: theme.colorScheme.primary,
-                      label: 'Uncached Input',
+                      label: '未缓存输入',
                       value: UsageStatsSummary.formatCompactCount(
                         summary.uncachedInputTokens,
                       ),
-                      detail: '${summary.uncachedInputTokens} tok',
+                      detail: '${summary.uncachedInputTokens} 令牌',
                     ),
                     _BreakdownRow(
                       color: semantic.success,
-                      label: 'Cache Read Input',
+                      label: '缓存读入',
                       value: UsageStatsSummary.formatCompactCount(
                         summary.usage.cacheReadTokens,
                       ),
                       detail:
-                          'Saved ${ModelPricingCatalog.formatUsd(summary.cacheSavedUsd)}',
+                          '已节省 ${ModelPricingCatalog.formatUsd(summary.cacheSavedUsd)}',
                     ),
                     _BreakdownRow(
                       color: theme.colorScheme.secondary,
-                      label: 'Output Generated',
+                      label: '已生成输出',
                       value: UsageStatsSummary.formatCompactCount(
                         summary.usage.outputTokens,
                       ),
-                      detail: '${summary.usage.outputTokens} tok',
+                      detail: '${summary.usage.outputTokens} 令牌',
                     ),
                     _BreakdownRow(
                       color: theme.colorScheme.tertiary,
-                      label: 'Thinking / Reasoning',
+                      label: '思考 / 推理',
                       value: UsageStatsSummary.formatCompactCount(
                         summary.usage.thinkingTokens,
                       ),
                       detail:
-                          '${summary.thinkingSharePct.toStringAsFixed(1)}% of total',
+                          '占总量的 ${summary.thinkingSharePct.toStringAsFixed(1)}%',
                     ),
                   ],
                 ),
@@ -346,7 +346,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Daily Trend (${summary.dailySeries.length}d)',
+                            '每日趋势（${summary.dailySeries.length} 天）',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
@@ -355,7 +355,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                         ),
                         if (summary.peakCostDay != null)
                           Text(
-                            'Peak: ${ModelPricingCatalog.formatUsd(summary.peakCostDay!.estimatedCostUsd)}',
+                            '峰值：${ModelPricingCatalog.formatUsd(summary.peakCostDay!.estimatedCostUsd)}',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.primary,
                               fontWeight: FontWeight.w600,
@@ -423,7 +423,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Models Used (${sortedModels.length})',
+                            '使用的模型（${sortedModels.length}）',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
@@ -452,7 +452,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                                 vertical: 2,
                               ),
                               label: Text(
-                                'Sort: ${mode.label}',
+                                '排序：${mode.label}',
                                 style: const TextStyle(fontSize: 11.5),
                               ),
                               selected: _modelSort == mode,
@@ -467,7 +467,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         child: Text(
-                          'No completed turns recorded in ${summary.timeframe.label} yet. Send a chat message to begin tracking spend, tokens, and cache efficiency.',
+                          '${summary.timeframe.label}还没有已完成的回合。发一条消息即可开始记录花费、令牌与缓存效率。',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: semantic.textSecondary,
                           ),
@@ -514,7 +514,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Workspace & Account Data',
+                            '工作区与账号数据',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(
@@ -528,23 +528,23 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                     const SizedBox(height: 8),
                     _BreakdownRow(
                       color: theme.colorScheme.primary,
-                      label: 'Total Conversations',
-                      value: '$totalSessionsCount chats',
+                      label: '对话总数',
+                      value: '$totalSessionsCount 个会话',
                       detail:
-                          '$pinnedSessionsCount pinned · $archivedSessionsCount archived',
+                          '置顶 $pinnedSessionsCount · 归档 $archivedSessionsCount',
                     ),
                     _BreakdownRow(
                       color: theme.colorScheme.secondary,
-                      label: 'Messages Stored Locally',
-                      value: '$totalMessagesStored msgs',
-                      detail: '${summary.distinctSessions} in selected period',
+                      label: '本地存储的消息',
+                      value: '$totalMessagesStored 条消息',
+                      detail: '所选时段内 ${summary.distinctSessions} 个会话',
                     ),
                     _BreakdownRow(
                       color: theme.colorScheme.tertiary,
-                      label: 'Active Plan & Credits',
+                      label: '当前套餐与额度',
                       value: auth.planTier.label,
                       detail: quota.aiCreditsRemaining != null
-                          ? '${quota.aiCreditsRemaining!.round()} AI credits left'
+                          ? '剩余 ${quota.aiCreditsRemaining!.round()} AI 点数'
                           : quota.source,
                     ),
                   ],
@@ -557,7 +557,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
-                    'USD spend uses API-equivalent rate estimates from ModelPricingCatalog. Subscription / OAuth accounts consume 5-hour and weekly quota pools rather than direct billing.',
+                    '美元花费按 ModelPricingCatalog 的 API 等效价格估算。订阅 / OAuth 账号消耗的是 5 小时与每周配额池，不直接计费。',
                     style: theme.textTheme.labelSmall?.copyWith(
                       fontSize: 11,
                       color: semantic.textSecondary,
@@ -872,7 +872,7 @@ class _DailyBarChart extends StatelessWidget {
         if (selectedBucket != null) ...[
           const SizedBox(height: 6),
           Text(
-            '${selectedBucket.dateKey}: ${ModelPricingCatalog.formatUsd(selectedBucket.estimatedCostUsd)} · ${selectedBucket.requests} reqs · ${UsageStatsSummary.formatCompactCount(selectedBucket.usage.totalTokens)} tok',
+            '${selectedBucket.dateKey}：${ModelPricingCatalog.formatUsd(selectedBucket.estimatedCostUsd)} · ${selectedBucket.requests} 次请求 · ${UsageStatsSummary.formatCompactCount(selectedBucket.usage.totalTokens)} 令牌',
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.primary,
               fontWeight: FontWeight.w600,
@@ -965,7 +965,7 @@ class _ModelStatsRow extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '${model.requests} reqs · ${UsageStatsSummary.formatCompactCount(model.usage.totalTokens)} tok (In ${UsageStatsSummary.formatCompactCount(model.usage.inputTokens)} · Cache ${UsageStatsSummary.formatCompactCount(model.usage.cacheReadTokens)} · Out ${UsageStatsSummary.formatCompactCount(model.usage.outputTokens)} · Think ${UsageStatsSummary.formatCompactCount(model.usage.thinkingTokens)})',
+          '${model.requests} 次请求 · ${UsageStatsSummary.formatCompactCount(model.usage.totalTokens)} 令牌（输入 ${UsageStatsSummary.formatCompactCount(model.usage.inputTokens)} · 缓存 ${UsageStatsSummary.formatCompactCount(model.usage.cacheReadTokens)} · 输出 ${UsageStatsSummary.formatCompactCount(model.usage.outputTokens)} · 思考 ${UsageStatsSummary.formatCompactCount(model.usage.thinkingTokens)}）',
           style: theme.textTheme.labelSmall?.copyWith(
             fontSize: 11,
             color: semantic.textSecondary,

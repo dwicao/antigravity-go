@@ -62,7 +62,7 @@ class MessageBubble extends StatelessWidget {
             const SizedBox(height: 6),
             CollapsibleThoughtSection(
               icon: Icons.psychology_outlined,
-              title: 'Reasoning & Thoughts',
+              title: '推理与思考',
               body: AgySecretMask.mask(message.thoughts),
             ),
           ],
@@ -86,7 +86,7 @@ class MessageBubble extends StatelessWidget {
             message.thoughts.isEmpty) ...[
           const SizedBox(height: 8),
           Text(
-            'Thinking…',
+            '思考中…',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: semantic.textSecondary,
             ),
@@ -279,13 +279,13 @@ class MessageBubble extends StatelessWidget {
                       constraints:
                           const BoxConstraints(minWidth: 24, minHeight: 24),
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'Edit & resend',
+                      tooltip: '编辑并重发',
                       onPressed: () async {
                         final ctrl = TextEditingController(text: message.text);
                         final updated = await showDialog<String>(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            title: const Text('Edit & Resend'),
+                            title: const Text('编辑并重发'),
                             content: TextField(
                               controller: ctrl,
                               minLines: 2,
@@ -295,12 +295,12 @@ class MessageBubble extends StatelessWidget {
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.of(ctx).pop(),
-                                child: const Text('Cancel'),
+                                child: const Text('取消'),
                               ),
                               FilledButton(
                                 onPressed: () =>
                                     Navigator.of(ctx).pop(ctrl.text),
-                                child: const Text('Resend'),
+                                child: const Text('重新发送'),
                               ),
                             ],
                           ),
@@ -324,7 +324,7 @@ class MessageBubble extends StatelessWidget {
                       constraints:
                           const BoxConstraints(minWidth: 24, minHeight: 24),
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'Quote in reply',
+                      tooltip: '引用回复',
                       onPressed: () => onQuote!(message.text.trim()),
                       icon: Icon(
                         Icons.format_quote_rounded,
@@ -341,8 +341,8 @@ class MessageBubble extends StatelessWidget {
                           const BoxConstraints(minWidth: 24, minHeight: 24),
                       visualDensity: VisualDensity.compact,
                       tooltip: message.checkpointRef != null
-                          ? 'Rewind workspace & thread to here'
-                          : 'Rewind thread to here',
+                          ? '把工作区与对话回退到这里'
+                          : '把对话回退到这里',
                       onPressed: onRewind,
                       icon: Icon(
                         Icons.history_rounded,
@@ -397,7 +397,7 @@ class MessageBubble extends StatelessWidget {
                             const SizedBox(width: 5),
                             Flexible(
                               child: Text(
-                                'Context compacted · Fresh window active',
+                                '上下文已压缩 · 新窗口生效',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelSmall?.copyWith(
@@ -446,7 +446,7 @@ class MessageBubble extends StatelessWidget {
                 IconButton(
                   iconSize: 16,
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'Copy',
+                  tooltip: '复制',
                   onPressed: () => _copyResponseText(context, message.text),
                   icon: const Icon(Icons.copy_all_outlined),
                 ),
@@ -454,7 +454,7 @@ class MessageBubble extends StatelessWidget {
                   IconButton(
                     iconSize: 16,
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'Quote in reply',
+                    tooltip: '引用回复',
                     onPressed: () => onQuote!(message.text.trim()),
                     icon: const Icon(Icons.format_quote_rounded),
                   ),
@@ -462,7 +462,7 @@ class MessageBubble extends StatelessWidget {
                   IconButton(
                     iconSize: 16,
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'Share Card',
+                    tooltip: '分享卡片',
                     onPressed: () => ShareCardSheet.show(context, message),
                     icon: const Icon(Icons.style_outlined),
                   ),
@@ -471,7 +471,7 @@ class MessageBubble extends StatelessWidget {
                 IconButton(
                   iconSize: 16,
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'Regenerate',
+                  tooltip: '重新生成',
                   onPressed: onRegenerate,
                   icon: const Icon(Icons.refresh_rounded),
                 ),
@@ -491,7 +491,7 @@ class MessageBubble extends StatelessWidget {
             FilledButton.tonalIcon(
               onPressed: () => GoogleLoginSheet.show(context),
               icon: const Icon(Icons.login),
-              label: const Text('Sign in with Google Account'),
+              label: const Text('用 Google 账号登录'),
             ),
           ],
           if (!message.isStreaming && message.changedFiles.isNotEmpty)
@@ -526,7 +526,7 @@ void _copyResponseText(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      const SnackBar(content: Text('Response copied')),
+      const SnackBar(content: Text('响应已复制')),
     );
 }
 
@@ -567,7 +567,7 @@ class _BottomCopyButtonState extends State<_BottomCopyButton> {
     final color = _copied ? theme.colorScheme.primary : semantic.textSecondary;
 
     return Tooltip(
-      message: 'Copy response',
+      message: '复制回复',
       child: InkWell(
         key: const ValueKey('bottom-copy-button'),
         borderRadius: BorderRadius.circular(8),
@@ -644,7 +644,7 @@ class _BottomSpeakButtonState extends State<_BottomSpeakButton> {
     final color = _speaking ? theme.colorScheme.primary : semantic.textSecondary;
 
     return Tooltip(
-      message: _speaking ? 'Stop audio summary' : 'Read audio summary',
+      message: _speaking ? '停止语音摘要' : '朗读语音摘要',
       child: InkWell(
         key: const ValueKey('bottom-speak-button'),
         borderRadius: BorderRadius.circular(8),

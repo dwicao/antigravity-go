@@ -64,7 +64,7 @@ Future<bool> pickAndImportSkillFile(
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not read the selected SKILL.md file.'),
+          content: Text('无法读取所选的 SKILL.md 文件。'),
         ),
       );
     }
@@ -83,7 +83,7 @@ Future<bool> pickAndImportSkillFile(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialogState) => AlertDialog(
-        title: const Text('Load SKILL.md'),
+        title: const Text('载入 SKILL.md'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -105,8 +105,8 @@ Future<bool> pickAndImportSkillFile(
               const SizedBox(height: 12),
               SegmentedButton<String>(
                 segments: const [
-                  ButtonSegment(value: 'Project', label: Text('Project')),
-                  ButtonSegment(value: 'Global', label: Text('Global')),
+                  ButtonSegment(value: 'Project', label: Text('项目')),
+                  ButtonSegment(value: 'Global', label: Text('全局')),
                 ],
                 selected: {scope},
                 onSelectionChanged: (s) =>
@@ -117,9 +117,9 @@ Future<bool> pickAndImportSkillFile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 value: pinActive,
-                title: const Text('Pin active in chat'),
+                title: const Text('在对话中固定启用'),
                 subtitle: const Text(
-                  'Always inject full SKILL.md instructions on every turn',
+                  '每回合都注入完整 SKILL.md 指令',
                 ),
                 onChanged: (v) =>
                     setDialogState(() => pinActive = v ?? defaultPin),
@@ -130,12 +130,12 @@ Future<bool> pickAndImportSkillFile(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton.icon(
             onPressed: () => Navigator.of(ctx).pop(true),
             icon: const Icon(Icons.check_rounded, size: 18),
-            label: const Text('Load Skill'),
+            label: const Text('载入技能'),
           ),
         ],
       ),
@@ -154,7 +154,7 @@ Future<bool> pickAndImportSkillFile(
   if (imported == null) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to import SKILL.md')),
+        const SnackBar(content: Text('导入 SKILL.md 失败')),
       );
     }
     return false;
@@ -167,8 +167,8 @@ Future<bool> pickAndImportSkillFile(
       SnackBar(
         content: Text(
           pinActive
-              ? 'Loaded & pinned SKILL.md: ${imported.name}'
-              : 'Loaded SKILL.md: ${imported.name}',
+              ? '已加载并固定 SKILL.md：${imported.name}'
+              : '已加载 SKILL.md：${imported.name}',
         ),
       ),
     );
@@ -261,7 +261,7 @@ class _ActiveCustomizationsSheetBodyState
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'AGENTS.md & SKILL.md',
+                        'AGENTS.md 与 SKILL.md',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
@@ -270,7 +270,7 @@ class _ActiveCustomizationsSheetBodyState
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Manage all customizations',
+                      tooltip: '管理全部自定义项',
                       onPressed: () {
                         Navigator.of(context).pop();
                         Navigator.of(context).push(
@@ -300,7 +300,7 @@ class _ActiveCustomizationsSheetBodyState
                       ),
                     ),
                     icon: const Icon(Icons.upload_file_rounded, size: 16),
-                    label: const Text('Load SKILL.md'),
+                    label: const Text('载入 SKILL.md'),
                   ),
                 ),
               ],
@@ -316,7 +316,7 @@ class _ActiveCustomizationsSheetBodyState
                   children: [
                     Expanded(
                       child: Text(
-                        'Active Rules (${activeRules.length})',
+                        '生效规则（${activeRules.length}）',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
@@ -337,7 +337,7 @@ class _ActiveCustomizationsSheetBodyState
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          'Auto-enforced',
+                          '自动强制',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: semantic.success,
@@ -354,9 +354,9 @@ class _ActiveCustomizationsSheetBodyState
                     child: ListTile(
                       dense: true,
                       leading: const Icon(Icons.info_outline_rounded, size: 18),
-                      title: const Text('No project AGENTS.md / CLAUDE.md found'),
+                      title: const Text('没有找到项目级 AGENTS.md / CLAUDE.md'),
                       subtitle: const Text(
-                        'Tap Manage to create AGENTS.md for this workspace',
+                        '点“管理”为本工作区创建 AGENTS.md',
                       ),
                       onTap: () {
                         Navigator.of(context).pop();
@@ -402,7 +402,7 @@ class _ActiveCustomizationsSheetBodyState
                   children: [
                     Expanded(
                       child: Text(
-                        'Skills (${sortedSkills.length}) · ${pinned.length} pinned',
+                        '技能（${sortedSkills.length}） · 已固定 ${pinned.length} 个',
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: semantic.textSecondary,
@@ -416,12 +416,12 @@ class _ActiveCustomizationsSheetBodyState
                         style: TextButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                         ),
-                        child: const Text('Unpin all'),
+                        child: const Text('取消全部固定'),
                       ),
                   ],
                 ),
                 Text(
-                  'Pin a skill to force-inject its full SKILL.md instructions on every turn.',
+                  '固定某个技能后，每回合都会强制注入其完整 SKILL.md 指令。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: semantic.textSecondary,
                   ),
@@ -433,9 +433,9 @@ class _ActiveCustomizationsSheetBodyState
                     child: ListTile(
                       dense: true,
                       leading: const Icon(Icons.upload_file_rounded, size: 18),
-                      title: const Text('No SKILL.md files loaded yet'),
+                      title: const Text('还没有载入 SKILL.md 文件'),
                       subtitle: const Text(
-                        'Tap "Load SKILL.md" above to import from phone storage',
+                        '点上面的“载入 SKILL.md”从手机存储导入',
                       ),
                       onTap: () => pickAndImportSkillFile(
                         context,
@@ -490,7 +490,7 @@ class _ActiveCustomizationsSheetBodyState
                               children: [
                                 if (widget.onInsertSlashCommand != null)
                                   IconButton(
-                                    tooltip: 'Invoke /$slug once',
+                                    tooltip: '调用 /$slug 一次',
                                     visualDensity: VisualDensity.compact,
                                     icon: const Icon(Icons.play_arrow_rounded,
                                         size: 18),

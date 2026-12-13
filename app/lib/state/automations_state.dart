@@ -199,8 +199,8 @@ class AutomationsNotifier extends Notifier<List<AgyAutomation>> {
       await markRun(a.id, a.triggerType.label);
       if (a.notifyOnComplete) {
         await PhoneBridge.instance.postNotification(
-          title: 'Automation: ${a.name}',
-          message: '${a.triggerType.label} triggered',
+          title: '自动化：${a.name}',
+          message: '${a.triggerType.label} 已触发',
           tag: 'auto_${a.id}',
         );
       }

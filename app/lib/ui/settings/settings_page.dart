@@ -207,15 +207,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 autofocus: true,
                 onChanged: _updateSearch,
                 decoration: const InputDecoration(
-                  hintText: 'Search settings, performance, wallpaper…',
+                  hintText: '搜索设置、性能、壁纸…',
                   border: InputBorder.none,
                   filled: false,
                 ),
               )
-            : const Text('Settings'),
+            : const Text('设置'),
         actions: [
           IconButton(
-            tooltip: _searchOpen ? 'Close search' : 'Search settings',
+            tooltip: _searchOpen ? '关闭搜索' : '搜索设置',
             icon: Icon(_searchOpen ? Icons.close : Icons.search),
             onPressed: () {
               setState(() {
@@ -265,7 +265,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Search settings, performance, wallpaper…',
+                                '搜索设置、性能、壁纸…',
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontSize: 12.5,
@@ -289,11 +289,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     : Icons.account_circle_outlined,
                 iconColor: auth.isAuthenticated ? Colors.green : null,
                 title: auth.isAuthenticated
-                    ? (auth.email ?? auth.displayName ?? 'Signed in')
-                    : 'Sign in with Google Account',
+                    ? (auth.email ?? auth.displayName ?? '已登录')
+                    : '使用 Google 账号登录',
                 subtitle: auth.isAuthenticated
-                    ? '${auth.method.label} · ${auth.planTier.label} · Export / Import'
-                    : 'Connect Google / Enterprise, or Import credentials backup',
+                    ? '${auth.method.label} · ${auth.planTier.label} · 导出 / 导入'
+                    : '连接 Google / 企业版，或导入凭据备份',
                 onTap: () => GoogleLoginSheet.show(context),
               ),
             ),
@@ -311,11 +311,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     title: museAuth.isAuthenticated
                         ? (museAuth.email ??
                             museAuth.displayName ??
-                            'Muse Subscribed')
-                        : 'Muse Code Subscription (Meta)',
+                            '已订阅 Muse')
+                        : 'Muse Code 订阅（Meta）',
                     subtitle: museAuth.isAuthenticated
                         ? '${museAuth.planTier.label} · ${MuseModelCatalog.resolve(museBackend.museModelId).displayName}'
-                        : 'Everyday Plan+ via `muse login` · subscription usage',
+                        : '通过 `muse login` 使用 Everyday Plan+ · 套餐用量',
                     onTap: () => MuseLoginSheet.show(context),
                   ),
                   const Divider(height: 1),
@@ -326,9 +326,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       children: [
                         _switch(
                           theme,
-                          title: 'Muse Code subscription backend',
+                          title: 'Muse Code 订阅后端',
                           subtitle:
-                              'Use `muse` CLI + plan usage instead of `agy`',
+                              '使用 `muse` CLI + 套餐用量替代 `agy`',
                           value: museBackend.isMuse,
                           onChanged: (v) => ref
                               .read(museBackendProvider.notifier)
@@ -341,8 +341,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         const SizedBox(height: 2),
                         Text(
                           museBackend.isMuse
-                              ? 'Agent turns run `muse exec` on your subscription — no Antigravity API usage.'
-                              : 'Agent turns run the Google Antigravity CLI (`agy`).',
+                              ? '智能体回合在你的订阅上运行 `muse exec` —— 不消耗 Antigravity API 用量。'
+                              : '智能体回合运行 Google Antigravity CLI（`agy`）。',
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: 11.5,
                             color: theme.colorScheme.onSurfaceVariant,
@@ -356,7 +356,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             value: museBackend.museModelId,
                             isExpanded: true,
                             decoration: const InputDecoration(
-                              labelText: 'Muse model',
+                              labelText: 'Muse 模型',
                               isDense: true,
                             ),
                             items: [
@@ -379,7 +379,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             value: museBackend.museEffort,
                             isExpanded: true,
                             decoration: const InputDecoration(
-                              labelText: 'Reasoning effort',
+                              labelText: '思考强度',
                               isDense: true,
                             ),
                             items: [
@@ -411,9 +411,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.bar_chart_rounded,
-                    title: 'Stats & Spend',
+                    title: '统计与花费',
                     subtitle:
-                        'Total spend (\$), tokens, cache savings & per-model stats',
+                        '总花费（\$）、令牌数、缓存节省与各模型统计',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(builder: (_) => const StatsPage()),
                     ),
@@ -422,9 +422,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.backup_outlined,
-                    title: 'Chat Backup & Restore',
+                    title: '对话备份与恢复',
                     subtitle:
-                        'Backup all chats (.json.gz), Markdown & restore from file',
+                        '备份全部对话（.json.gz）、Markdown，并可从文件恢复',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const ChatBackupPage(),
@@ -435,9 +435,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.speed_rounded,
-                    title: 'Usage Limits & Quotas',
+                    title: '用量限制与配额',
                     subtitle:
-                        '5h, Weekly, Gemini Argon/Neon/Carbon/Hydrogen, Claude & GPT',
+                        '5h、每周、Gemini Argon/Neon/Carbon/Hydrogen、Claude 与 GPT',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(builder: (_) => const UsagePage()),
                     ),
@@ -446,8 +446,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.memory,
-                    title: 'On-Device Runtime',
-                    subtitle: 'Install, logs, safe mode, reset',
+                    title: '本机运行时',
+                    subtitle: '安装、日志、安全模式、重置',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const RuntimeSetupPage(),
@@ -458,7 +458,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.dns_outlined,
-                    title: 'SSH Remote Hosts',
+                    title: 'SSH 远程主机',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const SshHostsPage(),
@@ -469,8 +469,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.hub_outlined,
-                    title: 'External /v1 Models',
-                    subtitle: 'OpenAI-compatible APIs, Ollama, OpenRouter',
+                    title: '外部 /v1 模型',
+                    subtitle: '兼容 OpenAI 的接口、Ollama、OpenRouter',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const CustomProvidersPage(),
@@ -481,7 +481,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.touch_app_outlined,
-                    title: 'Phone Control & SafetyGate',
+                    title: '手机操控与安全门',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const PhoneControlPage(),
@@ -502,14 +502,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Android Permissions & Samsung DeX',
+                            'Android 权限与三星 DeX',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
-                        if (perms.isDexMode) _badge(theme, 'DeX Active'),
+                        if (perms.isDexMode) _badge(theme, 'DeX 已启用'),
                       ],
                     ),
                   ),
@@ -520,10 +520,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         : Icons.folder_off_outlined,
                     iconColor:
                         perms.allFilesAccess ? Colors.green : Colors.amber,
-                    title: 'All Files Access',
+                    title: '所有文件访问权限',
                     subtitle: perms.allFilesAccess
-                        ? 'Granted (${perms.externalStorageRoot})'
-                        : 'Required for /storage/emulated/0 & Downloads',
+                        ? '已授权（${perms.externalStorageRoot}）'
+                        : '访问 /storage/emulated/0 与「下载」需要此权限',
                     trailing: FilledButton.tonal(
                       style: _compactBtnStyle,
                       onPressed: () => ref
@@ -541,15 +541,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     iconColor: perms.notifications && perms.microphone
                         ? Colors.green
                         : null,
-                    title: 'Notifications & Microphone',
+                    title: '通知与麦克风',
                     subtitle:
-                        'Notifications: ${perms.notifications ? "Allowed" : "Off"} · Mic: ${perms.microphone ? "Allowed" : "Off"}',
+                        '通知：${perms.notifications ? "已允许" : "已关闭"} · 麦克风：${perms.microphone ? "已允许" : "已关闭"}',
                     trailing: OutlinedButton(
                       style: _compactBtnStyle,
                       onPressed: () => ref
                           .read(permissionsProvider.notifier)
                           .requestRuntimePermissions(),
-                      child: const Text('Request'),
+                      child: const Text('请求'),
                     ),
                   ),
                   const Divider(height: 1),
@@ -559,14 +559,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ? Icons.accessibility_new
                         : Icons.accessibility,
                     iconColor: perms.accessibility ? Colors.green : null,
-                    title: 'Phone Control Accessibility',
-                    subtitle: perms.accessibility ? 'Connected' : 'Not enabled',
+                    title: '手机操控无障碍',
+                    subtitle: perms.accessibility ? '已连接' : '未启用',
                     trailing: OutlinedButton(
                       style: _compactBtnStyle,
                       onPressed: () => ref
                           .read(phoneProvider.notifier)
                           .openAccessibilitySettings(),
-                      child: const Text('Settings'),
+                      child: const Text('设置'),
                     ),
                   ),
                   const Divider(height: 1),
@@ -578,10 +578,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     iconColor: perms.batteryOptimizationExempt
                         ? Colors.green
                         : Colors.amber,
-                    title: 'Background Battery Exemption',
+                    title: '后台电池豁免',
                     subtitle: perms.batteryOptimizationExempt
-                        ? 'Unrestricted (keeps long turns alive)'
-                        : 'Recommended so Android stays alive',
+                        ? '不受限制（长回合不会被挂起）'
+                        : '建议开启，避免 Android 杀后台',
                     trailing: OutlinedButton(
                       style: _compactBtnStyle,
                       onPressed: () => ref
@@ -603,7 +603,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Appearance',
+                      '外观',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -618,15 +618,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         segments: const [
                           ButtonSegment(
                             value: ThemeMode.system,
-                            label: Text('System', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            label: Text('跟随系统', maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
                           ButtonSegment(
                             value: ThemeMode.light,
-                            label: Text('Light', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            label: Text('浅色', maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
                           ButtonSegment(
                             value: ThemeMode.dark,
-                            label: Text('Dark', maxLines: 1, overflow: TextOverflow.ellipsis),
+                            label: Text('深色', maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
                         ],
                         selected: {settings.themeMode},
@@ -671,7 +671,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           .toList(),
                     ),
                     const SizedBox(height: 10),
-                    _sectionLabel(theme, 'Workspace Layout Mode'),
+                    _sectionLabel(theme, '工作区布局模式'),
                     const SizedBox(height: 5),
                     SizedBox(
                       width: double.infinity,
@@ -699,8 +699,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     const SizedBox(height: 4),
                     _switch(
                       theme,
-                      title: 'Haptic feedback on reply complete',
-                      subtitle: 'Gently vibrates when the agent finishes a turn',
+                      title: '回复完成时振动反馈',
+                      subtitle: '智能体完成一回合时轻微振动',
                       value: settings.hapticOnComplete,
                       onChanged: (v) => ref
                           .read(settingsProvider.notifier)
@@ -708,16 +708,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     _switch(
                       theme,
-                      title: 'Follow wallpaper color (Android 12+)',
+                      title: '跟随壁纸取色（Android 12+）',
                       subtitle:
-                          'Adapt accent colors dynamically from wallpaper',
+                          '跟随壁纸动态调整强调色',
                       value: settings.followWallpaperColor,
                       onChanged: (v) => ref
                           .read(settingsProvider.notifier)
                           .setFollowWallpaperColor(v),
                     ),
                     const SizedBox(height: 6),
-                    _sectionLabel(theme, 'App Language'),
+                    _sectionLabel(theme, 'App 语言'),
                     const SizedBox(height: 5),
                     Wrap(
                       spacing: 6,
@@ -769,7 +769,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Display & Performance',
+                            '显示与性能',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -809,8 +809,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     const SizedBox(height: 4),
                     _switch(
                       theme,
-                      title: 'Reduce Motion',
-                      subtitle: 'Disable page transitions and heavy animations',
+                      title: '减少动效',
+                      subtitle: '关闭页面转场与重动画',
                       value: perf.reduceMotion,
                       onChanged: (v) => ref
                           .read(performanceProvider.notifier)
@@ -818,8 +818,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     _switch(
                       theme,
-                      title: 'Reduce Blur Effects',
-                      subtitle: 'Prefer solid surfaces over GPU blur',
+                      title: '减少模糊效果',
+                      subtitle: '用纯色界面替代 GPU 模糊',
                       value: perf.reduceBlur,
                       onChanged: (v) => ref
                           .read(performanceProvider.notifier)
@@ -837,7 +837,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Notifications & Background Alerts',
+                      '通知与后台提醒',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -846,7 +846,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     const SizedBox(height: 2),
                     _switch(
                       theme,
-                      title: 'Notify when reply finishes',
+                      title: '回复完成时通知',
                       value: settings.notifyOnTurnComplete,
                       onChanged: (v) => ref
                           .read(settingsProvider.notifier)
@@ -854,7 +854,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     _switch(
                       theme,
-                      title: 'Notify when tool approval needed',
+                      title: '需要工具确认时通知',
                       value: settings.notifyOnApproval,
                       onChanged: (v) => ref
                           .read(settingsProvider.notifier)
@@ -862,7 +862,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     _switch(
                       theme,
-                      title: 'Only notify while app is backgrounded',
+                      title: '仅在应用处于后台时通知',
                       value: settings.notifyBackgroundOnly,
                       onChanged: (v) => ref
                           .read(settingsProvider.notifier)
@@ -870,9 +870,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     _switch(
                       theme,
-                      title: 'Battery & network-aware eco policy',
+                      title: '电量与网络感知的省电策略',
                       subtitle:
-                          'Warn on low battery (<15%) or cellular before heavy tools',
+                          '电量低（<15%）或使用蜂窝网络时，执行重任务前提醒',
                       value: settings.batteryNetworkPolicyEnabled,
                       onChanged: (v) => ref
                           .read(settingsProvider.notifier)
@@ -890,7 +890,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Agent Permissions & Desktop Layout',
+                      '智能体权限与桌面布局',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -902,7 +902,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       isExpanded: true,
                       isDense: true,
                       decoration: const InputDecoration(
-                        labelText: 'Global Permission Preset',
+                        labelText: '全局权限预设',
                         contentPadding:
                             EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       ),
@@ -929,9 +929,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     const SizedBox(height: 4),
                     _switch(
                       theme,
-                      title: 'Allow Non-Workspace File Access',
+                      title: '允许访问工作区外文件',
                       subtitle:
-                          'Lets agents access /storage/emulated/0 & external folders',
+                          '允许智能体访问 /storage/emulated/0 与外部文件夹',
                       value: settings.allowNonWorkspaceAccess,
                       onChanged: (v) => ref
                           .read(settingsProvider.notifier)
@@ -972,9 +972,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.battery_saver_rounded,
-                    title: 'Background Keep-Alive Guide',
+                    title: '后台保活指南',
                     subtitle:
-                        'Battery optimization check & Samsung/Xiaomi/OPPO/vivo setup',
+                        '电池优化检查与三星/小米/OPPO/vivo 设置',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const BackgroundGuidePage(),
@@ -985,9 +985,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.bug_report_outlined,
-                    title: 'Diagnostics Bundle',
+                    title: '诊断包',
                     subtitle:
-                        'Inspect, copy, share or export redacted diagnostics (.md)',
+                        '查看、复制、分享或导出脱敏诊断（.md）',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const DiagnosticsPage(),
@@ -998,10 +998,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.terminal,
-                    title: 'Antigravity CLI & Flags',
+                    title: 'Antigravity CLI 与开关',
                     subtitle: settings.activeAgent.isNotEmpty
-                        ? 'Agent: ${settings.activeAgent} · Manage mcp, plugin, remote-control'
-                        : 'Manage mcp, plugin, agent, remote-control, & CLI flags',
+                        ? '智能体：${settings.activeAgent} · 管理 mcp、plugin、远程控制'
+                        : '管理 mcp、plugin、agent、远程控制与 CLI 开关',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const CliManagerPage(),
@@ -1018,9 +1018,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.new_releases_outlined,
-                    title: "What's New",
+                    title: '新功能',
                     subtitle:
-                        'Highlights & changelog for v${update.currentVersion}',
+                        'v${update.currentVersion} 的亮点与更新日志',
                     onTap: () => _showWhatsNewDialog(
                       context,
                       currentVersion: update.currentVersion,
@@ -1033,14 +1033,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   _tile(
                     theme,
                     icon: Icons.system_update_alt,
-                    title: 'Check for Updates',
+                    title: '检查更新',
                     subtitle: update.isDownloading
                         ? '${formatUpdateBytes(update.receivedBytes)} / ${update.effectiveTotalBytes != null ? formatUpdateBytes(update.effectiveTotalBytes!) : "…"} · Data used: ${formatUpdateBytes(update.totalDataUsedBytes)}'
                         : update.latest != null
                             ? (update.hasNewerVersion
-                                ? 'Update available: ${update.latest!.tagName} (installed v${update.currentVersion})'
-                                : 'Up to date (v${update.currentVersion}) · Data: ${formatUpdateBytes(update.totalDataUsedBytes)}')
-                            : 'Installed v${update.currentVersion} · dwicao/antigravity-go',
+                                ? '有可用更新：${update.latest!.tagName}（当前 v${update.currentVersion}）'
+                                : '已是最新（v${update.currentVersion}） · 流量：${formatUpdateBytes(update.totalDataUsedBytes)}')
+                            : '已安装 v${update.currentVersion} · dwicao/antigravity-go',
                     trailing: update.checking
                         ? const SizedBox(
                             width: 16,
@@ -1061,7 +1061,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content:
-                                      Text('No published GitHub releases yet'),
+                                      Text('还没有已发布的 GitHub 版本'),
                                 ),
                               );
                             }
@@ -1088,7 +1088,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 onPressed: () => ref
                                     .read(appUpdateProvider.notifier)
                                     .cancelUpdate(),
-                                child: const Text('Cancel'),
+                                child: const Text('取消'),
                               ),
                             ],
                           ),
@@ -1106,14 +1106,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                     style: _compactBtnStyle,
                                     onPressed: () => UpdateSheet.show(context),
                                     child: Text(
-                                      'Install ${update.latest!.tagName}',
+                                      '安装 ${update.latest!.tagName}',
                                     ),
                                   )
                                 : OutlinedButton(
                                     style: _compactBtnStyle,
                                     onPressed: () => UpdateSheet.show(context),
                                     child: Text(
-                                      'Up to date (${update.latest!.tagName})',
+                                      '已是最新（${update.latest!.tagName}）',
                                     ),
                                   ),
                           ),
@@ -1122,7 +1122,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             style: _compactBtnStyle,
                             onPressed: () =>
                                 launchUrl(Uri.parse(update.latest!.htmlUrl)),
-                            child: const Text('Release Notes'),
+                            child: const Text('更新说明'),
                           ),
                         ],
                       ),
@@ -1163,22 +1163,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text("What's New in v$versionLabel"),
+        title: Text('v$versionLabel 新功能'),
         content: SingleChildScrollView(
           child: SelectableText(
             notes.isEmpty
-                ? 'See CHANGELOG.md for complete release history.'
+                ? '完整更新历史见 CHANGELOG.md。'
                 : notes,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => launchUrl(Uri.parse(url)),
-            child: const Text('Full Changelog'),
+            child: const Text('完整更新日志'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+            child: const Text('关闭'),
           ),
         ],
       ),
@@ -1221,8 +1221,8 @@ class _MuseInstallRow extends ConsumerWidget {
           icon: const Icon(Icons.download, size: 18),
           label: Text(
             installing
-                ? 'Installing muse… ${(install.progress * 100).toInt()}%'
-                : (install.installed ? 'Reinstall `muse`' : 'Install `muse` on this phone'),
+                ? '正在安装 muse… ${(install.progress * 100).toInt()}%'
+                : (install.installed ? '重新安装 `muse`' : '在本机安装 `muse`'),
           ),
         ),
       ],

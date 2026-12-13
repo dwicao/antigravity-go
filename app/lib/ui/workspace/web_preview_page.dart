@@ -66,7 +66,7 @@ class _WebPreviewPageState extends ConsumerState<WebPreviewPage> {
     };
   });
   window.addEventListener('error', function(e) {
-    send('error', [(e.message || 'Uncaught error') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0)]);
+    send('error', [(e.message || '未捕获错误') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0)]);
   });
   window.addEventListener('unhandledrejection', function(e) {
     var reason = e.reason;
@@ -191,7 +191,7 @@ class _WebPreviewPageState extends ConsumerState<WebPreviewPage> {
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('No index.html found in $root')),
+      SnackBar(content: Text('在 $root 里没有找到 index.html')),
     );
   }
 
@@ -206,7 +206,7 @@ class _WebPreviewPageState extends ConsumerState<WebPreviewPage> {
         .map((e) => '[${e.level.toUpperCase()}] ${e.message}')
         .join('\n');
     final prompt =
-        'Fix the runtime errors captured from WebView Preview (${_urlCtrl.text.trim()}):\n\n```\n$snippet\n```';
+        '修复 WebView 预览捕获到的运行时错误（${_urlCtrl.text.trim()}）：\n\n```\n$snippet\n```';
     await ref.read(chatProvider.notifier).sendPrompt(prompt);
   }
 
@@ -232,24 +232,24 @@ class _WebPreviewPageState extends ConsumerState<WebPreviewPage> {
                     contentPadding:
                         EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     border: OutlineInputBorder(),
-                    hintText: 'http://127.0.0.1:3000 or /path/to/index.html',
+                    hintText: 'http://127.0.0.1:3000 或 /path/to/index.html',
                   ),
                   onSubmitted: _loadUrl,
                 ),
               ),
               const SizedBox(width: 4),
               IconButton(
-                tooltip: 'Load URL',
+                tooltip: '载入链接',
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 onPressed: () => _loadUrl(_urlCtrl.text),
               ),
               IconButton(
-                tooltip: 'Reload',
+                tooltip: '重新加载',
                 icon: const Icon(Icons.refresh, size: 18),
                 onPressed: () => _controller.reload(),
               ),
               IconButton(
-                tooltip: _showConsole ? 'Hide Console' : 'Show Console',
+                tooltip: _showConsole ? '隐藏控制台' : '显示控制台',
                 icon: Badge(
                   isLabelVisible: errorCount > 0,
                   label: Text('$errorCount'),
@@ -280,7 +280,7 @@ class _WebPreviewPageState extends ConsumerState<WebPreviewPage> {
               ActionChip(
                 visualDensity: VisualDensity.compact,
                 avatar: const Icon(Icons.html_rounded, size: 14),
-                label: const Text('Local index.html'),
+                label: const Text('本地 index.html'),
                 onPressed: _loadLocalWorkspaceHtml,
               ),
             ],
@@ -308,7 +308,7 @@ class _WebPreviewPageState extends ConsumerState<WebPreviewPage> {
                     child: Row(
                       children: [
                         Text(
-                          'Mini Console (${_consoleLogs.length})',
+                          '迷你控制台（${_consoleLogs.length}）',
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -320,13 +320,13 @@ class _WebPreviewPageState extends ConsumerState<WebPreviewPage> {
                             icon: const Icon(Icons.auto_fix_high, size: 14),
                             label: Text(
                               errorCount > 0
-                                  ? 'Fix $errorCount error(s)'
-                                  : 'Send Logs to AI',
+                                  ? '修复 $errorCount 个错误'
+                                  : '把日志发给 AI',
                               style: const TextStyle(fontSize: 11.5),
                             ),
                           ),
                         IconButton(
-                          tooltip: 'Clear console',
+                          tooltip: '清空控制台',
                           icon: const Icon(Icons.delete_outline, size: 16),
                           onPressed: () =>
                               setState(() => _consoleLogs.clear()),
@@ -338,7 +338,7 @@ class _WebPreviewPageState extends ConsumerState<WebPreviewPage> {
                     child: _consoleLogs.isEmpty
                         ? Center(
                             child: Text(
-                              'console.log / uncaught errors appear here automatically.',
+                              'console.log / 未捕获的错误会自动出现在这里。',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: semantic.textSecondary,
                               ),

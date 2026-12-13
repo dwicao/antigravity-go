@@ -298,7 +298,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         return;
       }
       const msg =
-          'Agent turn has had no output for 3 minutes — check connection or tap Stop & Regenerate.';
+          '智能体回合 3 分钟没有输出 —— 检查连接，或点「停止并重新生成」。';
       _sessionStallWarnings[sessionId] = msg;
       if (_loadedSessionId == sessionId) {
         state = state.copyWith(stallWarning: msg);
@@ -502,7 +502,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     }
 
     if (evt.approved == false && comment.isNotEmpty) {
-      unawaited(sendPrompt('Tool action denied. Instruction: $comment'));
+      unawaited(sendPrompt('工具操作已被拒绝。用户指示：$comment'));
     }
   }
 
@@ -1148,7 +1148,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         ? '$prompt$attachmentNote'
         : (attachmentNote.trim().isNotEmpty
             ? attachmentNote.trim()
-            : 'Analyze the attached image(s).');
+            : '分析附带的图片。');
     final now = DateTime.now();
 
     final prevCompactIdx =
@@ -1236,7 +1236,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     );
 
     if (session.messageCount == 0) {
-      final baseTitle = prompt.isNotEmpty ? prompt : 'Image attachment';
+      final baseTitle = prompt.isNotEmpty ? prompt : '图片附件';
       final title = baseTitle.length > 36
           ? '${baseTitle.substring(0, 36)}…'
           : baseTitle;
@@ -1531,9 +1531,9 @@ class ChatNotifier extends Notifier<ChatThreadState> {
           _finishAssistantMessage(
             session: session,
             assistantId: assistantId,
-            text: 'Muse Code CLI (`muse`) is not installed yet.\n\n'
+            text: '还没有安装 Muse Code CLI（`muse`）。\n\n'
                 'Install it with `curl -fsSL https://dev.meta.ai/install.sh | bash` '
-                'on your machine, or switch Agent Backend back to Antigravity in Settings.',
+                '来安装，或在设置里把智能体后端切回 Antigravity。',
           );
           return;
         }
@@ -1740,7 +1740,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
               session: session,
               assistantId: assistantId,
               text:
-                  'On-device Antigravity CLI (`agy`) is not installed yet.\n\nTap **Setup Runtime** in Settings or the Quick Panel to install `agy` natively on your phone, switch to an **SSH Remote Host**, or configure an **External /v1 Model** in Settings.',
+                  '还没有安装本机 Antigravity CLI（`agy`）。\n\n到 设置 或 快捷面板 里点 **安装运行时**，在你的手机上原生安装 `agy`；也可以切换到 **SSH 远程主机**，或在设置里配置 **外部 /v1 模型**。',
             );
             return;
           }
@@ -1768,7 +1768,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       _finishAssistantMessage(
         session: session,
         assistantId: assistantId,
-        text: 'Failed to start agent turn: $err',
+        text: '启动智能体回合失败：$err',
       );
       return;
     }
@@ -1793,7 +1793,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         _finishAssistantMessage(
           session: currentSession,
           assistantId: assistantId,
-          text: 'Agent error: $err',
+          text: '智能体错误：$err',
         );
       },
       onDone: () {
@@ -2364,7 +2364,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
                     assistantId: assistantId,
                     text: current.isCompactionSummary
                         ? _compactionFallbackText(assistantId)
-                        : 'Agent error: $err',
+                        : '智能体错误：$err',
                   );
                 },
                 onDone: () {
@@ -2610,7 +2610,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       if (rsiOwnedTurn) {
         final hasErr = recordedError ||
             (completedMsg != null &&
-                completedMsg.text.trimLeft().startsWith('Agent error:'));
+                completedMsg.text.trimLeft().startsWith('智能体错误：'));
         unawaited(
           ref.read(rsiLoopProvider.notifier).onChatTurnFinished(
                 sessionId: session.id,
@@ -2702,7 +2702,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
           if (!ref.mounted || state.isStreaming) return;
           await compactThread(
             instructions:
-                'Auto-compact triggered at high context usage. Summarize decisions, touched files, and pending checks concisely.',
+                '上下文用量过高，已触发自动压缩。请简洁总结决策、改动过的文件与待办检查。',
           );
     } finally {
           _autoCompactingSessions.remove(session.id);
@@ -3082,7 +3082,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             state = state.copyWith(pendingPermission: perm);
           }
         }
-        await appendSystemFeedback('Permission response failed: $err');
+        await appendSystemFeedback('权限响应失败：$err');
       }
     }
   }
@@ -3121,7 +3121,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         )
         .toList();
     final branched = await ref.read(sessionsProvider.notifier).createSession(
-          title: prev != null ? '${prev.title} (fork)' : 'Forked session',
+          title: prev != null ? '${prev.title}（分叉）' : '已分叉会话',
         );
     final updatedSession = prev == null
         ? branched
@@ -3148,7 +3148,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
   String _compactionFallbackText(String assistantId) {
     final info = _pendingCompactions[assistantId];
     if (info == null) {
-      return '### Context Compacted\nConversation context reset for a fresh window.';
+      return '### 上下文已压缩\n对话上下文已重置，开启新的窗口。';
     }
     return HarnessContextMonitor.buildFallbackCompactionSummary(
       info.turns,
@@ -3166,20 +3166,20 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     if (busy) {
       return (
         ok: false,
-        message: 'Wait for or stop the active turn before compacting.',
+        message: '压缩前请等待或停止当前回合。',
       );
     }
 
     final msgs = state.messages;
     if (session == null || msgs.isEmpty) {
-      return (ok: false, message: 'Nothing to compact yet.');
+      return (ok: false, message: '还没有可压缩的内容。');
     }
 
     final lastCompactIdx = msgs.lastIndexWhere((m) => m.isCompactionSummary);
     if (lastCompactIdx == msgs.length - 1) {
       return (
         ok: false,
-        message: 'Context was just compacted — no new turns since compaction.',
+        message: '上下文刚刚压缩过——压缩后没有新回合。',
       );
     }
 
@@ -3214,7 +3214,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       try {
         await RuntimeBridge.instance.closeSessionWorker(oldRemoteId);
       } catch (_) {}
-      if (!ref.mounted) return (ok: false, message: 'Cancelled');
+      if (!ref.mounted) return (ok: false, message: '已取消');
     }
 
     final resetSession = session.copyWith(
@@ -3222,7 +3222,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       updatedAt: DateTime.now(),
     );
     await ref.read(sessionsProvider.notifier).updateSession(resetSession);
-    if (!ref.mounted) return (ok: false, message: 'Cancelled');
+    if (!ref.mounted) return (ok: false, message: '已取消');
 
     final settings = ref.read(settingsProvider);
     final harness = ref.read(harnessProvider);
@@ -3273,7 +3273,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       await _persistMessages(resetSession.id, updated);
       return (
         ok: true,
-        message: 'Compacted $compactCount messages into a fresh context.',
+        message: '已把 $compactCount 条消息压缩进新上下文。',
       );
     }
 
@@ -3346,14 +3346,14 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       final museAuthSvc = ref.read(museAuthServiceProvider);
       final metaKey = await museAuthSvc.readMetaApiKey();
       if (!ref.mounted || _sessionTurnTokens[resetSession.id] != streamToken) {
-        return (ok: false, message: 'Cancelled');
+        return (ok: false, message: '已取消');
       }
       if (sshHost != null) {
         final (pwd, key) =
             await ref.read(hostsProvider.notifier).readCredentials(sshHost.id);
         if (!ref.mounted ||
             _sessionTurnTokens[resetSession.id] != streamToken) {
-          return (ok: false, message: 'Cancelled');
+          return (ok: false, message: '已取消');
         }
         Future<void> saveFp(String fp) => ref
             .read(hostsProvider.notifier)
@@ -3393,7 +3393,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
           .read(customProvidersProvider.notifier)
           .readApiKey(activeCustom.id);
       if (!ref.mounted || _sessionTurnTokens[resetSession.id] != streamToken) {
-        return (ok: false, message: 'Cancelled');
+        return (ok: false, message: '已取消');
       }
       stream = OpenAiCompatRunner.instance.runPrompt(
         profile: activeCustom.copyWith(supportsTools: false),
@@ -3408,7 +3408,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     } else {
       final apiKey = await ref.read(authServiceProvider).readGeminiApiKey();
       if (!ref.mounted || _sessionTurnTokens[resetSession.id] != streamToken) {
-        return (ok: false, message: 'Cancelled');
+        return (ok: false, message: '已取消');
       }
 
       final request = AgyPromptRequest(
@@ -3437,7 +3437,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             await ref.read(hostsProvider.notifier).readCredentials(sshHost.id);
         if (!ref.mounted ||
             _sessionTurnTokens[resetSession.id] != streamToken) {
-          return (ok: false, message: 'Cancelled');
+          return (ok: false, message: '已取消');
         }
         stream = SshAgyRunner.instance.runPrompt(
           host: sshHost,
@@ -3481,7 +3481,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
       },
     );
 
-    return (ok: true, message: 'Compacting $compactCount messages…');
+    return (ok: true, message: '正在压缩 $compactCount 条消息…');
   }
 
   void dismissLoopWarning() {
@@ -3515,7 +3515,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     if (state.isStreaming || state.messages.isEmpty) {
       return (
         ok: false,
-        message: 'Stop active streaming before rewinding.',
+        message: '回退前请先停止正在进行的流式输出。',
         restoredPrompt: null,
       );
     }
@@ -3525,13 +3525,13 @@ class ChatNotifier extends Notifier<ChatThreadState> {
     if (targetIdx < 0) {
       return (
         ok: false,
-        message: 'No user turn found to rewind to.',
+        message: '没有可回退的用户回合。',
         restoredPrompt: null,
       );
     }
     final targetMsg = state.messages[targetIdx];
     final session = ref.read(sessionsProvider).activeSession;
-    var gitNote = 'Conversation pruned';
+    var gitNote = '对话已裁剪';
     final cpRef = targetMsg.checkpointRef;
     if (cpRef != null && cpRef.isNotEmpty) {
       final project = ref.read(projectsProvider).activeProject;
@@ -3563,13 +3563,13 @@ class ChatNotifier extends Notifier<ChatThreadState> {
         );
       }
       if (!ref.mounted) {
-        return (ok: false, message: 'Cancelled', restoredPrompt: null);
+        return (ok: false, message: '已取消', restoredPrompt: null);
       }
       if (res['ok'] == true) {
         gitNote =
             'Workspace & conversation restored (${cpRef.substring(0, cpRef.length.clamp(0, 7))})';
       } else {
-        gitNote = 'Conversation rewound (${res['message'] ?? 'no git snapshot'})';
+        gitNote = '对话已回退（${res['message'] ?? '没有 git 快照'}）';
       }
     }
     if (session?.remoteConversationId != null &&
@@ -3582,7 +3582,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
             session.copyWith(clearRemoteConversationId: true),
           );
       if (!ref.mounted) {
-        return (ok: false, message: 'Cancelled', restoredPrompt: null);
+        return (ok: false, message: '已取消', restoredPrompt: null);
       }
     }
     final prefix = state.messages.sublist(0, targetIdx);
@@ -3608,7 +3608,7 @@ class ChatNotifier extends Notifier<ChatThreadState> {
   }
 
   String exportMarkdown() {
-    final buf = StringBuffer('# Antigravity Go Transcript\n\n');
+    final buf = StringBuffer('# Antigravity Go 对话记录\n\n');
     for (final m in state.messages) {
       final roleLabel = m.role == ChatRole.user ? 'User' : 'Antigravity';
       buf.writeln('## $roleLabel');

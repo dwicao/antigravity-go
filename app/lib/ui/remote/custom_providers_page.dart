@@ -65,7 +65,7 @@ class CustomProvidersPage extends ConsumerWidget {
       kind: ProviderTransportKind.openAiCompat,
     ),
     (
-      name: 'Ollama (Local)',
+      name: 'Ollama（本地）',
       baseUrl: 'http://127.0.0.1:11434/v1',
       modelId: 'qwen2.5-coder:14b',
       ctx: 128000,
@@ -87,12 +87,12 @@ class CustomProvidersPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('External /v1 Models'),
+        title: const Text('外部 /v1 模型'),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Add /v1 Model'),
+        label: const Text('添加 /v1 模型'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -100,9 +100,9 @@ class CustomProvidersPage extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.auto_awesome),
-              title: const Text('Antigravity CLI (Built-in)'),
+              title: const Text('Antigravity CLI（内置）'),
               subtitle: const Text(
-                'Uses native `agy` on-device runtime or SSH workstation',
+                '使用本机原生 `agy` 运行时或 SSH 工作站',
               ),
               trailing: providers.activeProviderId == null
                   ? const Icon(Icons.check_circle, color: Colors.green)
@@ -121,9 +121,9 @@ class CustomProvidersPage extends ConsumerWidget {
                   children: [
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Hybrid Cloud + Local Fallback'),
+                      title: const Text('云 + 本地混合兜底'),
                       subtitle: const Text(
-                        'Automatically route to a local Ollama / llama.cpp profile when offline',
+                        '离线时自动切换到本地 Ollama / llama.cpp 配置',
                       ),
                       value: providers.hybridOfflineFallbackEnabled,
                       onChanged: (v) => ref
@@ -134,18 +134,18 @@ class CustomProvidersPage extends ConsumerWidget {
                       DropdownButtonFormField<String?>(
                         value: providers.fallbackProviderId,
                         decoration: const InputDecoration(
-                          labelText: 'Offline Fallback Profile',
+                          labelText: '离线备用配置',
                           isDense: true,
                         ),
                         items: [
                           const DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('Auto-pick first local endpoint'),
+                            child: Text('自动选择第一个本地端点'),
                           ),
                           for (final p in providers.profiles)
                             DropdownMenuItem<String?>(
                               value: p.id,
-                              child: Text('${p.name} (${p.modelId})'),
+                              child: Text('${p.name}（${p.modelId}）'),
                             ),
                         ],
                         onChanged: (v) => ref
@@ -167,14 +167,14 @@ class CustomProvidersPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Connect any OpenAI-compatible `/v1` API',
+                      '接入任意兼容 OpenAI 的 `/v1` 接口',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Works with OpenAI, OpenRouter, DeepSeek, Groq, Together, Ollama, LM Studio, vLLM, or custom proxies — with SSE streaming, tool calling, thinking blocks, and vision attachments.',
+                      '支持 OpenAI、OpenRouter、DeepSeek、Groq、Together、Ollama、LM Studio、vLLM 或自定义代理 —— 支持 SSE 流式输出、工具调用、思考块与图片附件。',
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
@@ -204,7 +204,7 @@ class CustomProvidersPage extends ConsumerWidget {
                 leading: const Icon(Icons.hub_outlined),
                 title: Text(p.name),
                 subtitle: Text(
-                  '${p.isDextopGeminiWeb ? "Dextop MCP • Gemini Web" : p.modelId}${!p.isDextopGeminiWeb && p.subagentModelId.trim().isNotEmpty ? " (sub: ${p.subagentModelId.trim()})" : ""} · ${p.normalizedBaseUrl}\nContext: ${(p.contextWindowTokens / 1000).round()}K${p.supportsTools ? " · Tools" : ""}${p.supportsVision ? " · Vision" : ""}${p.normalizedReasoningEffort.isNotEmpty ? " · Effort: ${p.normalizedReasoningEffort}" : ""}',
+                  '${p.isDextopGeminiWeb ? "Dextop MCP • Gemini Web" : p.modelId}${!p.isDextopGeminiWeb && p.subagentModelId.trim().isNotEmpty ? "（子模型：${p.subagentModelId.trim()}）" : ""} · ${p.normalizedBaseUrl}\n上下文：${(p.contextWindowTokens / 1000).round()}K${p.supportsTools ? " · 工具" : ""}${p.supportsVision ? " · 图片" : ""}${p.normalizedReasoningEffort.isNotEmpty ? " · 强度：${p.normalizedReasoningEffort}" : ""}',
                 ),
                 isThreeLine: true,
                 trailing: Row(
@@ -227,10 +227,10 @@ class CustomProvidersPage extends ConsumerWidget {
                       itemBuilder: (_) => const [
                         PopupMenuItem(
                           value: 'test',
-                          child: Text('Test Endpoint'),
+                          child: Text('测试端点'),
                         ),
-                        PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        PopupMenuItem(value: 'edit', child: Text('编辑')),
+                        PopupMenuItem(value: 'delete', child: Text('删除')),
                       ],
                     ),
                   ],
@@ -254,7 +254,7 @@ class CustomProvidersPage extends ConsumerWidget {
         await ref.read(customProvidersProvider.notifier).readApiKey(profile.id);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Testing ${profile.normalizedBaseUrl}…')),
+      SnackBar(content: Text('正在测试 ${profile.normalizedBaseUrl}…')),
     );
     try {
       final res = await OpenAiCompatRunner.instance.testConnection(
@@ -269,7 +269,7 @@ class CustomProvidersPage extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Connection failed: $e')),
+          SnackBar(content: Text('连接失败：$e')),
         );
       }
     }
@@ -368,17 +368,17 @@ class CustomProvidersPage extends ConsumerWidget {
                   value: transportKind,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Backend Transport',
+                    labelText: '后端传输',
                     isDense: true,
                   ),
                   items: const [
                     DropdownMenuItem(
                       value: ProviderTransportKind.openAiCompat,
-                      child: Text('OpenAI /v1 Compatible HTTP'),
+                      child: Text('兼容 OpenAI /v1 的 HTTP'),
                     ),
                     DropdownMenuItem(
                       value: ProviderTransportKind.dextopMcpGeminiWeb,
-                      child: Text('Dextop Browser MCP (Gemini Web)'),
+                      child: Text('Dextop 浏览器 MCP (Gemini Web)'),
                     ),
                   ],
                   onChanged: (v) {
@@ -400,14 +400,14 @@ class CustomProvidersPage extends ConsumerWidget {
                 const SizedBox(height: 8),
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Profile Name'),
+                  decoration: const InputDecoration(labelText: '配置名称'),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: urlCtrl,
                   decoration: InputDecoration(
                     labelText: transportKind == ProviderTransportKind.dextopMcpGeminiWeb
-                        ? 'Dextop MCP Endpoint URL'
+                        ? 'Dextop MCP 端点 URL'
                         : 'Base URL (/v1)',
                     hintText: transportKind == ProviderTransportKind.dextopMcpGeminiWeb
                         ? 'http://127.0.0.1:38901/mcp'
@@ -420,8 +420,8 @@ class CustomProvidersPage extends ConsumerWidget {
                   obscureText: true,
                   decoration: InputDecoration(
                     labelText: transportKind == ProviderTransportKind.dextopMcpGeminiWeb
-                        ? 'MCP Bearer Token (from Dextop)'
-                        : 'API Key (stored in Android Keystore, optional for local)',
+                        ? 'MCP Bearer 令牌（来自 Dextop）'
+                        : 'API 密钥（存于 Android Keystore，本地服务可留空）',
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -431,14 +431,14 @@ class CustomProvidersPage extends ConsumerWidget {
                       child: TextField(
                         controller: modelCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'Model ID',
+                          labelText: '模型 ID',
                           hintText: 'gpt-4.1 / deepseek-chat / qwen2.5-coder',
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
                     IconButton.filledTonal(
-                      tooltip: 'Fetch /models',
+                      tooltip: '拉取 /models',
                       onPressed: fetchingModels
                           ? null
                           : () async {
@@ -494,15 +494,15 @@ class CustomProvidersPage extends ConsumerWidget {
                     key: const Key('external-model-search-field'),
                     controller: modelSearchCtrl,
                     decoration: InputDecoration(
-                      labelText: 'Search Model IDs',
+                      labelText: '搜索模型 ID',
                       hintText:
-                          'Filter ${discoveredModels.length} models, e.g. claude gpt-4',
+                          '筛选 ${discoveredModels.length} 个模型，例如 claude gpt-4',
                       isDense: true,
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: modelSearchQuery.isEmpty
                           ? null
                           : IconButton(
-                              tooltip: 'Clear search',
+                              tooltip: '清除搜索',
                               icon: const Icon(Icons.clear),
                               onPressed: () => setDialogState(() {
                                 modelSearchCtrl.clear();
@@ -528,8 +528,8 @@ class CustomProvidersPage extends ConsumerWidget {
                         children: [
                           Text(
                             filtered.length == discoveredModels.length
-                                ? '${filtered.length} models from /models — tap to select'
-                                : '${filtered.length} of ${discoveredModels.length} models',
+                                ? '从 /models 找到 ${filtered.length} 个模型 —— 点击选择'
+                                : '${filtered.length} / ${discoveredModels.length} 个模型',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -546,7 +546,7 @@ class CustomProvidersPage extends ConsumerWidget {
                                 ? Padding(
                                     padding: const EdgeInsets.all(12),
                                     child: Text(
-                                      'No model IDs match "$modelSearchQuery"',
+                                      '没有匹配「$modelSearchQuery」的模型 ID',
                                     ),
                                   )
                                 : SizedBox(
@@ -595,19 +595,19 @@ class CustomProvidersPage extends ConsumerWidget {
                     value: reasoningEffort,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Reasoning Effort (default)',
+                      labelText: '思考强度（默认）',
                       helperText:
-                          'Sent as reasoning_effort. Also changeable in chat via the Effort pill.',
+                          '以 reasoning_effort 发送，也可在对话中用强度按钮调整。',
                       isDense: true,
                     ),
                     items: [
                       const DropdownMenuItem(
                         value: '',
-                        child: Text('Auto (provider default)'),
+                        child: Text('自动（服务商默认）'),
                       ),
                       const DropdownMenuItem(
                         value: 'minimal',
-                        child: Text('Minimal'),
+                        child: Text('精简'),
                       ),
                       for (final e in ReasoningEffort.values)
                         DropdownMenuItem(
@@ -623,8 +623,8 @@ class CustomProvidersPage extends ConsumerWidget {
                 TextField(
                   controller: subModelCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Subagent Model ID (optional, cheaper)',
-                    hintText: 'e.g. gpt-4o-mini / deepseek-chat / qwen2.5:7b',
+                    labelText: '子智能体模型 ID（可选，更便宜）',
+                    hintText: '例如：gpt-4o-mini / deepseek-chat / qwen2.5:7b',
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -632,7 +632,7 @@ class CustomProvidersPage extends ConsumerWidget {
                   controller: ctxCtrl,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    labelText: 'Context Window (tokens)',
+                    labelText: '上下文窗口（tokens）',
                     hintText: '128000',
                   ),
                 ),
@@ -640,7 +640,7 @@ class CustomProvidersPage extends ConsumerWidget {
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Enable Agent Tools'),
+                  title: const Text('启用智能体工具'),
                   subtitle: const Text(
                     'run_command, read_file, write_file, list_dir',
                   ),
@@ -650,7 +650,7 @@ class CustomProvidersPage extends ConsumerWidget {
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Supports Vision Images'),
+                  title: const Text('支持视觉图像'),
                   value: supportsVision,
                   onChanged: (v) => setDialogState(() => supportsVision = v),
                 ),
@@ -658,14 +658,14 @@ class CustomProvidersPage extends ConsumerWidget {
                   controller: sysCtrl,
                   maxLines: 2,
                   decoration: const InputDecoration(
-                    labelText: 'Custom System Prompt (optional)',
+                    labelText: '自定义系统提示词（可选）',
                   ),
                 ),
                 if (existing == null)
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: const Text('Activate immediately'),
+                    title: const Text('立即启用'),
                     value: activateNow,
                     onChanged: (v) =>
                         setDialogState(() => activateNow = v ?? true),
@@ -676,11 +676,11 @@ class CustomProvidersPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Save'),
+              child: const Text('保存'),
             ),
           ],
         ),

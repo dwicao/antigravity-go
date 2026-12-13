@@ -380,7 +380,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Select & Copy ($selectedCount)',
+                            '选择并复制（$selectedCount）',
                             style: Theme.of(ctx)
                                 .textTheme
                                 .titleMedium
@@ -429,14 +429,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Copied $selectedCount message(s)',
+                                          '已复制 $selectedCount 条消息',
                                         ),
                                       ),
                                     );
                                   }
                                 },
                           icon: const Icon(Icons.copy_all, size: 16),
-                          label: const Text('Copy'),
+                          label: const Text('复制'),
                         ),
                       ],
                     ),
@@ -458,7 +458,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           subtitle: Text(
-                            preview.isEmpty ? '(tools / thinking)' : preview,
+                            preview.isEmpty ? '（工具 / 思考）' : preview,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -633,7 +633,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               : (ref.read(runtimeProvider).status.workspaceRoot ?? ''));
       if (ws.isEmpty) {
         await ref.read(chatProvider.notifier).appendSystemFeedback(
-              'No active workspace directory to store `${ProjectMemoryStore.relativePath}`.',
+              '没有可用的工作区目录，无法保存 `${ProjectMemoryStore.relativePath}`。',
             );
         return;
       }
@@ -642,24 +642,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final removed = await ProjectMemoryStore.clear(ws);
         await ref.read(chatProvider.notifier).appendSystemFeedback(
               removed
-                  ? 'Cleared `${ProjectMemoryStore.relativePath}` for this workspace.'
-                  : 'No `${ProjectMemoryStore.relativePath}` file existed in this workspace.',
+                  ? '已清除此工作区的 `${ProjectMemoryStore.relativePath}`。'
+                  : '此工作区里没有 `${ProjectMemoryStore.relativePath}` 文件。',
             );
         return;
       }
       if (arg.isEmpty) {
         final raw = await ProjectMemoryStore.loadRaw(ws);
         final msg = raw.isEmpty
-            ? 'No project memory saved yet at `${ProjectMemoryStore.relativePath}`.\n\nUse `/learn <convention or build note>` to remember facts across sessions, or `/learn clear` to reset.'
-            : '### Project Memory (`${ProjectMemoryStore.relativePath}`)\n\n$raw\n\nUse `/learn <note>` to add or `/learn clear` to reset.';
+            ? '`${ProjectMemoryStore.relativePath}` 里还没有项目记忆。\n\n用 `/learn <约定或构建说明>` 跨会话记住事实，或用 `/learn clear` 重置。'
+            : '### 项目记忆（`${ProjectMemoryStore.relativePath}`）\n\n$raw\n\n用 `/learn <备注>` 添加，或用 `/learn clear` 重置。';
         await ref.read(chatProvider.notifier).appendSystemFeedback(msg);
         return;
       }
       final res = await ProjectMemoryStore.appendNote(ws, arg);
       await ref.read(chatProvider.notifier).appendSystemFeedback(
             res.added
-                ? 'Saved to `${ProjectMemoryStore.relativePath}` (${res.totalEntries} entries).'
-                : 'Already in `${ProjectMemoryStore.relativePath}` (${res.totalEntries} entries).',
+                ? '已保存到 `${ProjectMemoryStore.relativePath}`（${res.totalEntries} 条）。'
+                : '`${ProjectMemoryStore.relativePath}` 里已有（${res.totalEntries} 条）。',
           );
       return;
     }
@@ -681,14 +681,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (argLower == 'status') {
         final rsi = ref.read(rsiLoopProvider);
         final buf = StringBuffer(
-          '### RSI Loop Status\n- **Phase:** ${rsi.phase.label}\n'
-          '- **Generation:** ${rsi.currentGeneration}/${rsi.config.maxGenerations}\n',
+          '### RSI 循环状态\n- **阶段：** ${rsi.phase.label}\n'
+          '- **代数：** ${rsi.currentGeneration}/${rsi.config.maxGenerations}\n',
         );
         if (rsi.statusDetail.isNotEmpty) {
-          buf.writeln('- **Detail:** ${rsi.statusDetail}');
+          buf.writeln('- **详情：** ${rsi.statusDetail}');
         }
         if (rsi.archive.isNotEmpty) {
-          buf.writeln('\n**Recent Lineage:**');
+          buf.writeln('\n**最近谱系：**');
           for (final e in rsi.archive.take(5)) {
             buf.writeln(
               '- Gen ${e.generation} [${e.status}]${e.tag != null ? ' `${e.tag}`' : ''}: ${e.summary}',
@@ -773,8 +773,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       await ref.read(settingsProvider.notifier).setActiveAgent(agentName);
       await ref.read(chatProvider.notifier).appendSystemFeedback(
             agentName.isEmpty
-                ? 'Cleared active CLI `--agent` preset.'
-                : 'Active CLI `--agent` set to **$agentName**.',
+                ? '已清除当前 CLI `--agent` 预设。'
+                : '已把 CLI `--agent` 设置为 **$agentName**。',
           );
       return;
     }
@@ -811,7 +811,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final branched =
           await ref.read(chatProvider.notifier).forkCurrentSession();
       await ref.read(chatProvider.notifier).appendSystemFeedback(
-            'Forked conversation into **${branched.title}** with full history.',
+            '已把对话分叉为 **${branched.title}**，包含完整历史。',
           );
       return;
     }
@@ -828,7 +828,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           _clearInputMenus();
           await ref.read(settingsProvider.notifier).setModel(match.first.id);
           await ref.read(chatProvider.notifier).appendSystemFeedback(
-                'Switched active model to **${match.first.displayName}**.',
+                '已切换当前模型到 **${match.first.displayName}**。',
               );
           return;
         }
@@ -840,12 +840,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     if (firstWord == '/help' || firstWord == '/?') {
       _clearInputMenus();
-      final buf = StringBuffer('### Antigravity CLI Slash Commands\n');
+      final buf = StringBuffer('### Antigravity CLI 斜杠命令\n');
       for (final cmd in AgyCliCatalog.slashCommands) {
         final hint = cmd.argHint != null ? ' `${cmd.argHint}`' : '';
         buf.writeln('- `${cmd.command}`$hint — ${cmd.description}');
       }
-      buf.writeln('\n### Supported CLI Subcommands');
+      buf.writeln('\n### 支持的 CLI 子命令');
       for (final sub in AgyCliCatalog.subcommands) {
         buf.writeln('- `agy ${sub.name}` — ${sub.summary}');
       }
@@ -963,7 +963,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (!mounted) return;
     if (path == null || path.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No image found in clipboard')),
+        const SnackBar(content: Text('剪贴板里没有图片')),
       );
       return;
     }
@@ -1025,7 +1025,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Voice dictation unavailable on device')),
+          const SnackBar(content: Text('本机不支持语音听写')),
         );
       }
     } finally {
@@ -1222,7 +1222,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             (s) => AgySlashCommand(
               command: '/${SkillFrontmatter.sanitizeSlug(s.name)}',
               argHint: '<task>',
-              description: 'Skill (${s.scope}): ${s.description}',
+              description: '技能（${s.scope}）：${s.description}',
             ),
           )
           .where(
@@ -1241,7 +1241,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final activeModel = AgyModelCatalog.resolve(settings.selectedModelId);
     final activeMuseModel =
         MuseModelCatalog.resolve(museBackend.museModelId);
-    final hostLabel = hosts.activeSshHostName ?? 'On Device';
+    final hostLabel = hosts.activeSshHostName ?? '本机';
     final backendSubtitle = activeCustom != null
         ? 'Custom /v1 · ${activeCustom.name}'
         : museBackend.isMuse
@@ -1265,8 +1265,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           leading: widget.onOpenSessions != null
               ? IconButton(
                   tooltip: widget.isDesktopMode
-                      ? 'Toggle Sidebar (Ctrl+B)'
-                      : 'Sessions & Projects',
+                      ? '切换侧栏（Ctrl+B）'
+                      : '会话与项目',
                   onPressed: widget.onOpenSessions,
                   icon: Icon(
                     widget.isDesktopMode
@@ -1316,7 +1316,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   (m) => m.role == ChatRole.user && m.checkpointRef != null,
                 ))
               IconButton(
-                tooltip: 'Undo Last Turn (Restore Checkpoint)',
+                tooltip: '撤销上一回合（恢复检查点）',
                 onPressed: () async {
                   final res = await ref
                       .read(chatProvider.notifier)
@@ -1332,12 +1332,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             const BackgroundTasksAppBarPill(),
             if (!isNarrow) ...[
               IconButton(
-                tooltip: 'Command Palette (Ctrl+K)',
+                tooltip: '命令面板 (Ctrl+K)',
                 onPressed: () => CommandPaletteDialog.show(context),
                 icon: const Icon(Icons.search),
               ),
               IconButton(
-                tooltip: 'Toggle Side Panel (Ctrl+Shift+B)',
+                tooltip: '切换侧栏 (Ctrl+Shift+B)',
                 onPressed: () =>
                     ref.read(sidePanelProvider.notifier).toggleSidePanel(),
                 icon: Icon(
@@ -1350,7 +1350,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Usage Limits (Ctrl+U)',
+                tooltip: '用量限制 (Ctrl+U)',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const UsagePage()),
                 ),
@@ -1359,11 +1359,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               IconButton(
                 tooltip: museBackend.isMuse
                     ? (museAuth.isAuthenticated
-                        ? (museAuth.email ?? 'Muse Subscription')
-                        : 'Sign in with Meta (Muse)')
+                        ? (museAuth.email ?? 'Muse 订阅')
+                        : '使用 Meta 登录（Muse）')
                     : (auth.isAuthenticated
-                        ? (auth.email ?? 'Google Account')
-                        : 'Sign in with Google'),
+                        ? (auth.email ?? 'Google 账号')
+                        : '使用 Google 登录'),
                 onPressed: () => museBackend.isMuse
                     ? MuseLoginSheet.show(context)
                     : GoogleLoginSheet.show(context),
@@ -1382,7 +1382,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
               if (chat.messages.isNotEmpty)
                 IconButton(
-                  tooltip: 'Share transcript',
+                  tooltip: '分享记录',
                   onPressed: () {
                     final md = ref.read(chatProvider.notifier).exportMarkdown();
                     SharePlus.instance.share(ShareParams(text: md));
@@ -1391,13 +1391,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               if (widget.onOpenQuickPanel != null)
                 IconButton(
-                  tooltip: 'Toggle Overview Panel (Ctrl+Alt+O)',
+                  tooltip: '切换概览面板 (Ctrl+Alt+O)',
                   onPressed: widget.onOpenQuickPanel,
                   icon: const Icon(Icons.dashboard_outlined),
                 ),
             ] else ...[
               PopupMenuButton<String>(
-                tooltip: 'More actions',
+                tooltip: '更多操作',
                 icon: const Icon(Icons.more_vert),
                 onSelected: (action) {
                   switch (action) {
@@ -1440,7 +1440,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: ListTile(
                       dense: true,
                       leading: Icon(Icons.search),
-                      title: Text('Command Palette'),
+                      title: Text('命令面板'),
                     ),
                   ),
                   const PopupMenuItem(
@@ -1448,7 +1448,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: ListTile(
                       dense: true,
                       leading: Icon(Icons.speed_rounded),
-                      title: Text('Usage Limits'),
+                      title: Text('用量限制'),
                     ),
                   ),
                   const PopupMenuItem(
@@ -1456,7 +1456,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: ListTile(
                       dense: true,
                       leading: Icon(Icons.engineering_outlined),
-                      title: Text('Harness Engineering'),
+                      title: Text('Harness 工程'),
                     ),
                   ),
                   PopupMenuItem(
@@ -1473,11 +1473,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       title: Text(
                         museBackend.isMuse
                             ? (museAuth.isAuthenticated
-                                ? 'Muse Account'
-                                : 'Muse Sign in')
+                                ? 'Muse 账号'
+                                : 'Muse 登录')
                             : (auth.isAuthenticated
-                                ? 'Google Account'
-                                : 'Sign in'),
+                                ? 'Google 账号'
+                                : '登录'),
                       ),
                     ),
                   ),
@@ -1486,7 +1486,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: ListTile(
                       dense: true,
                       leading: Icon(Icons.terminal),
-                      title: Text('Antigravity CLI & Flags'),
+                      title: Text('Antigravity CLI 与开关'),
                     ),
                   ),
                   if (widget.onOpenQuickPanel != null)
@@ -1495,7 +1495,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       child: ListTile(
                         dense: true,
                         leading: Icon(Icons.dashboard_outlined),
-                        title: Text('Overview Panel'),
+                        title: Text('概览面板'),
                       ),
                     ),
                   const PopupMenuItem(
@@ -1503,7 +1503,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: ListTile(
                       dense: true,
                       leading: Icon(Icons.vertical_split_outlined),
-                      title: Text('Toggle Side Panel'),
+                      title: Text('切换侧栏'),
                     ),
                   ),
                   if (chat.messages.isNotEmpty) ...[
@@ -1512,7 +1512,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       child: ListTile(
                         dense: true,
                         leading: Icon(Icons.checklist_rtl),
-                        title: Text('Select & Copy Messages'),
+                        title: Text('选择并复制消息'),
                       ),
                     ),
                     const PopupMenuItem(
@@ -1520,7 +1520,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       child: ListTile(
                         dense: true,
                         leading: Icon(Icons.ios_share),
-                        title: Text('Share Transcript'),
+                        title: Text('分享记录'),
                       ),
                     ),
                   ],
@@ -1552,8 +1552,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     onInstallRuntime: () =>
                         MuseLoginSheet.show(context),
                     signInMessage:
-                        'Sign in with your Meta account (Muse Code Everyday Plan or higher) to run agents on subscription usage.',
-                    signInActionLabel: 'Muse Sign-In',
+                        '用 Meta 账号登录（需 Muse Code Everyday Plan 或更高）即可按订阅用量运行智能体。',
+                    signInActionLabel: 'Muse 登录',
                   )
                 : ChatOnboardingBanner(
                     isAuthenticated: auth.isAuthenticated,
@@ -1727,7 +1727,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                       size: 15,
                                                     ),
                                                     label: Text(
-                                                      'Load $nextStep earlier ($hiddenCount hidden)',
+                                                      '加载更早的 $nextStep 条（隐藏 $hiddenCount 条）',
                                                     ),
                                                   ),
                                                   if (hiddenCount >
@@ -1751,7 +1751,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                         });
                                                       },
                                                       child: const Text(
-                                                        'Show all',
+                                                        '显示全部',
                                                       ),
                                                     ),
                                                   ],
@@ -1879,7 +1879,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                 minHeight: 34,
                                               ),
                                               padding: EdgeInsets.zero,
-                                              tooltip: 'Previous user turn',
+                                              tooltip: '上一个用户回合',
                                               iconSize: 18,
                                               onPressed: () => _jumpUserTurn(
                                                 chat.messages,
@@ -1897,7 +1897,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                                 minHeight: 34,
                                               ),
                                               padding: EdgeInsets.zero,
-                                              tooltip: 'Next user turn',
+                                              tooltip: '下一个用户回合',
                                               iconSize: 18,
                                               onPressed: () => _jumpUserTurn(
                                                 chat.messages,
@@ -1916,7 +1916,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                     if (!_isAtBottom || !_followLatest)
                                       FloatingActionButton.small(
                                         heroTag: 'jump-to-latest-chat',
-                                        tooltip: 'Jump to latest',
+                                        tooltip: '跳到最新',
                                         onPressed: () =>
                                             _jumpToBottom(animate: true),
                                         child: const Icon(
@@ -2166,9 +2166,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: Text(
                       runtime.phase == RuntimePhase.error
                           ? (runtime.errorMessage?.trim().isNotEmpty == true
-                              ? 'Runtime error: ${runtime.errorMessage}'
-                              : 'Local runtime disconnected')
-                          : 'Local runtime is stopped — start service to run prompts',
+                              ? '运行时错误：${runtime.errorMessage}'
+                              : '本机运行时已断开')
+                          : '本机运行时已停止 —— 启动服务后才能运行提示词',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -2260,7 +2260,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Context ${ctxSnap.percentage}% full — compact soon for peak focus.',
+                      '上下文已用 ${ctxSnap.percentage}%——尽快压缩以保持最佳状态。',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: semantic.onWarningContainer,
                         fontWeight: FontWeight.w600,
@@ -2278,7 +2278,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         );
                       }
                     },
-                    child: const Text('Compact'),
+                    child: const Text('压缩'),
                   ),
                   IconButton(
                     iconSize: 16,
@@ -2316,7 +2316,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Doom-loop guard: ${chat.loopWarning!.reason}',
+                          '死循环保护：${chat.loopWarning!.reason}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onErrorContainer,
                             fontWeight: FontWeight.w600,
@@ -2326,7 +2326,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       IconButton(
                         iconSize: 16,
                         visualDensity: VisualDensity.compact,
-                        tooltip: 'Dismiss warning',
+                        tooltip: '关闭警告',
                         onPressed: () => ref
                             .read(chatProvider.notifier)
                             .dismissLoopWarning(),
@@ -2345,7 +2345,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           .read(chatProvider.notifier)
                           .breakLoopAndPivot(),
                       icon: const Icon(Icons.bolt_rounded, size: 16),
-                      label: const Text('Break Loop & Pivot'),
+                      label: const Text('打断循环并转向'),
                     ),
                   ),
                 ],
@@ -2375,7 +2375,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Queued (${chat.queuedPrompts.length}): ${chat.queuedPrompts.first}',
+                      '已排队（${chat.queuedPrompts.length}）：${chat.queuedPrompts.first}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2383,12 +2383,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   TextButton(
                     onPressed: () =>
                         ref.read(chatProvider.notifier).sendQueuedNow(),
-                    child: const Text('Steer now'),
+                    child: const Text('立即插话'),
                   ),
                   IconButton(
                     iconSize: 16,
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'Remove queued prompt',
+                    tooltip: '移除排队消息',
                     onPressed: () =>
                         ref.read(chatProvider.notifier).removeQueuedPrompt(0),
                     icon: const Icon(Icons.close),
@@ -2432,7 +2432,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   IconButton(
                     iconSize: 16,
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'Clear quote',
+                    tooltip: '清除引用',
                     onPressed: () => setState(() => _quotedText = null),
                     icon: const Icon(Icons.close),
                   ),
@@ -2470,12 +2470,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   TextButton(
                     onPressed: () =>
                         ref.read(devicePolicyProvider.notifier).activateEcoMode(),
-                    child: const Text('Eco Mode'),
+                    child: const Text('省电模式'),
                   ),
                   IconButton(
                     iconSize: 16,
                     visualDensity: VisualDensity.compact,
-                    tooltip: 'Dismiss',
+                    tooltip: '收起',
                     onPressed: () =>
                         ref.read(devicePolicyProvider.notifier).dismissWarning(),
                     icon: const Icon(Icons.close),
@@ -2642,12 +2642,12 @@ class _StreamingAgentStatusBarState extends State<_StreamingAgentStatusBar> {
 
   String _formatTokens(int tokens) {
     if (tokens >= 1000000) {
-      return '${(tokens / 1000000).toStringAsFixed(1)}M tok';
+      return '${(tokens / 1000000).toStringAsFixed(1)}M 令牌';
     }
     if (tokens >= 1000) {
-      return '${(tokens / 1000).toStringAsFixed(1)}k tok';
+      return '${(tokens / 1000).toStringAsFixed(1)}k 令牌';
     }
-    return '$tokens tok';
+    return '$tokens 令牌';
   }
 
   @override
@@ -2671,11 +2671,11 @@ class _StreamingAgentStatusBarState extends State<_StreamingAgentStatusBar> {
     final cacheDenom = _inputTokens + _cacheRead;
     final metaParts = <String>[
       _formatElapsed(_stopwatch.elapsed),
-      if (_rounds > 0) '$_rounds rd',
-      if (_toolCalls > 0) '$_toolCalls tools',
+      if (_rounds > 0) '$_rounds 轮',
+      if (_toolCalls > 0) '$_toolCalls 次工具',
       if (_totalTokens > 0) _formatTokens(_totalTokens),
       if (_cacheRead > 0 && cacheDenom > 0)
-        '${((_cacheRead / cacheDenom) * 100).round()}% hit',
+        '命中 ${((_cacheRead / cacheDenom) * 100).round()}%',
     ];
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -2717,7 +2717,7 @@ class _StreamingAgentStatusBarState extends State<_StreamingAgentStatusBar> {
           const SizedBox(width: 8),
           Text(
             hasSpeed
-                ? '${widget.tokensPerSecond.toStringAsFixed(0)} tok/s'
+                ? '${widget.tokensPerSecond.toStringAsFixed(0)} 令牌/秒'
                 : 'Working…',
             style: theme.textTheme.labelSmall?.copyWith(
               color: semantic.textSecondary,

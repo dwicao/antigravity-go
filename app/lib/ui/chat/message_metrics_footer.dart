@@ -30,14 +30,14 @@ String formatChatTimestamp(DateTime dt) {
 }
 
 String formatDurationSeconds(double seconds) {
-  if (seconds < 10) return '${seconds.toStringAsFixed(1)}s';
+  if (seconds < 10) return '${seconds.toStringAsFixed(1)} 秒';
   final rounded = seconds.round();
   if (rounded < 60) return '${rounded}s';
   final mins = rounded ~/ 60;
   final rem = rounded % 60;
-  if (mins < 60) return '${mins}m ${rem}s';
+  if (mins < 60) return '${mins} 分 ${rem} 秒';
   final hrs = mins ~/ 60;
-  return '${hrs}h ${mins % 60}m';
+  return '${hrs} 小时 ${mins % 60} 分';
 }
 
 String formatTokenCount(int count) {
@@ -68,28 +68,28 @@ class MessageMetricsFooter extends StatelessWidget {
     if (usage != null && usage.totalTokens > 0) {
       final parts = <String>[];
       if (usage.inputTokens > 0) {
-        parts.add('${formatTokenCount(usage.inputTokens)} in');
+        parts.add('${formatTokenCount(usage.inputTokens)} 输入');
       }
       if (usage.outputTokens > 0) {
-        parts.add('${formatTokenCount(usage.outputTokens)} out');
+        parts.add('${formatTokenCount(usage.outputTokens)} 输出');
       }
       if (usage.thinkingTokens > 0) {
-        parts.add('${formatTokenCount(usage.thinkingTokens)} think');
+        parts.add('${formatTokenCount(usage.thinkingTokens)} 思考');
       }
       if (usage.cacheReadTokens > 0) {
-        parts.add('${formatTokenCount(usage.cacheReadTokens)} cache');
+        parts.add('${formatTokenCount(usage.cacheReadTokens)} 缓存');
       }
       final detail = parts.isNotEmpty ? ' (${parts.join(' · ')})' : '';
       items.add((
         icon: Icons.toll_outlined,
-        label: '${formatTokenCount(usage.totalTokens)} tok$detail',
+        label: '${formatTokenCount(usage.totalTokens)} 令牌$detail',
       ));
       final cacheDenom = usage.inputTokens + usage.cacheReadTokens;
       if (usage.cacheReadTokens > 0 && cacheDenom > 0) {
         final hitPct = ((usage.cacheReadTokens / cacheDenom) * 100).round();
         items.add((
           icon: Icons.cached_rounded,
-          label: '$hitPct% hit',
+          label: '命中 $hitPct%',
         ));
       }
       final estUsd = ModelPricingCatalog.estimateTurnCostUsd(
@@ -107,7 +107,7 @@ class MessageMetricsFooter extends StatelessWidget {
         final estTok = (estChars * 0.35).round().clamp(1, 9999999);
         items.add((
           icon: Icons.toll_outlined,
-          label: '~${formatTokenCount(estTok)} tok (est.)',
+          label: '~${formatTokenCount(estTok)} 令牌（估算）',
         ));
       }
     }
@@ -115,7 +115,7 @@ class MessageMetricsFooter extends StatelessWidget {
     if (message.tokensPerSecond != null && message.tokensPerSecond! > 0.1) {
       items.add((
         icon: Icons.bolt_outlined,
-        label: '${message.tokensPerSecond!.toStringAsFixed(1)} tok/s',
+        label: '${message.tokensPerSecond!.toStringAsFixed(1)} 令牌/秒',
       ));
     }
 
@@ -267,7 +267,7 @@ class _AppliedCustomizationsRow extends StatelessWidget {
           for (final s in skills)
             badge(
               icon: Icons.psychology_rounded,
-              label: 'SKILL: $s',
+              label: '技能：$s',
               accent: theme.colorScheme.primary,
             ),
         ],
@@ -364,7 +364,7 @@ class _TurnQuotaLimitLine extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    'Limits · ${summary.groupLabel}',
+                    '额度 · ${summary.groupLabel}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
@@ -408,21 +408,21 @@ class _TurnQuotaLimitLine extends StatelessWidget {
                   _metricPill(
                     context,
                     label:
-                        '5h ${formatQuotaPct(summary.fiveHourRemainingPct!)} left',
+                        '5 小时剩余 ${formatQuotaPct(summary.fiveHourRemainingPct!)}',
                     dotColor: _pctColor(context, summary.fiveHourRemainingPct),
                   ),
                 if (summary.weeklyRemainingPct != null)
                   _metricPill(
                     context,
                     label:
-                        '7d ${formatQuotaPct(summary.weeklyRemainingPct!)} left',
+                        '7 天剩余 ${formatQuotaPct(summary.weeklyRemainingPct!)}',
                     dotColor: _pctColor(context, summary.weeklyRemainingPct),
                   ),
                 if (summary.aiCreditsRemaining != null &&
                     summary.aiCreditsRemaining! > 0)
                   _metricPill(
                     context,
-                    label: '${summary.aiCreditsRemaining!.toStringAsFixed(0)} cr',
+                    label: '${summary.aiCreditsRemaining!.toStringAsFixed(0)} 点数',
                     dotColor: theme.colorScheme.primary,
                   ),
                 if (reset != null && reset.isNotEmpty)
@@ -436,7 +436,7 @@ class _TurnQuotaLimitLine extends StatelessWidget {
                       ),
                       const SizedBox(width: 3),
                       Text(
-                        'Reset $reset',
+                        '重置 $reset',
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,

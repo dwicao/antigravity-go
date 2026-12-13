@@ -58,17 +58,17 @@ class _UsagePageState extends ConsumerState<UsagePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Usage Limits & Quotas'),
+        title: const Text('用量限制与配额'),
         actions: [
           IconButton(
-            tooltip: 'Stats & Spend',
+            tooltip: '统计与花费',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const StatsPage()),
             ),
             icon: const Icon(Icons.bar_chart_rounded),
           ),
           IconButton(
-            tooltip: 'Refresh from agy /usage',
+            tooltip: '从 agy /usage 刷新',
             onPressed: _probing ? null : () => _refreshLive(force: true),
             icon: _probing
                 ? const SizedBox(
@@ -94,7 +94,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'All Accounts (${usage.accountReports.length})',
+                    '全部账号（${usage.accountReports.length}）',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: semantic.textSecondary,
@@ -120,7 +120,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                               messenger.showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Switched to ${report.displayName}',
+                                    '已切换到 ${report.displayName}',
                                   ),
                                 ),
                               );
@@ -149,7 +149,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Quota Overview',
+                            '配额概览',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -164,8 +164,8 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                     const SizedBox(height: 4),
                     Text(
                       _probing
-                          ? 'Refreshing live quotas… (${usage.source})'
-                          : 'Updated ${TimeOfDay.fromDateTime(usage.fetchedAt.toLocal()).format(context)} · ${usage.source}${primaryBars.isGeminiPrimary ? " · Gemini primary" : ""}',
+                          ? '正在刷新实时配额…（${usage.source}）'
+                          : '更新于 ${TimeOfDay.fromDateTime(usage.fetchedAt.toLocal()).format(context)} · ${usage.source}${primaryBars.isGeminiPrimary ? " · Gemini 主账号" : ""}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: semantic.textSecondary,
                       ),
@@ -175,7 +175,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                       builder: (context, constraints) {
                         final twoCol = constraints.maxWidth >= 480;
                         final fiveHCard = _WindowHeroTile(
-                          title: '5-Hour Rolling Window',
+                          title: '5 小时滚动窗口',
                           remainingPct: primaryBars.fiveHourRemainingPct,
                           resetCountdown: fiveHReset,
                           resetAt: primaryBars.fiveHourResetAt,
@@ -183,7 +183,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                           defaultColor: theme.colorScheme.primary,
                         );
                         final weeklyCard = _WindowHeroTile(
-                          title: 'Weekly Limit',
+                          title: '每周上限',
                           remainingPct: primaryBars.weeklyRemainingPct,
                           resetCountdown: weeklyReset,
                           resetAt: primaryBars.weeklyResetAt,
@@ -215,33 +215,33 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                       runSpacing: 6,
                       children: [
                         _TokenChip(
-                          label: '5h Input',
+                          label: '5h 输入',
                           value: usage.fiveHourLedgerTokens.inputTokens,
                         ),
                         _TokenChip(
-                          label: '5h Output',
+                          label: '5h 输出',
                           value: usage.fiveHourLedgerTokens.outputTokens,
                         ),
                         _TokenChip(
-                          label: '5h Thinking',
+                          label: '5h 思考',
                           value: usage.fiveHourLedgerTokens.thinkingTokens,
                         ),
                         _TokenChip(
-                          label: '7d Cached',
+                          label: '7d 缓存',
                           value: usage.weeklyLedgerTokens.cacheReadTokens,
                         ),
                         Chip(
                           visualDensity: VisualDensity.compact,
                           avatar: const Icon(Icons.attach_money_rounded, size: 15),
                           label: Text(
-                            '5h Est. ${ModelPricingCatalog.formatUsd(ref.read(usageProvider.notifier).fiveHourEstimatedCostUsd)}',
+                            '5 小时估算 ${ModelPricingCatalog.formatUsd(ref.read(usageProvider.notifier).fiveHourEstimatedCostUsd)}',
                           ),
                         ),
                         Chip(
                           visualDensity: VisualDensity.compact,
                           avatar: const Icon(Icons.payments_outlined, size: 15),
                           label: Text(
-                            '7d Est. ${ModelPricingCatalog.formatUsd(ref.read(usageProvider.notifier).weeklyEstimatedCostUsd)}',
+                            '7 天估算 ${ModelPricingCatalog.formatUsd(ref.read(usageProvider.notifier).weeklyEstimatedCostUsd)}',
                           ),
                         ),
                       ],
@@ -252,7 +252,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Model & Group Quotas',
+              '模型与分组配额',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: semantic.textSecondary,
@@ -266,7 +266,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
             if (usage.discoveredModels.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
-                'Models Enabled On Your Account (${usage.discoveredModels.length})',
+                '账号已启用模型（${usage.discoveredModels.length}）',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: semantic.textSecondary,
@@ -302,7 +302,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'AI Credits & Overages',
+                            'AI 额度与超额',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -310,7 +310,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                         ),
                         if (usage.aiCreditsRemaining != null)
                           Text(
-                            '${usage.aiCreditsRemaining!.toStringAsFixed(0)} credits',
+                            '${usage.aiCreditsRemaining!.toStringAsFixed(0)} 点数',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: theme.colorScheme.primary,
@@ -322,7 +322,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                             onPressed: () =>
                                 launchUrl(Uri.parse(usage.upgradeUrl!)),
                             icon: const Icon(Icons.open_in_new, size: 15),
-                            label: const Text('Upgrade'),
+                            label: const Text('升级'),
                           ),
                         ],
                       ],
@@ -330,9 +330,9 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                     const SizedBox(height: 6),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Use AI Credits on Quota Overage'),
+                      title: const Text('配额超额时使用 AI 额度'),
                       subtitle: const Text(
-                        'Matches CLI `useG1Credits` setting when 5h or weekly limits are reached',
+                        '达到 5 小时或每周上限时与 CLI 的 `useG1Credits` 设置保持一致',
                       ),
                       value: usage.useG1Credits,
                       onChanged: (v) =>
@@ -363,7 +363,7 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                     dense: true,
                     initiallyExpanded: false,
                     title: Text(
-                      'Raw CLI Report (/usage & models)',
+                      'CLI 原始报告（/usage 与 models）',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -531,8 +531,8 @@ class _WindowHeroTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   pct != null
-                      ? 'left · ${formatQuotaPct(usedPct!)} used'
-                      : '${_formatTokens(tokensUsed)} logged',
+                      ? '剩余 · 已用 ${formatQuotaPct(usedPct!)}'
+                      : '已记录 ${_formatTokens(tokensUsed)} 令牌',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -559,7 +559,7 @@ class _WindowHeroTile extends StatelessWidget {
                 child: Text(
                   resetCountdown != null
                       ? 'Reset in $resetCountdown${resetAt != null ? " (${formatChatTimestamp(resetAt!)})" : ""}'
-                      : '${_formatTokens(tokensUsed)} tokens logged',
+                      : '已记录 ${_formatTokens(tokensUsed)} 令牌',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
@@ -643,7 +643,7 @@ class _ModelQuotaCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                'Not in plan',
+                                '不在计划内',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: semantic.textSecondary,
@@ -652,7 +652,7 @@ class _ModelQuotaCard extends StatelessWidget {
                             )
                           else
                             Text(
-                              '${entry.fiveHourRequests} turns (5h) · ${entry.weeklyRequests} (7d)',
+                              '${entry.fiveHourRequests} 回合（5 小时） · ${entry.weeklyRequests}（7 天）',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: semantic.textSecondary,
                               ),
@@ -679,7 +679,7 @@ class _ModelQuotaCard extends StatelessWidget {
             const SizedBox(height: 10),
             if (entry.fiveHourRemainingPct != null) ...[
               _QuotaWindowRow(
-                label: '5-Hour Limit',
+                label: '5 小时上限',
                 pct: entry.fiveHourRemainingPct!,
                 resetCountdown: fiveHReset,
                 resetAt: entry.fiveHourResetAt,
@@ -688,7 +688,7 @@ class _ModelQuotaCard extends StatelessWidget {
             ],
             if (entry.weeklyRemainingPct != null) ...[
               _QuotaWindowRow(
-                label: 'Weekly Limit',
+                label: '每周上限',
                 pct: entry.weeklyRemainingPct!,
                 resetCountdown: weeklyReset,
                 resetAt: entry.weeklyResetAt,
@@ -700,14 +700,14 @@ class _ModelQuotaCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
-                  'Tap refresh to probe live % remaining and next reset time.',
+                  '点刷新可探测实时剩余百分比与下次重置时间。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: semantic.textSecondary,
                   ),
                 ),
               ),
             Text(
-              'Logged: ${_formatTokens(entry.fiveHourTokensUsed)} tok (5h) · ${_formatTokens(entry.weeklyTokensUsed)} tok (7d)',
+              '已记录：${_formatTokens(entry.fiveHourTokensUsed)} 令牌（5 小时） · ${_formatTokens(entry.weeklyTokensUsed)} 令牌（7 天）',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: semantic.textTertiary,
               ),
@@ -756,7 +756,7 @@ class _QuotaWindowRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '${formatQuotaPct(pct)} left · ${formatQuotaPct(usedPct)} used',
+              '剩余 ${formatQuotaPct(pct)} · 已用 ${formatQuotaPct(usedPct)}',
               style: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: barColor,
@@ -776,7 +776,7 @@ class _QuotaWindowRow extends StatelessWidget {
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
-                  'Reset in $resetCountdown${resetAt != null ? " · ${formatChatTimestamp(resetAt!)}" : ""}',
+                  '$resetCountdown 后重置${resetAt != null ? " · ${formatChatTimestamp(resetAt!)}" : ""}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
@@ -843,7 +843,7 @@ class _TokenChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Chip(
       visualDensity: VisualDensity.compact,
-      label: Text('$label: ${_formatTokens(value)}'),
+      label: Text('$label：${_formatTokens(value)}'),
     );
   }
 }
@@ -974,7 +974,7 @@ class _AccountQuotaCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      'Active',
+                      '当前',
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onPrimaryContainer,
@@ -991,7 +991,7 @@ class _AccountQuotaCard extends StatelessWidget {
                         vertical: 4,
                       ),
                     ),
-                    child: const Text('Switch'),
+                    child: const Text('切换'),
                   ),
               ],
             ),
@@ -1036,7 +1036,7 @@ class _AccountQuotaCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            '${e.label}: '
+                            '${e.label}：'
                             '${e.fiveHourRemainingPct != null ? "5h ${formatQuotaPct(e.fiveHourRemainingPct!)}" : ""}'
                             '${e.fiveHourRemainingPct != null && e.weeklyRemainingPct != null ? " · " : ""}'
                             '${e.weeklyRemainingPct != null ? "7d ${formatQuotaPct(e.weeklyRemainingPct!)}" : ""}',
@@ -1058,7 +1058,7 @@ class _AccountQuotaCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${snap.aiCreditsRemaining!.toStringAsFixed(0)} credits',
+                          '${snap.aiCreditsRemaining!.toStringAsFixed(0)} 点数',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
@@ -1080,7 +1080,7 @@ class _AccountQuotaCard extends StatelessWidget {
             ] else ...[
               const SizedBox(height: 8),
               Text(
-                'Tap refresh to probe live limits for this account.',
+                '点刷新可探测该账号的实时限制。',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: semantic.textSecondary,
                 ),

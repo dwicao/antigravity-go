@@ -83,15 +83,15 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Muse Code Subscription',
+                        'Muse Code 订阅',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
                         auth.isAuthenticated
-                            ? '${auth.displayName ?? auth.email ?? "Signed in"} · ${auth.planTier.label}'
-                            : 'Sign in with your Meta account to use subscription usage',
+                            ? '${auth.displayName ?? auth.email ?? "已登录"} · ${auth.planTier.label}'
+                            : '用 Meta 账号登录，按订阅用量使用',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -141,7 +141,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                                     .read(museAuthProvider.notifier)
                                     .refresh(verifyWithCli: true),
                             icon: const Icon(Icons.refresh, size: 18),
-                            label: const Text('Verify'),
+                            label: const Text('验证'),
                           ),
                           const SizedBox(width: 10),
                           FilledButton.tonalIcon(
@@ -153,7 +153,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                                         .signOut();
                                   },
                             icon: const Icon(Icons.logout, size: 18),
-                            label: const Text('Sign Out'),
+                            label: const Text('退出登录'),
                           ),
                         ],
                       ),
@@ -185,7 +185,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                       }
                     },
               icon: const Icon(Icons.login),
-              label: const Text('Sign in with Meta Account'),
+              label: const Text('用 Meta 账号登录'),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
@@ -198,11 +198,11 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                 );
               },
               icon: const Icon(Icons.terminal, size: 18),
-              label: const Text('Open terminal for `muse login` (interactive)'),
+              label: const Text('打开终端执行 `muse login`（交互式）'),
             ),
             const SizedBox(height: 4),
             Text(
-              'Background sign-in can fail when Meta asks for a browser (exit code 1 with no TTY). The terminal run is fully interactive — approve there, then come back and tap Verify.',
+              'Meta 要求打开浏览器时，后台登录可能失败（没有 TTY 时退出码 1）。在终端里运行是完全交互的 —— 在那里完成授权，再回来点「验证」。',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -233,7 +233,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                         },
                   icon: const Icon(Icons.health_and_safety_outlined, size: 18),
                   label: Text(
-                      _preflightBusy ? 'Checking…' : 'Run preflight check'),
+                      _preflightBusy ? 'Checking…' : '运行预检'),
                 ),
                 const SizedBox(width: 8),
                 TextButton.icon(
@@ -243,7 +243,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                     _showLogs ? Icons.expand_less : Icons.expand_more,
                     size: 18,
                   ),
-                  label: const Text('Login logs'),
+                  label: const Text('登录日志'),
                 ),
               ],
             ),
@@ -276,8 +276,8 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
               icon: const Icon(Icons.network_check_outlined, size: 18),
               label: Text(
                 _netDiagBusy
-                    ? 'Probing DNS → TCP → TLS → Meta…'
-                    : 'Run network diagnostic (DNS → TLS → Meta)',
+                    ? '正在探测 DNS → TCP → TLS → Meta…'
+                    : '运行网络诊断（DNS → TLS → Meta）',
               ),
             ),
             if (_netDiag != null) ...[
@@ -314,7 +314,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                             if (mounted) {
                               setState(() {
                                 _echoResult =
-                                    'Echo OK — agent pipeline works offline on this phone. Reply: ${(evt.response.trim().isNotEmpty ? evt.response.trim() : '(streamed)').substring(0, (evt.response.trim().isNotEmpty ? evt.response.trim() : '(streamed)').length.clamp(0, 120))}';
+                                    'Echo 正常 —— 智能体链路在这台手机上可离线运行。回复：${(evt.response.trim().isNotEmpty ? evt.response.trim() : '(streamed)').substring(0, (evt.response.trim().isNotEmpty ? evt.response.trim() : '(streamed)').length.clamp(0, 120))}';
                               });
                             }
                             break;
@@ -323,7 +323,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                             if (mounted) {
                               setState(() {
                                 _echoResult =
-                                    'Echo FAILED: ${evt.message}';
+                                    'Echo 失败：${evt.message}';
                               });
                             }
                             break;
@@ -332,14 +332,14 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                         if (mounted && _echoResult == null) {
                           setState(() {
                             _echoResult = sawText
-                                ? 'Echo produced output but no turn result — see Runtime Logs.'
-                                : 'Echo produced no output — see Runtime Logs ([muse-auth], [muse-turn]).';
+                                ? 'Echo 有输出但没有回合结果 —— 请看运行时日志。'
+                                : 'Echo 没有任何输出 —— 请看运行时日志（[muse-auth]、[muse-turn]）。';
                           });
                         }
                       } catch (e) {
                         if (mounted) {
                           setState(() {
-                            _echoResult = 'Echo error: $e';
+                            _echoResult = 'Echo 错误：$e';
                           });
                         }
                       } finally {
@@ -351,7 +351,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                     },
               icon: const Icon(Icons.bug_report_outlined, size: 18),
               label: Text(
-                _echoBusy ? 'Running echo self-test…' : 'Run echo self-test (no login needed)',
+                _echoBusy ? '正在运行 echo 自检…' : '运行 echo 自检（无需登录）',
               ),
             ),
             if (_echoResult != null) ...[
@@ -398,13 +398,13 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text(
-                      'Full diagnosis copied — paste it to the developer',
+                      '完整诊断已复制——粘贴给开发者即可',
                     ),
                   ),
                 );
               },
               icon: const Icon(Icons.content_copy_outlined, size: 18),
-              label: const Text('Copy full diagnosis for developer'),
+              label: const Text('复制完整诊断给开发者'),
             ),
             if (_showLogs) ...[
               const SizedBox(height: 8),
@@ -412,9 +412,9 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
             ],
             const SizedBox(height: 8),
             Text(
-              'Opens the Meta browser/device approval for your Muse Code '
-              'subscription (Everyday Plan or higher). Usage is billed to the '
-              'subscription, not per-token.',
+              '为你的 Muse Code 订阅打开 Meta 浏览器/设备授权 '
+              '（Everyday Plan 或更高）。用量计入订阅，'
+              '不按 token 计费。',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -428,7 +428,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Complete sign-in in your browser, then return here:',
+                        '在浏览器里完成登录，然后回到这里：',
                         style: theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: 8),
@@ -439,7 +439,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                             onPressed: () => MuseAuthService()
                                 .openBrowserUrl(auth.pendingBrowserUrl!),
                             icon: const Icon(Icons.open_in_browser, size: 18),
-                            label: const Text('Open Meta Login'),
+                            label: const Text('打开 Meta 登录'),
                           ),
                           TextButton.icon(
                             onPressed: () {
@@ -447,11 +447,11 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                                 ClipboardData(text: auth.pendingBrowserUrl!),
                               );
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Login URL copied')),
+                                const SnackBar(content: Text('登录链接已复制')),
                               );
                             },
                             icon: const Icon(Icons.copy, size: 18),
-                            label: const Text('Copy URL'),
+                            label: const Text('复制链接'),
                           ),
                         ],
                       ),
@@ -472,7 +472,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Waiting for `muse login`… approve in your browser or terminal.',
+                      '等待 `muse login`… 请在浏览器或终端中确认。',
                       style: theme.textTheme.bodySmall,
                     ),
                   ),
@@ -498,12 +498,12 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                           const SizedBox(width: 8),
                           const Expanded(
                             child: Text(
-                              'Sign-in failed (full output)',
+                              '登录失败（完整输出）',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Copy error',
+                            tooltip: '复制错误',
                             icon: const Icon(Icons.copy, size: 18),
                             onPressed: () {
                               Clipboard.setData(
@@ -511,7 +511,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                               );
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Error copied'),
+                                  content: Text('错误已复制'),
                                 ),
                               );
                             },
@@ -536,15 +536,15 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
             const Divider(),
             const SizedBox(height: 8),
             Text(
-              'Pay-as-you-go API key (optional)',
+              '按量付费 API Key（可选）',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              'Skip the browser flow with META_API_KEY (`muse auth set`). '
-              'A key always takes priority over the browser session.',
+              '用 META_API_KEY（`muse auth set`）可以跳过浏览器流程。'
+              'API Key 始终优先于浏览器会话。',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -555,7 +555,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
               obscureText: true,
               decoration: const InputDecoration(
                 labelText: 'META_API_KEY',
-                hintText: 'Paste a Meta API key',
+                hintText: '粘贴 Meta API Key',
               ),
             ),
             const SizedBox(height: 12),
@@ -570,7 +570,7 @@ class _MuseLoginSheetState extends ConsumerState<MuseLoginSheet> {
                       if (mounted) nav.pop();
                     },
               icon: const Icon(Icons.key),
-              label: const Text('Save API Key Securely'),
+              label: const Text('安全保存 API Key'),
             ),
           ],
         ),
@@ -620,7 +620,7 @@ class _MuseBinaryCard extends StatelessWidget {
                   child: Text(
                     install.installed
                         ? 'On-device `muse` ready${install.museVersion != null ? ' (${install.museVersion})' : ''}'
-                        : 'On-device `muse` binary',
+                        : '本机 `muse` 可执行文件',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -628,14 +628,14 @@ class _MuseBinaryCard extends StatelessWidget {
                   TextButton.icon(
                     onPressed: onRefresh,
                     icon: const Icon(Icons.refresh, size: 16),
-                    label: const Text('Check'),
+                    label: const Text('检查'),
                   ),
               ],
             ),
             const SizedBox(height: 6),
             Text(
               install.installed
-                  ? 'You can sign in below and run subscription turns fully on-device.'
+                  ? '可以在下方登录，订阅回合完全在本机运行。'
                   : install.message,
               style: theme.textTheme.bodySmall,
             ),
@@ -644,7 +644,7 @@ class _MuseBinaryCard extends StatelessWidget {
               LinearProgressIndicator(value: install.progress),
               const SizedBox(height: 4),
               Text(
-                '${(install.progress * 100).toInt()}% — keep the app open; ~400MB download.',
+                '${(install.progress * 100).toInt()}% — 请保持应用在前台；约 400MB 下载。',
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -663,7 +663,7 @@ class _MuseBinaryCard extends StatelessWidget {
                 label: Text(
                   installing
                       ? 'Installing…'
-                      : 'Install `muse` on this phone',
+                      : '在本机安装 `muse`',
                 ),
               )
             else
@@ -677,7 +677,7 @@ class _MuseBinaryCard extends StatelessWidget {
             if (!install.installed && !installing) ...[
               const SizedBox(height: 8),
               Text(
-                'No terminal needed. Alternative: install Muse Code on your PC/Mac, run `muse login` there, then add it under Settings → SSH Remote Hosts.',
+                '无需终端。另一种做法：在电脑上安装 Muse Code 并运行 `muse login`，然后在 设置 → SSH 远程主机 里添加它。',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -736,52 +736,52 @@ class _PreflightCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Preflight check',
+              '预检',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             row(
-              'Binary executable (${report['binarySize'] ?? 0} bytes)',
+              '可执行文件（${report['binarySize'] ?? 0} bytes)',
               okOf('binaryExecutable'),
               report['binaryPath']?.toString(),
             ),
             row(
-              '`muse --version` runs (exit ${report['versionExitCode'] ?? '?'})',
+              '`muse --version` 可运行（退出码 ${report['versionExitCode'] ?? '?'})',
               okOf('versionOk'),
               versionOut.length > 120
                   ? '${versionOut.substring(0, 120)}…'
                   : versionOut,
             ),
             row(
-              'Home writable',
+              '主目录可写',
               okOf('homeWritable'),
               report['homeDir']?.toString(),
             ),
             row(
-              'Inherited CA env (system)',
+              '继承的 CA 环境变量（系统）',
               true,
               'TBH_CA_CERTIFICATES=${report['systemTbCaCerts'] ?? '(unset)'} | SSL_CERT_FILE=${report['systemSslCertFile'] ?? '(unset)'}',
             ),
             row(
-              'Loopback proxy for muse (DNS fix)',
+              'muse 回环代理（DNS 修复）',
               (report['proxyPort'] as num? ?? -1) > 0,
               'port=${report['proxyPort'] ?? '?'} ${report['proxyError'] ?? ''}',
             ),
             row(
-              'CA bundle for `muse` (${report['caBundleCerts'] ?? '?'} certs)',
+              '`muse` 的 CA 包（${report['caBundleCerts'] ?? '?'} 张证书）',
               okOf('caBundleOk'),
               (report['caBundleError']?.toString().isNotEmpty == true)
                   ? report['caBundleError'].toString()
                   : report['caBundlePath']?.toString(),
             ),
             row(
-              'Network to api.meta.ai',
+              '到 api.meta.ai 的网络',
               okOf('networkOk'),
               report['networkDetail']?.toString(),
             ),
             const SizedBox(height: 6),
             Text(
-              'Recommendation: ${report['recommendation']?.toString() ?? '-'}',
+              '建议：${report['recommendation']?.toString() ?? '-'}',
               style: theme.textTheme.bodySmall,
             ),
           ],
@@ -805,7 +805,7 @@ class _MuseAuthLogView extends ConsumerWidget {
         .where((l) => l.contains('[muse-auth]'))
         .toList();
     final text = authLines.isEmpty
-        ? 'No [muse-auth] log lines yet. Tap Sign in to start, then reopen this view.'
+        ? '还没有 [muse-auth] 日志。点「登录」开始，再重新打开这个视图。'
         : authLines.join('\n');
     return Card(
       child: Padding(
@@ -817,17 +817,17 @@ class _MuseAuthLogView extends ConsumerWidget {
               children: [
                 const Expanded(
                   child: Text(
-                    'Login logs ([muse-auth])',
+                    '登录日志（[muse-auth]）',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Copy logs',
+                  tooltip: '复制日志',
                   icon: const Icon(Icons.copy, size: 18),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: text));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Logs copied')),
+                      const SnackBar(content: Text('日志已复制')),
                     );
                   },
                 ),
@@ -932,12 +932,12 @@ class _NetworkDiagCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'Network path to Meta',
+                    '通往 Meta 的网络路径',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Copy report',
+                  tooltip: '复制报告',
                   icon: const Icon(Icons.copy, size: 18),
                   onPressed: () {
                     final buf = StringBuffer();
@@ -958,26 +958,26 @@ class _NetworkDiagCard extends StatelessWidget {
                       );
                     }
                     buf.writeln(
-                      'recommendation: ${report['recommendation']}',
+                      '建议：${report['recommendation']}',
                     );
                     Clipboard.setData(ClipboardData(text: buf.toString()));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Report copied')),
+                      const SnackBar(content: Text('报告已复制')),
                     );
                   },
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            stage('1 · DNS auth.meta.com', 'dns'),
+            stage('1 · DNS 解析 auth.meta.com', 'dns'),
             stage('2 · TCP 443', 'tcp'),
-            stage('3 · TLS handshake + cert dates', 'tls'),
-            stage('4 · Device-flow POST (login first step)', 'devicePost'),
-            stage('5 · api.meta.ai (turns path)', 'api'),
-            stage('6 · /etc/resolv.conf (native DNS for muse)', 'resolvConf'),
+            stage('3 · TLS 握手与证书有效期', 'tls'),
+            stage('4 · 设备流 POST（登录第一步）', 'devicePost'),
+            stage('5 · api.meta.ai（回合路径）', 'api'),
+            stage('6 · /etc/resolv.conf（muse 使用的原生 DNS）', 'resolvConf'),
             const SizedBox(height: 6),
             Text(
-              'Recommendation: ${report['recommendation']?.toString() ?? '-'}',
+              '建议：${report['recommendation']?.toString() ?? '-'}',
               style: theme.textTheme.bodySmall,
             ),
           ],

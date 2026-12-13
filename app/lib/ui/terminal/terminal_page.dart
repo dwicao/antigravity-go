@@ -36,9 +36,9 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
   @override
   void initState() {
     super.initState();
-    _terminal.write('Antigravity Go Interactive Shell\r\n');
+    _terminal.write('Antigravity Go 交互式 Shell\r\n');
     _terminal.write(
-      'Run commands or `agy` interactively (Ctrl+C, Tab, Esc keys above keyboard).\r\n\r\n',
+      '可直接运行命令，或交互式使用 `agy`（键盘上方有 Ctrl+C、Tab、Esc）。\r\n\r\n',
     );
     _terminal.onOutput = (data) {
       if (_sessionActive) {
@@ -62,7 +62,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
         final chunk = evt.stdoutLine!;
         _terminal.write(evt.isPty ? chunk : chunk.replaceAll('\n', '\r\n'));
       } else if (evt.kind == 'terminal_exit') {
-        _terminal.write('\r\n[shell exited (${evt.exitCode ?? 0})]\r\n');
+        _terminal.write('\r\n[Shell 已退出（${evt.exitCode ?? 0}）]\r\n');
         setState(() => _sessionActive = false);
       }
     });
@@ -163,10 +163,10 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Terminal & agy Shell'),
+        title: const Text('终端与 agy Shell'),
         actions: [
           IconButton(
-            tooltip: _showExtraKeys ? 'Hide extra keys' : 'Show extra keys',
+            tooltip: _showExtraKeys ? '隐藏扩展键' : '显示扩展键',
             onPressed: () => setState(() => _showExtraKeys = !_showExtraKeys),
             icon: Icon(
               Icons.keyboard_command_key_rounded,
@@ -176,12 +176,12 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
             ),
           ),
           IconButton(
-            tooltip: 'Restart Shell',
+            tooltip: '重启 Shell',
             onPressed: _startInteractiveShell,
             icon: const Icon(Icons.refresh),
           ),
           IconButton(
-            tooltip: 'Clear',
+            tooltip: '清空',
             onPressed: () => _terminal.buffer.clear(),
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
@@ -207,7 +207,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
                     child: ActionChip(
                       visualDensity: VisualDensity.compact,
                       avatar: const Icon(Icons.content_paste_rounded, size: 14),
-                      label: const Text('Paste'),
+                      label: const Text('粘贴'),
                       onPressed: _pasteClipboard,
                     ),
                   ),
@@ -256,7 +256,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
                       controller: _cmdController,
                       onSubmitted: _exec,
                       decoration: const InputDecoration(
-                        hintText: 'Run command (e.g. agy --version)',
+                        hintText: '运行命令（例如 agy --version）',
                         isDense: true,
                       ),
                     ),
@@ -265,7 +265,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
                   FilledButton(
                     onPressed:
                         _running ? null : () => _exec(_cmdController.text),
-                    child: Text(_running ? '…' : 'Run'),
+                    child: Text(_running ? '…' : '运行'),
                   ),
                 ],
               ),

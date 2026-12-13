@@ -138,7 +138,7 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
     final out = <AccountQuotaReport>[];
     for (final m in rawMaps) {
       final id = m['accountId']?.toString() ?? '';
-      final displayName = m['displayName']?.toString() ?? 'Google Account';
+      final displayName = m['displayName']?.toString() ?? 'Google 账号';
       final email = m['email']?.toString();
       final tierRaw = m['planTier']?.toString();
       final tier = AntigravityPlanTier.values.firstWhere(
@@ -295,7 +295,7 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
         }
       } else if (_accountReports.isEmpty) {
         _lastProbeError =
-            'No output from agy yet. Make sure the on-device runtime is installed and signed in.';
+            'agy 还没有输出。请确认本机运行时已安装并登录。';
       } else {
         _lastProbeAt = DateTime.now();
         await _saveProbeCache(
@@ -334,21 +334,21 @@ class UsageNotifier extends Notifier<UsageQuotaSnapshot> {
       if (trimmed.isEmpty && !museQuota.hasData) {
         final authed = await svc.loadStatus();
         _lastProbeError = authed.isAuthenticated
-            ? 'No output from `muse usage` yet. Make sure the Muse CLI is installed and signed in.'
-            : 'Muse backend is not signed in. Open Settings → Muse Code Subscription → Sign in with Meta Account.';
+            ? '`muse usage` 还没有输出。请确认 Muse CLI 已安装并登录。'
+            : 'Muse 后端尚未登录。打开 设置 → Muse Code 订阅 → 用 Meta 账号登录。';
         _accountReports = const [];
       } else {
         double? remaining(double? used) =>
             used == null ? null : (100.0 - used).clamp(0.0, 100.0);
         final entry = ModelQuotaEntry(
           id: 'muse-subscription',
-          label: 'Muse Subscription',
+          label: 'Muse 订阅',
           group: QuotaGroup.gemini,
           fiveHourRemainingPct: remaining(museQuota.fiveHourPct),
           weeklyRemainingPct: remaining(museQuota.weeklyPct),
           fiveHourResetText: museQuota.fiveHourReset,
           weeklyResetText: museQuota.weeklyReset,
-          statusNote: 'Everyday+ plan allowance via `muse usage`',
+          statusNote: '通过 `muse usage` 获取 Everyday+ 套餐额度',
         );
         _lastRawOutput = trimmed.isNotEmpty ? trimmed : null;
         _lastLiveProbe = ParsedUsageReport(

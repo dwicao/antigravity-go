@@ -43,9 +43,9 @@ class ChatOnboardingBanner extends StatelessWidget {
     );
     final msg = Text(
       !runtimeReady && isLocal
-          ? 'Install the on-device `agy` harness to run Antigravity agents on Android.'
+          ? '安装本机 `agy` 运行时，即可在 Android 上运行 Antigravity 智能体。'
           : (signInMessage ??
-              'Sign in with your Google Account to run Antigravity AI agents & view quotas.'),
+              '用 Google 账号登录即可运行 Antigravity AI 智能体并查看额度。'),
       style: theme.textTheme.bodySmall,
       maxLines: isCompact ? 3 : null,
       overflow: isCompact ? TextOverflow.ellipsis : null,
@@ -53,12 +53,12 @@ class ChatOnboardingBanner extends StatelessWidget {
     final action = (!runtimeReady && isLocal)
         ? FilledButton.tonal(
             onPressed: runtimeBusy ? null : onInstallRuntime,
-            child: Text(runtimeBusy ? 'Installing…' : 'Install agy'),
+            child: Text(runtimeBusy ? 'Installing…' : '安装 agy'),
           )
         : (!isAuthenticated)
             ? FilledButton.tonal(
                 onPressed: onSignIn,
-                child: Text(signInActionLabel ?? 'Google Sign-In'),
+                child: Text(signInActionLabel ?? 'Google 登录'),
               )
             : null;
 
@@ -111,10 +111,10 @@ class ChatEmptyHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     const suggestions = [
-      '/plan Audit this project and propose improvements',
-      '/goal Write unit tests and verify everything passes',
-      'Check git status and summarize recent changes',
-      '/boost Analyze performance bottlenecks in the codebase',
+      '/plan 审计这个项目并提出改进建议',
+      '/goal 编写单元测试并确认全部通过',
+      '检查 git 状态并总结最近的改动',
+      '/boost 分析代码库的性能瓶颈',
     ];
     return Center(
       child: SingleChildScrollView(
@@ -140,7 +140,7 @@ class ChatEmptyHero extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'Antigravity in your pocket',
+              '口袋里的 Antigravity',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.2,
@@ -151,7 +151,7 @@ class ChatEmptyHero extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Text(
-                'Run AI agents on your phone or control your computer over SSH — with your Google Account & live 5h/weekly quota tracking.',
+                '在手机上运行 AI 智能体，或通过 SSH 控制你的电脑 —— 用 Google 账号登录，实时查看 5 小时/每周额度。',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   height: 1.4,
@@ -207,7 +207,7 @@ Future<void> showChatModelPickerSheet(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
         children: [
           Text(
-            'Select Active Model',
+            '选择当前模型',
             style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -235,7 +235,7 @@ Future<void> showChatModelPickerSheet(
                     .setBackend(AgentBackend.antigravity);
                 await ref.read(settingsProvider.notifier).setModel(m.id);
                 await ref.read(chatProvider.notifier).appendSystemFeedback(
-                      'Switched active model to **${m.displayName}**.',
+                      '已切换当前模型到 **${m.displayName}**。',
                     );
               },
             ),
@@ -243,7 +243,7 @@ Future<void> showChatModelPickerSheet(
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
-              'Muse Code Subscription (Everyday Plan+)',
+              'Muse Code 订阅（Everyday Plan+）',
               style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -260,7 +260,7 @@ Future<void> showChatModelPickerSheet(
                     : Icons.radio_button_unchecked,
               ),
               title: Text(m.displayName),
-              subtitle: Text('${m.id} · uses Muse subscription usage'),
+              subtitle: Text('${m.id} · 使用 Muse 订阅用量'),
               onTap: () async {
                 Navigator.of(ctx).pop();
                 await ref
@@ -273,7 +273,7 @@ Future<void> showChatModelPickerSheet(
                     .read(museBackendProvider.notifier)
                     .setModel(m.id);
                 await ref.read(chatProvider.notifier).appendSystemFeedback(
-                      'Switched to **Muse Code subscription** backend (${m.displayName}).',
+                      '已切换到 **Muse Code 订阅** 后端（${m.displayName}）。',
                     );
               },
             ),
@@ -282,7 +282,7 @@ Future<void> showChatModelPickerSheet(
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(
-                'External /v1 Models',
+                '外部 /v1 模型',
                 style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -296,7 +296,7 @@ Future<void> showChatModelPickerSheet(
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
                 ),
-                title: Text('${p.name} (${p.modelId})'),
+                title: Text('${p.name}（${p.modelId}）'),
                 subtitle: Text(p.normalizedBaseUrl),
                 onTap: () async {
                   Navigator.of(ctx).pop();
@@ -304,7 +304,7 @@ Future<void> showChatModelPickerSheet(
                       .read(customProvidersProvider.notifier)
                       .selectProvider(p.id);
                   await ref.read(chatProvider.notifier).appendSystemFeedback(
-                        'Switched to external `/v1` model **${p.name} (${p.modelId})**.',
+                        '已切换到外部 `/v1` 模型 **${p.name}（${p.modelId}）**。',
                       );
                 },
               ),
@@ -313,7 +313,7 @@ Future<void> showChatModelPickerSheet(
           ListTile(
             dense: true,
             leading: const Icon(Icons.hub_outlined),
-            title: const Text('Configure External /v1 Models…'),
+            title: const Text('配置外部 /v1 模型…'),
             onTap: () {
               Navigator.of(ctx).pop();
               Navigator.of(context).push(
@@ -344,7 +344,7 @@ Future<void> showChatSessionPickerSheet(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
         children: [
           Text(
-            'Resume Session',
+            '继续会话',
             style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),

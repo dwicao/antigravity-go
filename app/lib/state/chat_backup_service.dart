@@ -18,20 +18,20 @@ import 'session_export_helper.dart';
 /// in local storage.
 enum ChatRestoreConflictMode {
   mergeKeepNewer(
-    label: 'Merge (Keep Newer)',
-    description: 'Import missing chats; update existing only if backup is newer or longer',
+    label: '合并（保留较新）',
+    description: '只导入缺失对话；仅当备份更新或更长时才覆盖已有对话',
   ),
   skipExisting(
-    label: 'Skip Existing',
-    description: 'Only import chats not already on this device',
+    label: '跳过已存在',
+    description: '只导入本机还没有的对话',
   ),
   importAsCopy(
-    label: 'Import as Copies',
-    description: 'Create new copies for every chat so existing threads stay untouched',
+    label: '作为副本导入',
+    description: '为每个对话创建新副本，现有会话保持不动',
   ),
   overwriteExisting(
-    label: 'Overwrite Existing',
-    description: 'Replace local chats and transcripts with versions from backup',
+    label: '覆盖现有',
+    description: '用备份中的版本替换本地对话与记录',
   );
 
   const ChatRestoreConflictMode({
@@ -81,7 +81,7 @@ class ChatBackupEntry {
   factory ChatBackupEntry.fromJson(Map<String, dynamic> json) {
     final sessionRaw = json['session'];
     if (sessionRaw is! Map<String, dynamic>) {
-      throw const FormatException('Backup entry missing valid session object');
+      throw const FormatException('备份条目缺少有效的会话对象');
     }
     final msgsRaw = json['messages'];
     final msgs = msgsRaw is List
@@ -158,7 +158,7 @@ class ChatBackupBundle {
     final entriesRaw = json['entries'];
     if (entriesRaw is! List) {
       throw const FormatException(
-        'Invalid chat backup file: missing "entries" list',
+        '聊天备份文件无效：缺少 "entries" 列表',
       );
     }
     final entries = entriesRaw
@@ -191,13 +191,13 @@ class ChatBackupBundle {
 
   static ChatBackupBundle decodeBytes(Uint8List bytes) {
     if (bytes.isEmpty) {
-      throw const FormatException('Backup file is empty');
+      throw const FormatException('备份文件是空的');
     }
     final isGzip = bytes.length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b;
     final jsonBytes = isGzip ? gzip.decode(bytes) : bytes;
     final decoded = jsonDecode(utf8.decode(jsonBytes));
     if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Backup root must be a JSON object');
+      throw const FormatException('备份根节点必须是 JSON 对象');
     }
     return ChatBackupBundle.fromJson(decoded);
   }
@@ -205,22 +205,22 @@ class ChatBackupBundle {
   static ChatBackupBundle decodeJsonString(String rawJson) {
     final trimmed = rawJson.trim();
     if (trimmed.isEmpty) {
-      throw const FormatException('Backup JSON is empty');
+      throw const FormatException('备份 JSON 是空的');
     }
     final decoded = jsonDecode(trimmed);
     if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Backup root must be a JSON object');
+      throw const FormatException('备份根节点必须是 JSON 对象');
     }
     return ChatBackupBundle.fromJson(decoded);
   }
 
   String toMarkdownDigest() {
     final buf = StringBuffer()
-      ..writeln('# Antigravity Go — Chat Backup Archive')
+      ..writeln('# Antigravity Go — 聊天备份归档')
       ..writeln()
       ..writeln('- **Exported:** ${exportedAt.toIso8601String()}')
-      ..writeln('- **Chats:** $sessionCount ($archivedCount archived)')
-      ..writeln('- **Total Messages:** $totalMessages')
+      ..writeln('- **会话数：** $sessionCount（其中 $archivedCount 个归档）')
+      ..writeln('- **消息总数：** $totalMessages')
       ..writeln()
       ..writeln('---')
       ..writeln();
@@ -714,7 +714,7 @@ class ChatBackupService {
   Future<ChatBackupBundle> readSnapshotFile(String filePath) async {
     final file = File(filePath);
     if (!await file.exists()) {
-      throw FileSystemException('Backup snapshot not found', filePath);
+      throw FileSystemException('没有找到备份快照', filePath);
     }
     final bytes = await file.readAsBytes();
     return ChatBackupBundle.decodeBytes(bytes);

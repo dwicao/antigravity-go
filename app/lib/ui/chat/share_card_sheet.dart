@@ -57,8 +57,8 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
         SnackBar(
           content: Text(
             saved != null
-                ? 'Saved share card to $saved'
-                : 'PNG saving is unavailable on this device',
+                ? '分享卡片已保存到 $saved'
+                : '本机无法保存 PNG',
           ),
         ),
       );
@@ -94,15 +94,15 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
               children: [
                 const Expanded(
                   child: Text(
-                    'Reply Share Card',
+                    '回复分享卡片',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   ),
                 ),
                 SegmentedButton<_ShareCardStyle>(
                   segments: const [
-                    ButtonSegment(value: _ShareCardStyle.dark, label: Text('Dark')),
-                    ButtonSegment(value: _ShareCardStyle.light, label: Text('Light')),
-                    ButtonSegment(value: _ShareCardStyle.indigo, label: Text('Indigo')),
+                    ButtonSegment(value: _ShareCardStyle.dark, label: Text('深色')),
+                    ButtonSegment(value: _ShareCardStyle.light, label: Text('浅色')),
+                    ButtonSegment(value: _ShareCardStyle.indigo, label: Text('靛蓝')),
                   ],
                   selected: {_style},
                   onSelectionChanged: (s) => setState(() => _style = s.first),
@@ -174,7 +174,7 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
                               const Spacer(),
                               if (widget.message.tokensPerSecond != null)
                                 Text(
-                                  '${widget.message.tokensPerSecond!.toStringAsFixed(1)} tok/s',
+                                  '${widget.message.tokensPerSecond!.toStringAsFixed(1)} 令牌/秒',
                                   style: TextStyle(color: sub, fontSize: 11),
                                 ),
                             ],
@@ -194,22 +194,22 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: widget.message.text));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Reply copied')),
+                        const SnackBar(content: Text('回复已复制')),
                       );
                     },
                     icon: const Icon(Icons.copy_all_outlined, size: 18),
-                    label: const Text('Copy Text'),
+                    label: const Text('复制文本'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => SessionExportHelper.shareText(
-                      'Antigravity Go Reply',
+                      'Antigravity Go 回复',
                       widget.message.text,
                     ),
                     icon: const Icon(Icons.share_outlined, size: 18),
-                    label: const Text('Share'),
+                    label: const Text('分享'),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -217,7 +217,7 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
                   child: FilledButton.icon(
                     onPressed: _savingPng ? null : _savePng,
                     icon: const Icon(Icons.download_rounded, size: 18),
-                    label: Text(_savingPng ? 'Saving…' : 'Save PNG'),
+                    label: Text(_savingPng ? 'Saving…' : '保存 PNG'),
                   ),
                 ),
               ],

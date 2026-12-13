@@ -178,7 +178,7 @@ class ChatComposerBar extends ConsumerWidget {
                     width: 36,
                     height: 36,
                     child: PopupMenuButton<String>(
-                    tooltip: 'Attach or CLI tools',
+                    tooltip: '附件或 CLI 工具',
                     padding: EdgeInsets.zero,
                     onSelected: (action) {
                       switch (action) {
@@ -206,7 +206,7 @@ class ChatComposerBar extends ConsumerWidget {
                         child: ListTile(
                           dense: true,
                           leading: Icon(Icons.attach_file),
-                          title: Text('Attach file'),
+                          title: Text('附加文件'),
                         ),
                       ),
                       const PopupMenuItem(
@@ -214,7 +214,7 @@ class ChatComposerBar extends ConsumerWidget {
                         child: ListTile(
                           dense: true,
                           leading: Icon(Icons.image_outlined),
-                          title: Text('Attach image'),
+                          title: Text('附加图片'),
                         ),
                       ),
                       if (onPasteClipboardImage != null)
@@ -223,7 +223,7 @@ class ChatComposerBar extends ConsumerWidget {
                           child: ListTile(
                             dense: true,
                             leading: Icon(Icons.content_paste_rounded),
-                            title: Text('Paste clipboard image'),
+                            title: Text('粘贴剪贴板图片'),
                           ),
                         ),
                       PopupMenuItem(
@@ -233,7 +233,7 @@ class ChatComposerBar extends ConsumerWidget {
                           leading: Icon(
                             listeningVoice ? Icons.mic : Icons.mic_none,
                           ),
-                          title: const Text('Voice input'),
+                          title: const Text('语音输入'),
                         ),
                       ),
                       const PopupMenuItem(
@@ -241,7 +241,7 @@ class ChatComposerBar extends ConsumerWidget {
                         child: ListTile(
                           dense: true,
                           leading: Icon(Icons.code),
-                          title: Text('Slash commands (/)'),
+                          title: Text('斜杠命令 (/)'),
                         ),
                       ),
                       const PopupMenuItem(
@@ -249,7 +249,7 @@ class ChatComposerBar extends ConsumerWidget {
                         child: ListTile(
                           dense: true,
                           leading: Icon(Icons.terminal),
-                          title: Text('Antigravity CLI & Flags'),
+                          title: Text('Antigravity CLI 与开关'),
                         ),
                       ),
                     ],
@@ -310,10 +310,10 @@ class ChatComposerBar extends ConsumerWidget {
                                 vertical: 6,
                               ),
                               hintText: isBusy
-                                  ? 'Queue message (or Steer)…'
+                                  ? '排队消息（或转向）…'
                                   : isDesktopMode && enterToSend
-                                      ? 'Ask anything, @ file, / command (Enter sends)'
-                                      : 'Ask anything, @ file, / command…',
+                                      ? '随便问，@ 文件，/ 命令（回车发送）'
+                                      : '随便问，@ 文件，/ 命令…',
                             ),
                           ),
                         ),
@@ -323,7 +323,7 @@ class ChatComposerBar extends ConsumerWidget {
                   if (isBusy) ...[
                     const SizedBox(width: 4),
                     IconButton.filledTonal(
-                      tooltip: 'Stop (Esc)',
+                      tooltip: '停止 (Esc)',
                       padding: EdgeInsets.zero,
                       style: IconButton.styleFrom(
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -343,7 +343,7 @@ class ChatComposerBar extends ConsumerWidget {
                     ),
                     const SizedBox(width: 4),
                     IconButton.filledTonal(
-                      tooltip: 'Steer (force send now)',
+                      tooltip: '插话（立即发送）',
                       padding: EdgeInsets.zero,
                       style: IconButton.styleFrom(
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -390,7 +390,7 @@ class ChatComposerBar extends ConsumerWidget {
                             ? Icons.auto_awesome_outlined
                             : Icons.auto_awesome,
                     label: activeCustom != null
-                        ? '${activeCustom.name} (${activeCustom.modelId})'
+                        ? '${activeCustom.name}（${activeCustom.modelId}）'
                         : museBackend.isMuse
                             ? activeMuseModel.displayName
                             : activeModel.displayName,
@@ -441,7 +441,7 @@ class ChatComposerBar extends ConsumerWidget {
                           children: [
                             Icon(Icons.add_circle_outline, size: 15),
                             SizedBox(width: 6),
-                            Text('Configure External /v1 Models…'),
+                            Text('配置外部 /v1 模型…'),
                           ],
                         ),
                       ),
@@ -478,9 +478,9 @@ class ChatComposerBar extends ConsumerWidget {
                             .read(museBackendProvider.notifier)
                             .setModel(v.substring(5));
                         await ref.read(chatProvider.notifier).appendSystemFeedback(
-                              'Switched to **Muse Code subscription** backend '
-                              '(${MuseModelCatalog.resolve(v.substring(5)).displayName}). '
-                              'Turns use your Muse usage, not the Antigravity API.',
+                              '已切换到 **Muse Code 订阅** 后端 '
+                              '（${MuseModelCatalog.resolve(v.substring(5)).displayName}）。'
+                              '回合消耗 Muse 用量，不走 Antigravity API。',
                             );
                       }
                     },
@@ -542,9 +542,9 @@ class ChatComposerBar extends ConsumerWidget {
                         final pinned = nextTurnEffortOverride != null &&
                             nextTurnEffortOverride!.isNotEmpty;
                         final pillLabel = pinned
-                            ? 'Pin · ${ReasoningEffort.fromString(nextTurnEffortOverride!).label}'
+                            ? '固定 · ${ReasoningEffort.fromString(nextTurnEffortOverride!).label}'
                             : inline.effortOverride != null
-                                ? 'Tag · $effectiveLabel'
+                                ? '标签 · $effectiveLabel'
                                 : smartRoutingEnabled
                                     ? '$shortCat · $effectiveLabel'
                                     : ReasoningEffort.fromString(
@@ -571,7 +571,7 @@ class ChatComposerBar extends ConsumerWidget {
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
-                                            '$shortCat ($effectiveLabel by profile)',
+                                            '$shortCat（按配置 $effectiveLabel）',
                                             style: TextStyle(
                                               fontWeight: !pinned
                                                   ? FontWeight.w700
@@ -596,7 +596,7 @@ class ChatComposerBar extends ConsumerWidget {
                                         children: [
                                           Expanded(
                                             child: Text(
-                                              '${e.label} (next message)',
+                                              '${e.label}（下条消息）',
                                               style: TextStyle(
                                                 fontWeight:
                                                     nextTurnEffortOverride ==
@@ -733,17 +733,17 @@ class ChatComposerBar extends ConsumerWidget {
                       final String pillLabel;
                       if (hasPinned && hasRules) {
                         pillLabel =
-                            '$firstRuleLabel · ${activePinned.length} skill';
+                            '$firstRuleLabel · ${activePinned.length} 个技能';
                       } else if (hasPinned) {
                         pillLabel = activePinned.length == 1
-                            ? 'Skill: ${activePinned.first.name}'
-                            : '${activePinned.length} skills active';
+                            ? '技能：${activePinned.first.name}'
+                            : '${activePinned.length} 个技能生效';
                       } else if (hasRules) {
                         pillLabel = activeRules.length > 1
                             ? '$firstRuleLabel +${activeRules.length - 1}'
                             : firstRuleLabel;
                       } else {
-                        pillLabel = 'Load SKILL.md';
+                        pillLabel = '加载 SKILL.md';
                       }
 
                       final bg = hasPinned
@@ -759,8 +759,8 @@ class ChatComposerBar extends ConsumerWidget {
 
                       return Tooltip(
                         message: hasRules || hasPinned
-                            ? 'Active AGENTS.md / SKILL.md — tap to inspect, pin, or load SKILL.md'
-                            : 'Tap to load SKILL.md or view AGENTS.md rules',
+                            ? '当前生效的 AGENTS.md / SKILL.md —— 点击查看、固定或加载 SKILL.md'
+                            : '点击加载 SKILL.md 或查看 AGENTS.md 规则',
                         child: InkWell(
                           borderRadius: BorderRadius.circular(20),
                           onTap: () {
@@ -832,7 +832,7 @@ class ChatComposerBar extends ConsumerWidget {
                   const SizedBox(width: 6),
                   Tooltip(
                     message:
-                        '~${ctxSnap.usedTokens} / ${ctxSnap.budgetTokens} tokens (${ctxSnap.statusLabel}) — tap for Harness & /compact',
+                        '~${ctxSnap.usedTokens} / ${ctxSnap.budgetTokens} 令牌（${ctxSnap.statusLabel}）—— 点击打开 Harness 与 /compact',
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
                       onTap: () => Navigator.of(context).push(
@@ -879,7 +879,7 @@ class ChatComposerBar extends ConsumerWidget {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              '${ctxSnap.percentage}% ctx',
+                              '上下文 ${ctxSnap.percentage}%',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: ctxSnap.shouldCompact
@@ -898,7 +898,7 @@ class ChatComposerBar extends ConsumerWidget {
                     const SizedBox(width: 8),
                     FilterChip(
                       visualDensity: VisualDensity.compact,
-                      label: const Text('Enter sends'),
+                      label: const Text('回车即发送'),
                       selected: enterToSend,
                       onSelected: onToggleEnterToSend,
                     ),
@@ -925,7 +925,7 @@ class ChatComposerBar extends ConsumerWidget {
                         size: 14,
                       ),
                       label: Text(
-                        'Update ${ref.watch(appUpdateProvider).latest!.tagName}',
+                        '更新 ${ref.watch(appUpdateProvider).latest!.tagName}',
                       ),
                       onPressed: () => UpdateSheet.show(context),
                     ),
@@ -951,7 +951,7 @@ class ChatComposerBar extends ConsumerWidget {
     final effort = profile.normalizedReasoningEffort;
     final effortLabel =
         effort == 'minimal' ? 'Minimal' : ReasoningEffort.fromString(effort).label;
-    final label = effort.isEmpty ? 'Effort · Auto' : 'Effort · $effortLabel';
+    final label = effort.isEmpty ? '强度 · 自动' : '强度 · $effortLabel';
     Widget checkRow(String text, bool selected) => Row(
           children: [
             Expanded(
@@ -977,7 +977,7 @@ class ChatComposerBar extends ConsumerWidget {
       items: [
         PopupMenuItem<String>(
           value: '',
-          child: checkRow('Auto (provider default)', effort.isEmpty),
+          child: checkRow('自动（服务商默认）', effort.isEmpty),
         ),
         PopupMenuItem<String>(
           value: 'minimal',
@@ -1005,7 +1005,7 @@ class ChatComposerBar extends ConsumerWidget {
     final theme = Theme.of(context);
     return ChatPickerPill<String>(
       icon: Icons.psychology_outlined,
-      label: 'Effort · ${current.label}',
+      label: '强度 · ${current.label}',
       items: [
         for (final e in MuseEffort.values)
           PopupMenuItem<String>(

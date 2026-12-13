@@ -33,11 +33,11 @@ class SidePanelState {
     this.showOverview = false,
     this.showSidePanel = false,
     this.tabs = const [
-      SidePanelTab(id: 'files', kind: SidePanelTabKind.files, title: 'Files'),
+      SidePanelTab(id: 'files', kind: SidePanelTabKind.files, title: '文件'),
       SidePanelTab(
         id: 'terminal',
         kind: SidePanelTabKind.terminal,
-        title: 'Terminal',
+        title: '终端',
       ),
     ],
     this.activeTabId = 'files',

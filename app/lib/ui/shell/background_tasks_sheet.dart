@@ -15,9 +15,9 @@ String formatElapsed(DateTime startedAt, DateTime now) {
   if (secs < 60) return '${secs}s';
   final mins = secs ~/ 60;
   final rem = secs % 60;
-  if (mins < 60) return '${mins}m ${rem}s';
+  if (mins < 60) return '${mins} 分 ${rem} 秒';
   final hrs = mins ~/ 60;
-  return '${hrs}h ${mins % 60}m';
+  return '${hrs} 小时 ${mins % 60} 分';
 }
 
 IconData iconForBackgroundTask(BackgroundTaskKind kind) {
@@ -47,7 +47,7 @@ class BackgroundTasksAppBarPill extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Tooltip(
-        message: '${tasks.length} background task${tasks.length == 1 ? '' : 's'} running',
+        message: '${tasks.length} 个后台任务运行中',
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => BackgroundTasksSheet.show(context),
@@ -82,7 +82,7 @@ class BackgroundTasksAppBarPill extends ConsumerWidget {
                   ),
                 const SizedBox(width: 6),
                 Text(
-                  '${tasks.length} bg',
+                  '${tasks.length} 个后台',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onPrimaryContainer,
                     fontWeight: FontWeight.w700,
@@ -170,8 +170,8 @@ class _BackgroundTasksBannerState extends ConsumerState<BackgroundTasksBanner> {
             Expanded(
               child: Text(
                 tasks.length == 1
-                    ? 'Background: ${AgySecretMask.mask(primary.title)} · $elapsed'
-                    : '${tasks.length} background tasks · ${AgySecretMask.mask(primary.title)} · $elapsed',
+                    ? '后台：${AgySecretMask.mask(primary.title)} · $elapsed'
+                    : '${tasks.length} 个后台任务 · ${AgySecretMask.mask(primary.title)} · $elapsed',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
@@ -186,7 +186,7 @@ class _BackgroundTasksBannerState extends ConsumerState<BackgroundTasksBanner> {
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              tooltip: 'Force stop all background tasks',
+              tooltip: '强制停止所有后台任务',
               onPressed: () =>
                   ref.read(chatProvider.notifier).forceStopAllTasks(),
               icon: Icon(
@@ -196,7 +196,7 @@ class _BackgroundTasksBannerState extends ConsumerState<BackgroundTasksBanner> {
             ),
             const SizedBox(width: 4),
             Text(
-              'View',
+              '查看',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.primary,
                 fontWeight: FontWeight.w700,
@@ -268,7 +268,7 @@ class _BackgroundTasksSheetState extends ConsumerState<BackgroundTasksSheet> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Background Tasks (${tasks.length})',
+                    '后台任务（${tasks.length}）',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -284,12 +284,12 @@ class _BackgroundTasksSheetState extends ConsumerState<BackgroundTasksSheet> {
                       color: theme.colorScheme.error,
                     ),
                     label: Text(
-                      'Force Stop All',
+                      '全部强制停止',
                       style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
                 IconButton(
-                  tooltip: 'Refresh',
+                  tooltip: '刷新',
                   icon: const Icon(Icons.refresh, size: 18),
                   onPressed: () =>
                       ref.read(runtimeProvider.notifier).refresh(),
@@ -302,7 +302,7 @@ class _BackgroundTasksSheetState extends ConsumerState<BackgroundTasksSheet> {
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
                   child: Text(
-                    'No background tasks currently running.',
+                    '当前没有运行中的后台任务。',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: semantic.textSecondary,
                     ),
@@ -362,7 +362,7 @@ class _BackgroundTasksSheetState extends ConsumerState<BackgroundTasksSheet> {
     BackgroundTaskItem task,
   ) {
     final forceStopBtn = IconButton(
-      tooltip: 'Force stop task',
+      tooltip: '强制停止任务',
       icon: Icon(
         Icons.stop_circle_outlined,
         size: 20,
@@ -384,7 +384,7 @@ class _BackgroundTasksSheetState extends ConsumerState<BackgroundTasksSheet> {
               ref.read(sessionsProvider.notifier).selectSession(task.sessionId!);
               Navigator.of(context).pop();
             },
-            child: const Text('Open'),
+            child: const Text('打开'),
           ),
           forceStopBtn,
         ],
@@ -392,7 +392,7 @@ class _BackgroundTasksSheetState extends ConsumerState<BackgroundTasksSheet> {
     }
     if (task.kind == BackgroundTaskKind.queued && task.queuedIndex != null) {
       return IconButton(
-        tooltip: 'Remove queued prompt',
+        tooltip: '移除排队消息',
         icon: const Icon(Icons.close, size: 18),
         onPressed: () => ref
             .read(chatProvider.notifier)

@@ -53,35 +53,35 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
     final update = ref.read(appUpdateProvider);
 
     final buf = StringBuffer()
-      ..writeln('# Antigravity Go Diagnostics Report')
-      ..writeln('- **Generated:** ${DateTime.now().toIso8601String()}')
-      ..writeln('- **App Version:** v${update.currentVersion}')
-      ..writeln('- **Device:** ${snap.manufacturer} ${snap.model} (SDK ${snap.sdkInt})')
-      ..writeln('- **Hardware Tier:** ${snap.tier} (${snap.ramMb} MB RAM, ${snap.cpuCores} cores, max ${snap.maxRefreshHz.round()} Hz)')
-      ..writeln('- **Thermal:** status=${snap.thermalStatus}, lightweight=${snap.thermalLightweight}')
-      ..writeln('- **Battery Unrestricted:** ${snap.ignoringBatteryOptimizations}')
+      ..writeln('# Antigravity Go 诊断报告')
+      ..writeln('- **生成时间：** ${DateTime.now().toIso8601String()}')
+      ..writeln('- **App 版本：** v${update.currentVersion}')
+      ..writeln('- **设备：** ${snap.manufacturer} ${snap.model}（SDK ${snap.sdkInt}）')
+      ..writeln('- **硬件档位：** ${snap.tier}（${snap.ramMb} MB 内存，${snap.cpuCores} 核，最高 ${snap.maxRefreshHz.round()} Hz）')
+      ..writeln('- **温度状态：** status=${snap.thermalStatus}，lightweight=${snap.thermalLightweight}')
+      ..writeln('- **电池不受限：** ${snap.ignoringBatteryOptimizations}')
       ..writeln()
       ..writeln('## Runtime')
-      ..writeln('- **Phase:** ${runtime.status.phase.name}')
-      ..writeln('- **CLI Version:** ${runtime.status.agyVersion ?? "unknown"}')
-      ..writeln('- **Active Host:** ${hosts.activeSshHost?.name ?? "On Device"}')
-      ..writeln('- **Model:** ${settings.selectedModelId} (${settings.reasoningEffort})')
-      ..writeln('- **Sessions:** ${sessions.sessions.length}')
+      ..writeln('- **阶段：** ${runtime.status.phase.name}')
+      ..writeln('- **CLI 版本：** ${runtime.status.agyVersion ?? "未知"}')
+      ..writeln('- **当前主机：** ${hosts.activeSshHost?.name ?? "本机"}')
+      ..writeln('- **模型：** ${settings.selectedModelId}（${settings.reasoningEffort}）')
+      ..writeln('- **会话数：** ${sessions.sessions.length}')
       ..writeln()
-      ..writeln('## Permissions & Phone Control')
-      ..writeln('- **All Files Access:** ${perms.allFilesAccess}')
-      ..writeln('- **Notifications:** ${perms.notifications}')
-      ..writeln('- **Accessibility Service:** ${perms.accessibility}')
-      ..writeln('- **Phone MCP Port:** ${phone.status.mcpPort ?? "stopped"} (Shizuku: ${phone.status.shizukuAvailable})');
+      ..writeln('## 权限与手机操控')
+      ..writeln('- **所有文件访问：** ${perms.allFilesAccess}')
+      ..writeln('- **通知权限：** ${perms.notifications}')
+      ..writeln('- **无障碍服务：** ${perms.accessibility}')
+      ..writeln('- **手机 MCP 端口：** ${phone.status.mcpPort ?? "未启动"}（Shizuku：${phone.status.shizukuAvailable}）');
 
     if (diag.isNotEmpty) {
-      buf.writeln('\n## Runtime Diagnose');
+      buf.writeln('\n## 运行时诊断');
       for (final e in diag.entries) {
-        buf.writeln('- `${e.key}`: ${AgySecretMask.mask(e.value.toString())}');
+        buf.writeln('- `${e.key}`：${AgySecretMask.mask(e.value.toString())}');
       }
     }
     if (runtime.logs.isNotEmpty) {
-      buf.writeln('\n## Recent Runtime Logs (Redacted)');
+      buf.writeln('\n## 最近的运行时日志（已脱敏）');
       buf.writeln('```text');
       for (final line in runtime.logs.reversed.take(40).toList().reversed) {
         buf.writeln(AgySecretMask.mask(line));
@@ -92,7 +92,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
     final crashLog = await SessionExportHelper.getRecentCrashLog();
     if (crashLog.trim().isNotEmpty) {
       buf.writeln();
-      buf.writeln('## Recent Native Crash Log (Redacted)');
+      buf.writeln('## 最近的原生崩溃日志（已脱敏）');
       buf.writeln('```');
       buf.writeln(AgySecretMask.mask(crashLog.trim()));
       buf.writeln('```');
@@ -110,10 +110,10 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Diagnostics Bundle'),
+        title: const Text('诊断包'),
         actions: [
           IconButton(
-            tooltip: 'Refresh diagnostics',
+            tooltip: '刷新诊断',
             onPressed: _building ? null : _buildReport,
             icon: const Icon(Icons.refresh),
           ),
@@ -133,23 +133,23 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                             Clipboard.setData(ClipboardData(text: _report));
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Redacted diagnostics copied'),
+                                content: Text('脱敏诊断已复制'),
                               ),
                             );
                           },
                           icon: const Icon(Icons.copy_all_outlined, size: 18),
-                          label: const Text('Copy'),
+                          label: const Text('复制'),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () => SessionExportHelper.shareText(
-                            'Antigravity Go Diagnostics',
+                            'Antigravity Go 诊断',
                             _report,
                           ),
                           icon: const Icon(Icons.share_outlined, size: 18),
-                          label: const Text('Share'),
+                          label: const Text('分享'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -167,20 +167,20 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                               SnackBar(
                                 content: Text(
                                   saved != null
-                                      ? 'Saved to $saved'
-                                      : 'Save unavailable on this device',
+                                      ? '已保存到 $saved'
+                                      : '本机不支持保存',
                                 ),
                               ),
                             );
                           },
                           icon: const Icon(Icons.download_rounded, size: 18),
-                          label: const Text('Save .md'),
+                          label: const Text('保存 .md'),
                         ),
                       ),
                       if (_hasCrashLog) ...[
                         const SizedBox(width: 8),
                         IconButton(
-                          tooltip: 'Clear saved crash log',
+                          tooltip: '清除已保存的崩溃日志',
                           onPressed: () async {
                             await SessionExportHelper.clearCrashLog();
                             await _buildReport();

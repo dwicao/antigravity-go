@@ -25,7 +25,7 @@ class ProjectsState {
         ? projects.first
         : const AgyProject(
             id: 'default',
-            name: 'Default Workspace',
+            name: '默认工作区',
             folders: [],
           );
   }
@@ -55,7 +55,7 @@ class ProjectsNotifier extends Notifier<ProjectsState> {
       projects: [
         AgyProject(
           id: 'default',
-          name: 'Default Workspace',
+          name: '默认工作区',
           folders: [],
         ),
       ],
@@ -83,12 +83,12 @@ class ProjectsNotifier extends Notifier<ProjectsState> {
       loaded.addAll([
         AgyProject(
           id: 'default',
-          name: 'App Workspace',
+          name: 'App 工作区',
           folders: [if (runtimeRoot.isNotEmpty) runtimeRoot],
         ),
         AgyProject(
           id: 'downloads-projects',
-          name: 'Device Downloads',
+          name: '设备下载目录',
           folders: ['$extRoot/Download'],
           allowNonWorkspaceAccess: true,
         ),

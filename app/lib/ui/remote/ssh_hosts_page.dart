@@ -13,12 +13,12 @@ class SshHostsPage extends ConsumerWidget {
     final hosts = ref.watch(hostsProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('SSH Remote Workstations'),
+        title: const Text('SSH 远程工作站'),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Add SSH Host'),
+        label: const Text('添加 SSH 主机'),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -26,8 +26,8 @@ class SshHostsPage extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.smartphone),
-              title: const Text('On Device (Android)'),
-              subtitle: const Text('Local Antigravity CLI runtime'),
+              title: const Text('设备本机 (Android)'),
+              subtitle: const Text('本地 Antigravity CLI 运行时'),
               trailing: hosts.isLocalActive
                   ? const Icon(Icons.check_circle, color: Colors.green)
                   : null,
@@ -39,7 +39,7 @@ class SshHostsPage extends ConsumerWidget {
             const Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'Add your Linux, macOS, or Windows SSH workstation to run `agy` remotely from your phone.',
+                '添加你的 Linux、macOS 或 Windows SSH 工作站，从手机远程运行 `agy`。',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -50,7 +50,7 @@ class SshHostsPage extends ConsumerWidget {
                 title: Text(h.name),
                 subtitle: Text(
                   h.hostKeyFingerprint != null && h.hostKeyFingerprint!.isNotEmpty
-                      ? '${h.username}@${h.hostname}:${h.port} · ${h.defaultWorkspace}\nHost key pinned: ${h.hostKeyFingerprint}'
+                      ? '${h.username}@${h.hostname}:${h.port} · ${h.defaultWorkspace}\n已固定主机密钥：${h.hostKeyFingerprint}'
                       : '${h.username}@${h.hostname}:${h.port} · ${h.defaultWorkspace}',
                 ),
                 isThreeLine: h.hostKeyFingerprint != null &&
@@ -74,7 +74,7 @@ class SshHostsPage extends ConsumerWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                  'Pinned host key cleared — next connect will trust new key.',
+                                  '已清除固定的主机密钥——下次连接将信任新密钥。',
                                 ),
                               ),
                             );
@@ -86,15 +86,15 @@ class SshHostsPage extends ConsumerWidget {
                         }
                       },
                       itemBuilder: (_) => [
-                        const PopupMenuItem(value: 'test', child: Text('Test SSH')),
-                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                        const PopupMenuItem(value: 'test', child: Text('测试 SSH')),
+                        const PopupMenuItem(value: 'edit', child: Text('编辑')),
                         if (h.hostKeyFingerprint != null &&
                             h.hostKeyFingerprint!.isNotEmpty)
                           const PopupMenuItem(
                             value: 'reset_key',
-                            child: Text('Clear Pinned Host Key'),
+                            child: Text('清除已固定主机密钥'),
                           ),
-                        const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        const PopupMenuItem(value: 'delete', child: Text('删除')),
                       ],
                     ),
                   ],
@@ -122,13 +122,13 @@ class SshHostsPage extends ConsumerWidget {
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Connected: $result')),
+          SnackBar(content: Text('已连接：$result')),
         );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('SSH error: $e')),
+          SnackBar(content: Text('SSH 错误：$e')),
         );
       }
     }
@@ -164,12 +164,12 @@ class SshHostsPage extends ConsumerWidget {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Display Name'),
+                  decoration: const InputDecoration(labelText: '显示名称'),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: hostCtrl,
-                  decoration: const InputDecoration(labelText: 'Hostname / IP'),
+                  decoration: const InputDecoration(labelText: '主机名 / IP'),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -177,7 +177,7 @@ class SshHostsPage extends ConsumerWidget {
                     Expanded(
                       child: TextField(
                         controller: userCtrl,
-                        decoration: const InputDecoration(labelText: 'Username'),
+                        decoration: const InputDecoration(labelText: '用户名'),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -186,7 +186,7 @@ class SshHostsPage extends ConsumerWidget {
                       child: TextField(
                         controller: portCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Port'),
+                        decoration: const InputDecoration(labelText: '端口'),
                       ),
                     ),
                   ],
@@ -195,19 +195,19 @@ class SshHostsPage extends ConsumerWidget {
                 TextField(
                   controller: dirCtrl,
                   decoration:
-                      const InputDecoration(labelText: 'Workspace Path'),
+                      const InputDecoration(labelText: '工作区路径'),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: agyCtrl,
                   decoration:
-                      const InputDecoration(labelText: 'agy Binary Path'),
+                      const InputDecoration(labelText: 'agy 可执行文件路径'),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: museCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'muse Binary Path (Muse backend)',
+                    labelText: 'muse 可执行文件路径（Muse 后端）',
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -215,7 +215,7 @@ class SshHostsPage extends ConsumerWidget {
                   controller: pwdCtrl,
                   obscureText: true,
                   decoration: const InputDecoration(
-                    labelText: 'Password (stored in Android Keystore)',
+                    labelText: '密码（保存在 Android Keystore）',
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -223,7 +223,7 @@ class SshHostsPage extends ConsumerWidget {
                   controller: keyCtrl,
                   maxLines: 3,
                   decoration: const InputDecoration(
-                    labelText: 'Private Key PEM (optional)',
+                    labelText: '私钥 PEM（可选）',
                   ),
                 ),
                 if (existing?.hostKeyFingerprint != null &&
@@ -234,8 +234,8 @@ class SshHostsPage extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           clearFingerprint
-                              ? 'Pinned host key will be cleared on save'
-                              : 'Pinned key: ${existing.hostKeyFingerprint}',
+                              ? '保存后将清除已固定的主机密钥'
+                              : '已固定密钥：${existing.hostKeyFingerprint}',
                           style: Theme.of(ctx).textTheme.bodySmall,
                         ),
                       ),
@@ -243,7 +243,7 @@ class SshHostsPage extends ConsumerWidget {
                         TextButton(
                           onPressed: () =>
                               setDialogState(() => clearFingerprint = true),
-                          child: const Text('Reset Key'),
+                          child: const Text('重置密钥'),
                         ),
                     ],
                   ),
@@ -254,11 +254,11 @@ class SshHostsPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Save'),
+              child: const Text('保存'),
             ),
           ],
         ),

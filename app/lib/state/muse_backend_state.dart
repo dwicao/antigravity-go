@@ -48,7 +48,7 @@ class MuseInstallState {
     this.installed = false,
     this.phase = 'uninstalled',
     this.progress = 0.0,
-    this.message = 'Not installed',
+    this.message = '未安装',
     this.errorMessage,
     this.museVersion,
     this.binaryPath,

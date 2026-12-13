@@ -54,7 +54,7 @@ Future<void> showAttachmentImagePreviewDialog(
                 backgroundColor: Colors.black54,
                 foregroundColor: Colors.white,
               ),
-              tooltip: 'Close preview',
+              tooltip: '关闭预览',
               onPressed: () => Navigator.of(ctx).pop(),
               icon: const Icon(Icons.close),
             ),

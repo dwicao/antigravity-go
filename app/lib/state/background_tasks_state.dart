@@ -45,7 +45,7 @@ bool _isSubagentTool(String toolName) =>
 
 String _summarizeTitle(String raw, {int maxLen = 56}) {
   final single = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
-  if (single.isEmpty) return 'Background task';
+  if (single.isEmpty) return '后台任务';
   if (single.length <= maxLen) return single;
   return '${single.substring(0, maxLen - 1)}…';
 }
@@ -96,7 +96,7 @@ final backgroundTasksProvider = Provider<List<BackgroundTaskItem>>((ref) {
         title: _summarizeTitle('CI: ${ci.workflowName} (${ci.status})'),
         subtitle: ci.branch != null && ci.branch!.isNotEmpty
             ? 'Watching GitHub Actions · ${ci.branch}'
-            : 'Watching GitHub Actions',
+            : '正在观察 GitHub Actions',
         startedAt: ci.startedAt,
         sessionId: ci.sessionId,
         nativeTaskId: ci.id,
@@ -115,7 +115,7 @@ final backgroundTasksProvider = Provider<List<BackgroundTaskItem>>((ref) {
           id: 'native:${t.id}',
           kind: BackgroundTaskKind.terminal,
           title: _summarizeTitle(t.title),
-          subtitle: 'Background shell process',
+          subtitle: '后台 shell 进程',
           startedAt: t.startedAt,
           nativeTaskId: t.id,
           canCancel: true,
@@ -134,13 +134,13 @@ final backgroundTasksProvider = Provider<List<BackgroundTaskItem>>((ref) {
         break;
       }
     }
-    final label = match?.title ?? 'Background conversation';
+    final label = match?.title ?? '后台对话';
     items.add(
       BackgroundTaskItem(
         id: 'session:$sid',
         kind: BackgroundTaskKind.session,
         title: _summarizeTitle(label),
-        subtitle: 'Agent running in another session',
+        subtitle: '智能体正在另一个会话中运行',
         startedAt: match?.updatedAt ?? DateTime.now(),
         sessionId: sid,
         nativeTaskId: 'session:$sid',
@@ -175,7 +175,7 @@ final backgroundTasksProvider = Provider<List<BackgroundTaskItem>>((ref) {
               ? BackgroundTaskKind.subagent
               : BackgroundTaskKind.tool,
           title: target.isNotEmpty ? _summarizeTitle('$summary: $target') : summary,
-          subtitle: isSubagent ? 'Subagent / workflow running' : 'Tool step running',
+          subtitle: isSubagent ? '子智能体 / 工作流运行中' : '工具步骤运行中',
           startedAt: tool.startedAt ?? m.createdAt,
           sessionId: activeSessionId,
           nativeTaskId: 'tool:${tool.id}',
@@ -190,7 +190,7 @@ final backgroundTasksProvider = Provider<List<BackgroundTaskItem>>((ref) {
     if (!sub.isActive || activeSubagentToolIds.contains(sub.id)) continue;
     final subLabel = sub.typeName.isNotEmpty && sub.typeName != sub.role
         ? '${sub.typeName} · Subagent working in background'
-        : 'Subagent working in background';
+        : '子智能体正在后台工作';
     items.add(
       BackgroundTaskItem(
         id: 'subagent:${sub.id}',
@@ -212,7 +212,7 @@ final backgroundTasksProvider = Provider<List<BackgroundTaskItem>>((ref) {
         id: 'queued:$i',
         kind: BackgroundTaskKind.queued,
         title: _summarizeTitle(queuedPrompts[i]),
-        subtitle: 'Queued prompt #${i + 1}',
+        subtitle: '排队消息 #${i + 1}',
         startedAt: DateTime.now(),
         queuedIndex: i,
         canCancel: true,
@@ -229,7 +229,7 @@ final backgroundTasksProvider = Provider<List<BackgroundTaskItem>>((ref) {
             id: 'native:${t.id}',
             kind: BackgroundTaskKind.session,
             title: _summarizeTitle(t.title),
-            subtitle: 'Active background turn',
+            subtitle: '后台回合进行中',
             startedAt: t.startedAt,
             nativeTaskId: t.id,
             canCancel: true,

@@ -104,11 +104,11 @@ class ToolApprovalCard extends StatelessWidget {
                   ? [
                       FilledButton(
                         onPressed: () => onSelectOption('allow_once'),
-                        child: const Text('Allow'),
+                        child: const Text('允许'),
                       ),
                       OutlinedButton(
                         onPressed: () => onSelectOption('reject_once'),
-                        child: const Text('Deny'),
+                        child: const Text('拒绝'),
                       ),
                     ]
                   : request.options

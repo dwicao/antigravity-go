@@ -82,7 +82,7 @@ class AuthNotifier extends Notifier<AgyAuthStatus> {
       isAuthenticated: true,
       initialized: true,
       email: email ?? state.email,
-      displayName: email ?? state.displayName ?? 'Google Account',
+      displayName: email ?? state.displayName ?? 'Google 账号',
       awaitingCode: false,
       errorMessage: null,
       lastAuthenticatedAt: DateTime.now(),

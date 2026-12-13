@@ -127,7 +127,7 @@ class _SubagentsActivityBannerState
                   padding: EdgeInsets.zero,
                   constraints:
                       const BoxConstraints(minWidth: 28, minHeight: 28),
-                  tooltip: 'Stop subagents',
+                  tooltip: '停止子智能体',
                   onPressed: () =>
                       ref.read(chatProvider.notifier).forceStopAllTasks(),
                   icon: Icon(
@@ -140,7 +140,7 @@ class _SubagentsActivityBannerState
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                tooltip: 'Dismiss',
+                tooltip: '收起',
                 onPressed: () =>
                     ref.read(chatProvider.notifier).dismissSubagents(),
                 icon: Icon(

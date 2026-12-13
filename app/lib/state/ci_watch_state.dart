@@ -344,7 +344,7 @@ class CiWatchNotifier extends Notifier<List<CiWatchItem>> {
 
       final linkText = url != null && url.isNotEmpty ? ' ($url)' : '';
       final summary = passed
-          ? 'CI passed: **$workflow** run `$runId`$linkText.'
+          ? 'CI 已通过：**$workflow** 运行 `$runId`$linkText。'
           : 'CI failed ($normalizedConclusion): **$workflow** run `$runId`$linkText.\n```\n${failedLog ?? "Check GitHub Actions logs."}\n```';
       final autoFixPrompt = (passed || watch.suppressDefaultAutoFix)
           ? null

@@ -97,7 +97,7 @@ class SessionsNotifier extends Notifier<SessionsState> {
 
     return AgySessionSummary(
       id: const Uuid().v4(),
-      title: 'New Agent Session',
+      title: '新建智能体会话',
       hostId: ssh?.id ?? 'local',
       hostName: ssh?.name ?? 'On Device',
       hostKind: ssh != null ? AgyHostKind.ssh : AgyHostKind.local,

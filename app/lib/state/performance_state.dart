@@ -5,9 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum RefreshRateMode {
-  auto('Auto (120Hz active)'),
-  max('Always Peak Hz'),
-  system('System Default');
+  auto('自动（120Hz 生效）'),
+  max('始终最高刷新率'),
+  system('系统默认');
 
   const RefreshRateMode(this.label);
 

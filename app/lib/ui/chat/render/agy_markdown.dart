@@ -238,11 +238,11 @@ class AgyMarkdown extends StatelessWidget {
             color: semantic.textPrimary,
           ),
           titleGap: 4,
-          note: AlertStyle(title: 'Note', color: semantic.info, icon: Icons.info_outline),
-          tip: AlertStyle(title: 'Tip', color: semantic.success, icon: Icons.lightbulb_outline),
-          important: AlertStyle(title: 'Important', color: colors.primary, icon: Icons.priority_high),
-          warning: AlertStyle(title: 'Warning', color: semantic.warning, icon: Icons.warning_amber_rounded),
-          caution: AlertStyle(title: 'Caution', color: semantic.danger, icon: Icons.error_outline),
+          note: AlertStyle(title: '说明', color: semantic.info, icon: Icons.info_outline),
+          tip: AlertStyle(title: '小提示', color: semantic.success, icon: Icons.lightbulb_outline),
+          important: AlertStyle(title: '重要', color: colors.primary, icon: Icons.priority_high),
+          warning: AlertStyle(title: '警告', color: semantic.warning, icon: Icons.warning_amber_rounded),
+          caution: AlertStyle(title: '注意', color: semantic.danger, icon: Icons.error_outline),
         ),
         highlight: HighlightStyle(
           backgroundColor: semantic.warningContainer,
@@ -386,23 +386,23 @@ class _AgyCodeBlock extends StatelessWidget {
     final chosen = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Save Code Block'),
+        title: const Text('保存代码块'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: 'Destination file path or filename',
+            labelText: '目标路径或文件名',
             isDense: true,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Save'),
+            child: const Text('保存'),
           ),
         ],
       ),
@@ -419,16 +419,16 @@ class _AgyCodeBlock extends StatelessWidget {
         final overwrite = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Overwrite existing file?'),
-            content: Text('$chosen already exists.'),
+            title: const Text('覆盖已存在的文件？'),
+            content: Text('$chosen 已存在。'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: const Text('取消'),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Overwrite'),
+                child: const Text('覆盖'),
               ),
             ],
           ),
@@ -438,7 +438,7 @@ class _AgyCodeBlock extends StatelessWidget {
       try {
         await target.parent.create(recursive: true);
         await target.writeAsString(code);
-        savedNotice = 'Saved to $chosen';
+        savedNotice = '已保存到 $chosen';
       } catch (_) {
         final name = chosen.split(_pathSplitRegex).last;
         final dl = await SessionExportHelper.saveTextToDownloads(
@@ -513,7 +513,7 @@ class _AgyCodeBlock extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Save',
+                          '保存',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: semantic.textSecondary,
@@ -529,7 +529,7 @@ class _AgyCodeBlock extends StatelessWidget {
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: code));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Code copied')),
+                      const SnackBar(content: Text('代码已复制')),
                     );
                   },
                   child: Padding(
@@ -544,7 +544,7 @@ class _AgyCodeBlock extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Copy',
+                          '复制',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: semantic.textSecondary,

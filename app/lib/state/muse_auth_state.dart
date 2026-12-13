@@ -76,7 +76,7 @@ class MuseAuthNotifier extends Notifier<MuseAuthStatus> {
       isAuthenticated: true,
       initialized: true,
       email: email ?? state.email,
-      displayName: email ?? state.displayName ?? 'Muse Subscription',
+      displayName: email ?? state.displayName ?? 'Muse 订阅',
       awaitingApproval: false,
       errorMessage: null,
       lastAuthenticatedAt: DateTime.now(),

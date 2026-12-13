@@ -45,23 +45,23 @@ class _RemoteWebPageState extends State<RemoteWebPage> {
     final target = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Localhost Live Preview'),
+        title: const Text('本地实时预览'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.url,
           decoration: const InputDecoration(
-            labelText: 'Loopback URL (e.g. http://127.0.0.1:3000)',
+            labelText: '回环地址（例如 http://127.0.0.1:3000）',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Load'),
+            child: const Text('载入'),
           ),
         ],
       ),
@@ -90,7 +90,7 @@ class _RemoteWebPageState extends State<RemoteWebPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Antigravity Web & Preview'),
+            const Text('Antigravity 网页与预览'),
             Text(
               _currentUrl,
               maxLines: 1,
@@ -101,17 +101,17 @@ class _RemoteWebPageState extends State<RemoteWebPage> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Localhost Preview (127.0.0.1)',
+            tooltip: '本地预览 (127.0.0.1)',
             onPressed: _openLocalhostPreviewPrompt,
             icon: const Icon(Icons.dns_outlined),
           ),
           IconButton(
-            tooltip: 'Open in Browser / Custom Tab',
+            tooltip: '在浏览器 / 自定义标签中打开',
             onPressed: _openInExternalBrowser,
             icon: const Icon(Icons.open_in_browser_rounded),
           ),
           IconButton(
-            tooltip: 'Back',
+            tooltip: '返回',
             onPressed: () async {
               if (await _controller.canGoBack()) {
                 await _controller.goBack();
@@ -120,7 +120,7 @@ class _RemoteWebPageState extends State<RemoteWebPage> {
             icon: const Icon(Icons.arrow_back),
           ),
           IconButton(
-            tooltip: 'Reload',
+            tooltip: '重新加载',
             onPressed: () => _controller.reload(),
             icon: const Icon(Icons.refresh),
           ),

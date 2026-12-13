@@ -34,7 +34,7 @@ class DiffReviewPage extends StatelessWidget {
     this.initialFiles = const [],
     this.initialDiff = '',
     this.initialBranch = '',
-    this.title = 'Files Changed',
+    this.title = '改动的文件',
   });
 
   final String? initialFocusPath;
@@ -64,7 +64,7 @@ class DiffReviewView extends ConsumerStatefulWidget {
     this.initialFiles = const [],
     this.initialDiff = '',
     this.initialBranch = '',
-    this.title = 'Review Changes',
+    this.title = '查看改动',
   });
 
   final bool standalone;
@@ -203,8 +203,8 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
       SnackBar(
         content: Text(
           ok
-              ? 'Reverted hunk in ${hunk.filePath}'
-              : 'Could not revert hunk cleanly in ${hunk.filePath}',
+              ? '已还原 ${hunk.filePath} 中的差异块'
+              : '无法干净地还原 ${hunk.filePath} 中的差异块',
         ),
       ),
     );
@@ -214,26 +214,26 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
   }
 
   Future<void> _commitAndPush({required bool push}) async {
-    final msgCtrl = TextEditingController(text: 'Update workspace files');
+    final msgCtrl = TextEditingController(text: '更新工作区文件');
     final msg = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(push ? 'Commit & Push to GitHub' : 'Commit Changes'),
+        title: Text(push ? '提交并推送到 GitHub' : '提交改动'),
         content: TextField(
           controller: msgCtrl,
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: 'Commit message',
+            labelText: '提交信息',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: const Text('取消'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(msgCtrl.text.trim()),
-            child: Text(push ? 'Commit & Push' : 'Commit'),
+            child: Text(push ? '提交并推送' : 'Commit'),
           ),
         ],
       ),
@@ -272,7 +272,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
           );
         });
         await ref.read(chatProvider.notifier).appendSystemFeedback(
-              '**${push ? 'Committed & pushed' : 'Committed'}** `$commitLabel` on `$branchLabel` (SSH).',
+              '**${push ? '已提交并推送' : '已提交'}** `$commitLabel` 于 `$branchLabel`（SSH）。',
               changedFiles: _changedFiles,
             );
         ref.read(workspaceDiffProvider.notifier).markCommitted(_changedFiles);
@@ -301,10 +301,10 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
       final fileLines = res.files
           .map((f) => '- `${f.path}` (+${f.added} -${f.removed})')
           .join('\n');
-      final actionWord = res.pushed ? 'Committed & pushed' : 'Committed';
+      final actionWord = res.pushed ? '已提交并推送' : '已提交';
       final feedbackText = res.ok
-          ? '**$actionWord** `$commitLabel` on `$branchLabel` (${res.files.length} changed files):\n$fileLines'
-          : '**Git ${push ? 'push' : 'commit'} issue** on `$branchLabel`:\n```\n${res.output}\n```';
+          ? '**$actionWord** `$commitLabel` 于 `$branchLabel`（${res.files.length} 个文件有改动）：\n$fileLines'
+          : '**Git ${push ? '推送' : '提交'}出错** 于 `$branchLabel`：\n```\n${res.output}\n```';
       await ref.read(chatProvider.notifier).appendSystemFeedback(
             feedbackText,
             changedFiles: res.files,
@@ -352,7 +352,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
       return [
         if (_changedFiles.isNotEmpty || _diff.isNotEmpty)
           PopupMenuButton<DiffReviewDisplayMode>(
-            tooltip: 'Diff viewer mode (${_displayMode.label})',
+            tooltip: '差异查看模式（${_displayMode.label}）',
             icon: Icon(
               switch (_displayMode) {
                 DiffReviewDisplayMode.github => Icons.difference_outlined,
@@ -366,21 +366,21 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
             itemBuilder: (_) => const [
               PopupMenuItem(
                 value: DiffReviewDisplayMode.github,
-                child: Text('GitHub Diff Viewer'),
+                child: Text('GitHub 差异查看器'),
               ),
               PopupMenuItem(
                 value: DiffReviewDisplayMode.swipe,
-                child: Text('Swipe Hunks (Keep / Revert)'),
+                child: Text('滑动代码块（保留 / 还原）'),
               ),
               PopupMenuItem(
                 value: DiffReviewDisplayMode.raw,
-                child: Text('Raw Git Diff'),
+                child: Text('原始 Git 差异'),
               ),
             ],
           ),
         IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: 'Commit & Push changed files',
+          tooltip: '提交并推送变更文件',
           onPressed: (_status.isEmpty && _diff.isEmpty) || _pushing
               ? null
               : () => _commitAndPush(push: true),
@@ -394,12 +394,12 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: 'Ask agent to review diff',
+          tooltip: '让智能体审查差异',
           onPressed: _diff.isEmpty
               ? null
               : () {
                   ref.read(chatProvider.notifier).sendPrompt(
-                        'Review the current git uncommitted changes and suggest any fixes.',
+                        '检查当前 git 未提交的改动并给出修复建议。',
                       );
                   if (widget.standalone && Navigator.of(context).canPop()) {
                     Navigator.of(context).pop();
@@ -409,7 +409,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
-          tooltip: 'Refresh git diff',
+          tooltip: '刷新 Git 差异',
           onPressed: _loading ? null : _load,
           icon: const Icon(Icons.refresh, size: 19),
         ),
@@ -426,7 +426,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
                 child: Padding(
                   padding: EdgeInsets.all(20),
                   child: Text(
-                    'No uncommitted Git changes in the active project.',
+                    '当前项目没有未提交的 Git 变更。',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -448,7 +448,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
                           ChangeCard(
                             files: _lastPushResult!.files,
                             title:
-                                'Pushed ${_lastPushResult!.commitHash} (${_lastPushResult!.branch})',
+                                '已推送 ${_lastPushResult!.commitHash}（${_lastPushResult!.branch}）',
                           ),
                           if (_lastPushResult!.output.isNotEmpty) ...[
                             const SizedBox(height: 6),
@@ -468,7 +468,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
                         ],
                         if (_status.isNotEmpty) ...[
                           Text(
-                            'Git Status',
+                            'Git 状态',
                             style: theme.textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -496,14 +496,14 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
                           Row(
                             children: [
                               Text(
-                                  'Swipe Hunks (→ Accept · ← Revert)',
+                                  '滑动代码块（→ 接受 · ← 还原）',
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 const Spacer(),
                                 Text(
-                                  '${_fileHunks.fold<int>(0, (s, f) => s + f.hunks.length)} hunks',
+                                  '${_fileHunks.fold<int>(0, (s, f) => s + f.hunks.length)} 个差异块',
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: semantic.textSecondary,
                                   ),
@@ -533,7 +533,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
                             ],
                           ] else if (_diff.isNotEmpty) ...[
                             Text(
-                              'Diff',
+                              '差异',
                               style: theme.textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -571,7 +571,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
               Text(widget.title),
               if (_branch.isNotEmpty)
                 Text(
-                  'Branch: $_branch',
+                  '分支：$_branch',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -602,7 +602,7 @@ class _DiffReviewViewState extends ConsumerState<DiffReviewView> {
                     ),
                     if (_branch.isNotEmpty)
                       Text(
-                        'Branch: $_branch',
+                        '分支：$_branch',
                         style: theme.textTheme.labelSmall,
                       ),
                   ],
@@ -668,7 +668,7 @@ class _SwipeHunkCard extends StatelessWidget {
               Icon(Icons.check_circle_outline, color: semantic.success),
               const SizedBox(width: 6),
               Text(
-                'Keep hunk',
+                '保留此块',
                 style: TextStyle(
                   color: semantic.success,
                   fontWeight: FontWeight.w700,
@@ -688,7 +688,7 @@ class _SwipeHunkCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               Text(
-                'Revert hunk',
+                '还原此块',
                 style: TextStyle(
                   color: semantic.danger,
                   fontWeight: FontWeight.w700,
@@ -714,7 +714,7 @@ class _SwipeHunkCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        '${hunk.header} (+${hunk.addedLines} -${hunk.removedLines})',
+                        '${hunk.header}（+${hunk.addedLines} -${hunk.removedLines}）',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -728,7 +728,7 @@ class _SwipeHunkCard extends StatelessWidget {
                       Icon(Icons.check_circle, size: 16, color: semantic.success)
                     else ...[
                       IconButton(
-                        tooltip: 'Keep hunk',
+                        tooltip: '保留此块',
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
                           width: 28,
@@ -743,7 +743,7 @@ class _SwipeHunkCard extends StatelessWidget {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Revert hunk',
+                        tooltip: '还原此块',
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
                           width: 28,
@@ -773,7 +773,7 @@ class _SwipeHunkCard extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          '… ${hunk.lines.length - 40} more lines',
+                          '… 还有 ${hunk.lines.length - 40} 行',
                           style: theme.textTheme.labelSmall,
                         ),
                       ),

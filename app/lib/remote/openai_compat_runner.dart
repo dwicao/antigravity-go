@@ -649,7 +649,7 @@ class OpenAiCompatRunner {
           if (!profile.isSafeMcpTransport) {
             yield const AgyErrorEvent(
               message:
-                  'Blocked insecure remote HTTP MCP URL. Use https:// for remote hosts or http://127.0.0.1 for local Dextop.',
+                  '已拦截不安全的远程 HTTP MCP 地址。远程主机请用 https://，本地 Dextop 请用 http://127.0.0.1。',
             );
             return;
           }
@@ -967,7 +967,7 @@ class OpenAiCompatRunner {
             resp = await client.send(req).timeout(const Duration(seconds: 45));
           } catch (e) {
             if (ctrl.cancelled) return;
-            yield AgyErrorEvent(message: 'Network error calling ${profile.name}: $e');
+            yield AgyErrorEvent(message: '调用 ${profile.name} 时网络错误：$e');
             return;
           }
 
@@ -987,7 +987,7 @@ class OpenAiCompatRunner {
               continue;
             }
             yield AgyErrorEvent(
-              message: 'HTTP 400 from ${profile.name}: $errBody',
+              message: '${profile.name} 返回 HTTP 400：$errBody',
               code: 400,
             );
             return;
@@ -996,7 +996,7 @@ class OpenAiCompatRunner {
           if (resp.statusCode < 200 || resp.statusCode >= 300) {
             final errBody = await resp.stream.bytesToString();
             yield AgyErrorEvent(
-              message: 'HTTP ${resp.statusCode} from ${profile.name}: $errBody',
+              message: '${profile.name} 返回 HTTP ${resp.statusCode}：$errBody',
               code: resp.statusCode,
             );
             return;

@@ -49,8 +49,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
 
     final actions = <(String label, String subtitle, IconData icon, VoidCallback run)>[
       (
-        'New Conversation',
-        'Start a fresh agent chat in the active project',
+        '新对话',
+        '在当前项目里开始一个新的智能体对话',
         Icons.add_comment_outlined,
         () {
           Navigator.of(context).pop();
@@ -58,8 +58,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Stats & Spend Analytics',
-        'View cumulative USD spend, tokens, requests & per-model breakdown',
+        '统计与花费分析',
+        '查看累计美元花费、令牌、请求数与各模型明细',
         Icons.bar_chart_rounded,
         () {
           Navigator.of(context).pop();
@@ -69,8 +69,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Chat Backup & Restore',
-        'Backup all or selected chats (.json.gz / .md) & restore from file',
+        '聊天备份与恢复',
+        '备份全部或选定会话（.json.gz / .md），并支持从文件恢复',
         Icons.backup_outlined,
         () {
           Navigator.of(context).pop();
@@ -80,8 +80,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Usage Limits & Quotas',
-        'View 5h, Weekly, Gemini Argon/Pro/Flash, Claude & GPT quotas',
+        '用量与配额',
+        '查看 5 小时、每周，以及 Gemini Argon/Pro/Flash、Claude、GPT 配额',
         Icons.speed_rounded,
         () {
           Navigator.of(context).pop();
@@ -91,8 +91,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Harness Engineering Dashboard',
-        'Context budget, loop breaker, /rewind checkpoints & feature ledger',
+        'Harness 工程面板',
+        '上下文预算、循环熔断、/rewind 检查点与功能账本',
         Icons.engineering_outlined,
         () {
           Navigator.of(context).pop();
@@ -102,8 +102,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Recursive Self-Improvement (/rsi)',
-        'Bounded propose → CI watch → APK release evolutionary loop',
+        '递归自我改进（/rsi）',
+        '有界的「提案 → 观察 CI → 发布 APK」演化循环',
         Icons.autorenew_rounded,
         () {
           Navigator.of(context).pop();
@@ -111,8 +111,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Antigravity CLI & Subcommands',
-        'Run agy mcp, plugin, agent, remote-control, models & flags',
+        'Antigravity CLI 与子命令',
+        '运行 agy mcp、plugin、agent、remote-control、models 及各类开关',
         Icons.terminal,
         () {
           Navigator.of(context).pop();
@@ -122,8 +122,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Check for App Updates',
-        'Download APK update with live progress, data usage & cancel',
+        '检查 App 更新',
+        '下载 APK 更新，实时显示进度与流量，可随时取消',
         Icons.system_update_alt,
         () {
           Navigator.of(context).pop();
@@ -131,8 +131,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Open Side Panel: Files',
-        'Browse workspace files & storage',
+        '打开侧边栏：文件',
+        '浏览工作区文件与存储',
         Icons.folder_outlined,
         () {
           Navigator.of(context).pop();
@@ -140,14 +140,14 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
                 const SidePanelTab(
                   id: 'files',
                   kind: SidePanelTabKind.files,
-                  title: 'Files',
+                  title: '文件',
                 ),
               );
         },
       ),
       (
-        'Open Files Changed (GitHub Diff Viewer)',
-        'Inspect changed files, red/green diffs, Split/Unified & commit/push',
+        '打开改动文件（GitHub 差异查看器）',
+        '查看改动文件、红绿差异、分栏/统一视图，以及提交/推送',
         Icons.difference_outlined,
         () {
           final nav = Navigator.of(context);
@@ -160,8 +160,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Open Side Panel: Terminal',
-        'Launch integrated terminal tab',
+        '打开侧边栏：终端',
+        '打开内置终端标签页',
         Icons.terminal,
         () {
           Navigator.of(context).pop();
@@ -169,14 +169,14 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
                 const SidePanelTab(
                   id: 'terminal',
                   kind: SidePanelTabKind.terminal,
-                  title: 'Terminal',
+                  title: '终端',
                 ),
               );
         },
       ),
       (
-        'Open Side Panel: Built-in Browser',
-        'Browse antigravity.google.com or localhost previews',
+        '打开侧边栏：内置浏览器',
+        '浏览 antigravity.google.com 或本地预览',
         Icons.public,
         () {
           Navigator.of(context).pop();
@@ -184,14 +184,14 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
                 const SidePanelTab(
                   id: 'browser',
                   kind: SidePanelTabKind.browser,
-                  title: 'Browser',
+                  title: '浏览器',
                 ),
               );
         },
       ),
       (
-        'Open Side Panel: Web Preview + Console',
-        'Preview localhost / HTML apps with live console error capture',
+        '打开侧边栏：网页预览 + 控制台',
+        '预览 localhost / HTML 应用并实时捕获控制台错误',
         Icons.web_asset_outlined,
         () {
           Navigator.of(context).pop();
@@ -199,14 +199,14 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
                 const SidePanelTab(
                   id: 'preview',
                   kind: SidePanelTabKind.preview,
-                  title: 'Preview',
+                  title: '预览',
                 ),
               );
         },
       ),
       (
         'Automations',
-        'Scheduled & one-click agent tasks',
+        '定时与一键智能体任务',
         Icons.schedule_rounded,
         () {
           Navigator.of(context).pop();
@@ -216,8 +216,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Customizations (Rules, AGENTS.md, SKILL.md, MCP)',
-        'Edit GEMINI.md, AGENTS.md, SKILL.md & MCP servers',
+        '自定义项（规则、AGENTS.md、SKILL.md、MCP）',
+        '编辑 GEMINI.md、AGENTS.md、SKILL.md 与 MCP 服务器',
         Icons.extension_outlined,
         () {
           Navigator.of(context).pop();
@@ -227,8 +227,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'SSH Remote Workstations',
-        'Connect to Linux/macOS/Windows over SSH',
+        'SSH 远程工作站',
+        '通过 SSH 连接 Linux/macOS/Windows',
         Icons.dns_outlined,
         () {
           Navigator.of(context).pop();
@@ -238,8 +238,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Phone Control & SafetyGate',
-        'Configure Android Accessibility automation',
+        '手机操控与 SafetyGate',
+        '配置 Android 无障碍自动化',
         Icons.touch_app_outlined,
         () {
           Navigator.of(context).pop();
@@ -249,8 +249,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Search All Conversations',
-        'Full-text search across every chat transcript and folder',
+        '搜索全部会话',
+        '在所有聊天记录与文件夹中全文搜索',
         Icons.manage_search,
         () {
           Navigator.of(context).pop();
@@ -260,8 +260,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Replay & Export Active Chat',
-        'Step-by-step playback, Markdown/JSON export & Android share',
+        '回放并导出当前对话',
+        '逐步回放、导出 Markdown/JSON 并分享到 Android',
         Icons.play_circle_outline,
         () {
           final active = ref.read(sessionsProvider).activeSession;
@@ -276,8 +276,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Background Keep-Alive Guide',
-        'Check battery optimization & OEM background settings',
+        '后台保活指南',
+        '检查电池优化与各厂商后台设置',
         Icons.battery_saver_rounded,
         () {
           Navigator.of(context).pop();
@@ -289,8 +289,8 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
         },
       ),
       (
-        'Diagnostics Bundle Export',
-        'Build & export redacted device/runtime report',
+        '导出诊断包',
+        '生成并导出已脱敏的设备/运行时报告',
         Icons.bug_report_outlined,
         () {
           Navigator.of(context).pop();
@@ -301,7 +301,7 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
       ),
       (
         'Settings',
-        'Permissions, presets, themes & updates',
+        '权限、预设、主题与更新',
         Icons.settings_outlined,
         () {
           Navigator.of(context).pop();
@@ -346,7 +346,7 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
                 autofocus: true,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: const InputDecoration(
-                  hintText: 'Search conversations, projects, or commands…',
+                  hintText: '搜索对话、项目或命令…',
                   prefixIcon: Icon(Icons.search),
                 ),
               ),
@@ -368,7 +368,7 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
                     const Padding(
                       padding: EdgeInsets.fromLTRB(16, 6, 16, 4),
                       child: Text(
-                        'Projects',
+                        '项目',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -379,7 +379,7 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
                         title: Text(p.name),
                         subtitle: Text(
                           p.primaryFolder.isEmpty
-                              ? 'App Workspace'
+                              ? 'App 工作区'
                               : p.primaryFolder,
                         ),
                         onTap: () {
@@ -395,7 +395,7 @@ class _CommandPaletteDialogState extends ConsumerState<CommandPaletteDialog> {
                     const Padding(
                       padding: EdgeInsets.fromLTRB(16, 6, 16, 4),
                       child: Text(
-                        'Conversations',
+                        '对话',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),

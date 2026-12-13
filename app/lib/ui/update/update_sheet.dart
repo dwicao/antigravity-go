@@ -35,16 +35,16 @@ class UpdateSheet extends ConsumerWidget {
         : null;
 
     final phaseLabel = switch (update.phase) {
-      UpdateTransferPhase.downloading => 'Downloading APK…',
-      UpdateTransferPhase.verifying => 'Verifying SHA-256 checksum…',
-      UpdateTransferPhase.installing => 'Launching Android installer…',
-      UpdateTransferPhase.cancelled => 'Download cancelled',
-      UpdateTransferPhase.failed => 'Update failed',
+      UpdateTransferPhase.downloading => '正在下载 APK…',
+      UpdateTransferPhase.verifying => '正在校验 SHA-256…',
+      UpdateTransferPhase.installing => '正在启动 Android 安装器…',
+      UpdateTransferPhase.cancelled => '下载已取消',
+      UpdateTransferPhase.failed => '更新失败',
       UpdateTransferPhase.idle => release == null
-          ? 'Installed v${update.currentVersion}'
+          ? '已安装 v${update.currentVersion}'
           : update.hasNewerVersion
-              ? 'Update available: ${release.tagName} (installed v${update.currentVersion})'
-              : 'Already on latest version (v${update.currentVersion})',
+              ? '有可用更新：${release.tagName}（当前 v${update.currentVersion}）'
+              : '已是最新版本（v${update.currentVersion}）',
     };
 
     return SafeArea(
@@ -65,7 +65,7 @@ class UpdateSheet extends ConsumerWidget {
                   child: Text(
                     release != null
                         ? 'Antigravity Go ${release.tagName}'
-                        : 'App Update',
+                        : 'App 更新',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -79,7 +79,7 @@ class UpdateSheet extends ConsumerWidget {
                   )
                 else
                   IconButton(
-                    tooltip: 'Check again',
+                    tooltip: '重新检查',
                     onPressed: notifier.checkForUpdates,
                     icon: const Icon(Icons.refresh, size: 18),
                   ),
@@ -122,7 +122,7 @@ class UpdateSheet extends ConsumerWidget {
                           child: Text(
                             total != null
                                 ? '${formatUpdateBytes(update.receivedBytes)} / ${formatUpdateBytes(total)}'
-                                : '${formatUpdateBytes(update.receivedBytes)} downloaded',
+                                : '已下载 ${formatUpdateBytes(update.receivedBytes)}',
                             style: theme.textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
@@ -141,7 +141,7 @@ class UpdateSheet extends ConsumerWidget {
                     if (update.speedBps > 0) ...[
                       const SizedBox(height: 2),
                       Text(
-                        'Speed: ${formatUpdateBytes(update.speedBps)}/s',
+                        '速度：${formatUpdateBytes(update.speedBps)}/s',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: semantic.textTertiary,
                         ),
@@ -159,7 +159,7 @@ class UpdateSheet extends ConsumerWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Total data used for updates: ${formatUpdateBytes(update.totalDataUsedBytes)}',
+                          '更新累计流量：${formatUpdateBytes(update.totalDataUsedBytes)}',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: semantic.textSecondary,
                           ),
@@ -173,7 +173,7 @@ class UpdateSheet extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            'Allow "Install unknown apps" permission before installing APK.',
+                            '安装 APK 前请先允许“安装未知应用”权限。',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.tertiary,
                             ),
@@ -186,7 +186,7 @@ class UpdateSheet extends ConsumerWidget {
                                 .openInstallUnknownAppsSettings();
                             await notifier.refreshInstallPermission();
                           },
-                          child: const Text('Grant'),
+                          child: const Text('授权'),
                         ),
                       ],
                     ),
@@ -207,7 +207,7 @@ class UpdateSheet extends ConsumerWidget {
             if (release?.notes != null && release!.notes!.trim().isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                'Release Notes (${release.tagName})',
+                '更新说明（${release.tagName}）',
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: semantic.textSecondary,
                   fontWeight: FontWeight.w700,
@@ -240,7 +240,7 @@ class UpdateSheet extends ConsumerWidget {
                     child: OutlinedButton.icon(
                       onPressed: notifier.cancelUpdate,
                       icon: const Icon(Icons.close),
-                      label: const Text('Cancel Update'),
+                      label: const Text('取消更新'),
                     ),
                   )
                 else ...[
@@ -257,9 +257,9 @@ class UpdateSheet extends ConsumerWidget {
                                               UpdateTransferPhase.cancelled ||
                                           update.phase ==
                                               UpdateTransferPhase.failed
-                                      ? 'Retry ${release.tagName}'
-                                      : 'Download & Install ${release.tagName}')
-                                  : 'No APK available',
+                                      ? '重试 ${release.tagName}'
+                                      : '下载并安装 ${release.tagName}')
+                                  : '没有可用的 APK',
                             ),
                           )
                         : OutlinedButton.icon(
@@ -267,7 +267,7 @@ class UpdateSheet extends ConsumerWidget {
                                 ? notifier.startUpdate
                                 : null,
                             icon: const Icon(Icons.check_circle_outline),
-                            label: Text('Up to date · Reinstall ${release.tagName}'),
+                            label: Text('已是最新 · 重新安装 ${release.tagName}'),
                           ),
                   ),
                   if (release != null) ...[
@@ -276,7 +276,7 @@ class UpdateSheet extends ConsumerWidget {
                       onPressed: () => launchUrl(
                         Uri.parse(release.changelogUrl ?? release.htmlUrl),
                       ),
-                      child: const Text('Changelog'),
+                      child: const Text('更新日志'),
                     ),
                   ],
                 ],

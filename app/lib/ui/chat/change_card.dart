@@ -72,7 +72,7 @@ class ChangeCard extends StatelessWidget {
                 onLongPress: () {
                   Clipboard.setData(ClipboardData(text: file.path));
                   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    SnackBar(content: Text('Copied ${file.path}')),
+                    SnackBar(content: Text('已复制 ${file.path}')),
                   );
                 },
                 child: Padding(
@@ -120,7 +120,7 @@ class ChangeCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       if (file.deleted && file.added == 0 && file.removed == 0)
                         Text(
-                          'deleted',
+                          '已删除',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: semantic.danger,
                             fontWeight: FontWeight.w600,
@@ -130,7 +130,7 @@ class ChangeCard extends StatelessWidget {
                           file.added == 0 &&
                           file.removed == 0)
                         Text(
-                          'new',
+                          '新增',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: semantic.success,
                             fontWeight: FontWeight.w600,
@@ -156,7 +156,7 @@ class ChangeCard extends StatelessWidget {
                       MaterialPageRoute<void>(
                         builder: (_) => DiffReviewPage(
                           initialFiles: files,
-                          title: title ?? '${files.length} Files Changed',
+                          title: title ?? '${files.length} 个文件有改动',
                         ),
                       ),
                     );
@@ -168,7 +168,7 @@ class ChangeCard extends StatelessWidget {
                   child: Row(
                     children: [
                       Text(
-                        'View Diff (${files.length} file${files.length == 1 ? '' : 's'})',
+                        '查看改动（${files.length} 个文件）',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w600,
@@ -177,7 +177,7 @@ class ChangeCard extends StatelessWidget {
                       const Spacer(),
                       if (hiddenCount > 0)
                         Text(
-                          '+$hiddenCount more',
+                          '还有 $hiddenCount 条',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: semantic.textTertiary,
                           ),
@@ -200,7 +200,7 @@ class ChangeCard extends StatelessWidget {
                     MaterialPageRoute<void>(
                       builder: (_) => DiffReviewPage(
                         initialFiles: files,
-                        title: title ?? '${files.length} Files Changed',
+                        title: title ?? '${files.length} 个文件有改动',
                       ),
                     ),
                   );
@@ -211,7 +211,7 @@ class ChangeCard extends StatelessWidget {
                   child: Row(
                     children: [
                       Text(
-                        'View Diff',
+                        '查看差异',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w600,
@@ -305,10 +305,10 @@ class ChangeCard extends StatelessWidget {
               else
                 Text(
                   file.deleted
-                      ? 'Deleted file (+${file.added} -${file.removed})'
+                      ? '已删除文件（+${file.added} -${file.removed}）'
                       : file.created
-                          ? 'Created file (+${file.added} lines)'
-                          : 'Modified (+${file.added} -${file.removed})',
+                          ? '新建文件（+${file.added} 行）'
+                          : '已修改（+${file.added} -${file.removed}）',
                 ),
               if (onOpenDiff != null) ...[
                 const SizedBox(height: 12),
@@ -318,7 +318,7 @@ class ChangeCard extends StatelessWidget {
                     onOpenDiff!();
                   },
                   icon: const Icon(Icons.difference_outlined, size: 18),
-                  label: const Text('Open Git Review'),
+                  label: const Text('打开 Git 审查'),
                 ),
               ],
             ],

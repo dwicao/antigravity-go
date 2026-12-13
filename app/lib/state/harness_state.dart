@@ -292,10 +292,10 @@ final contextBudgetProvider = Provider<HarnessContextSnapshot>((ref) {
         needsWarning: needsWarning,
         shouldCompact: shouldCompact,
         statusLabel: shouldCompact
-            ? 'High — compact recommended'
+            ? '偏高 —— 建议压缩'
             : needsWarning
-                ? 'Warming — watch context'
-                : 'Healthy',
+                ? '升温中 —— 留意上下文'
+                : '健康',
         compactedMessages: compactedCount,
         activeMessages: activeMessages.length,
         compactAtTokens: compactAt,

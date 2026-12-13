@@ -230,14 +230,14 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                 child: Row(
                   children: [
                     Text(
-                      'Changed Files (${visible.length})',
+                      '改动的文件（${visible.length}）',
                       style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                     ),
                     const Spacer(),
                     Text(
-                      '${_viewedFiles.length}/${_items.length} viewed',
+                      '已查看 ${_viewedFiles.length}/${_items.length}',
                       style: Theme.of(ctx).textTheme.labelSmall,
                     ),
                   ],
@@ -350,8 +350,8 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                           ),
                           padding: EdgeInsets.zero,
                           tooltip: _showFileTree
-                              ? 'Hide file tree'
-                              : 'Show file tree',
+                              ? '隐藏文件树'
+                              : '显示文件树',
                           onPressed: () =>
                               setState(() => _showFileTree = !_showFileTree),
                           icon: Icon(
@@ -376,13 +376,13 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                               : () => _showJumpToFileSheet(filtered),
                           icon: const Icon(Icons.folder_open_outlined, size: 15),
                           label: Text(
-                            '${_items.length} file${_items.length == 1 ? '' : 's'}',
+                            '${_items.length} 个文件',
                             style: const TextStyle(fontSize: 12),
                           ),
                         )
                       else
                         Text(
-                          '${_items.length} file${_items.length == 1 ? '' : 's'} changed',
+                          '${_items.length} 个文件有改动',
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -415,11 +415,11 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                         segments: const [
                           ButtonSegment(
                             value: false,
-                            label: Text('Unified', style: TextStyle(fontSize: 11)),
+                            label: Text('合并视图', style: TextStyle(fontSize: 11)),
                           ),
                           ButtonSegment(
                             value: true,
-                            label: Text('Split', style: TextStyle(fontSize: 11)),
+                            label: Text('分屏', style: TextStyle(fontSize: 11)),
                           ),
                         ],
                         selected: {_splitMode},
@@ -433,7 +433,7 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                           height: 30,
                         ),
                         padding: EdgeInsets.zero,
-                        tooltip: allCollapsed ? 'Expand all' : 'Collapse all',
+                        tooltip: allCollapsed ? '全部展开' : '全部收起',
                         onPressed: filtered.isEmpty
                             ? null
                             : () {
@@ -467,7 +467,7 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                             style: const TextStyle(fontSize: 12),
                             decoration: InputDecoration(
                               isDense: true,
-                              hintText: 'Filter changed files…',
+                              hintText: '筛选变更文件…',
                               prefixIcon: const Icon(Icons.search, size: 15),
                               suffixIcon: _query.isNotEmpty
                                   ? IconButton(
@@ -492,7 +492,7 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '${_viewedFiles.length}/${_items.length} viewed',
+                        '已查看 ${_viewedFiles.length}/${_items.length}',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: semantic.textSecondary,
                         ),
@@ -546,8 +546,8 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                         padding: const EdgeInsets.all(20),
                         child: Text(
                           _items.isEmpty
-                              ? 'No file changes to display.'
-                              : 'No files match the active filter.',
+                              ? '没有可显示的改动。'
+                              : '没有文件匹配当前筛选。',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: semantic.textSecondary,
                           ),
@@ -649,7 +649,7 @@ class _GitHubDiffViewerState extends State<GitHubDiffViewer> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
                       child: Text(
-                        'Files (${filtered.length})',
+                        '文件（${filtered.length}）',
                         style: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -733,7 +733,7 @@ class GitHubDiffPage extends StatelessWidget {
     super.key,
     required this.files,
     this.unifiedDiff = '',
-    this.title = 'Files Changed',
+    this.title = '改动的文件',
     this.branch,
     this.initialFocusPath,
   });
@@ -939,7 +939,7 @@ class _GitHubDiffFileCard extends StatelessWidget {
                     removed: item.removedCount,
                   ),
                   IconButton(
-                    tooltip: 'Copy path',
+                    tooltip: '复制路径',
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints.tightFor(
                       width: 28,
@@ -949,13 +949,13 @@ class _GitHubDiffFileCard extends StatelessWidget {
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: item.path));
                       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                        SnackBar(content: Text('Copied ${item.path}')),
+                        SnackBar(content: Text('已复制 ${item.path}')),
                       );
                     },
                     icon: const Icon(Icons.copy_rounded, size: 14),
                   ),
                   Tooltip(
-                    message: 'Mark file as viewed',
+                    message: '标记文件为已查看',
                     child: InkWell(
                       onTap: () => onToggleViewed(!viewed),
                       borderRadius: BorderRadius.circular(6),
@@ -980,7 +980,7 @@ class _GitHubDiffFileCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 3),
                             Text(
-                              'Viewed',
+                              '已查看',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 fontSize: 10.5,
                               ),
@@ -1001,10 +1001,10 @@ class _GitHubDiffFileCard extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: Text(
                   item.isDeleted
-                      ? 'Deleted file (−${item.removedCount} lines)'
+                      ? '已删除文件（−${item.removedCount} 行）'
                       : item.isAdded
-                          ? 'New file (+${item.addedCount} lines)'
-                          : 'No textual patch hunks available.',
+                          ? '新文件（+${item.addedCount} 行）'
+                          : '没有可用的文本差异块。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: semantic.textSecondary,
                   ),
@@ -1124,7 +1124,7 @@ class _UnifiedHunksView extends StatelessWidget {
                                       vertical: 1,
                                     ),
                                     child: Text(
-                                      'Revert hunk',
+                                      '还原此块',
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         color: semantic.danger,
@@ -1321,7 +1321,7 @@ class _SplitHunksView extends StatelessWidget {
                               InkWell(
                                 onTap: () => onRevertHunk!(hunk),
                                 child: Text(
-                                  'Revert hunk',
+                                  '还原此块',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     color: semantic.danger,

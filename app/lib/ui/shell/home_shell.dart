@@ -82,7 +82,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
             .setModel(task.modelTier.modelId);
         await ref
             .read(sessionsProvider.notifier)
-            .createSession(title: 'Auto: ${task.name}');
+            .createSession(title: '自动：${task.name}');
         await ref.read(chatProvider.notifier).sendPrompt(task.prompt);
       };
     });
@@ -138,7 +138,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
               const SidePanelTab(
                 id: 'terminal',
                 kind: SidePanelTabKind.terminal,
-                title: 'Terminal',
+                title: '终端',
               ),
             );
       case 'phone':
@@ -176,8 +176,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
           final activeTitle =
               ref.read(sessionsProvider).activeSession?.title ?? 'Antigravity Go';
           PhoneBridge.instance.postNotification(
-            title: 'Reply finished',
-            message: '$activeTitle completed its turn.',
+            title: '回复完成',
+            message: '$activeTitle 已完成本回合。',
             tag: 'agy_turn_complete',
           );
         }
@@ -199,7 +199,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
         PhoneBridge.instance.postSubagentNotification(
           subagentId: 'active_turn',
           title:
-              '${activeNext.length} subagent${activeNext.length == 1 ? '' : 's'} active',
+              '${activeNext.length} 个子智能体运行中',
           message: roles,
           turnId: turnId,
         );
@@ -252,7 +252,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
           requestId: next.requestId.toString(),
           allowOptionId: allowOpt.optionId,
           denyOptionId: denyOpt.optionId,
-          title: 'Approval needed (${next.toolName})',
+          title: '需要审批（${next.toolName}）',
           message: detail,
         );
       }

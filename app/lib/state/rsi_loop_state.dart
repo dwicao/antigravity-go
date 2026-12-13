@@ -264,7 +264,7 @@ class RsiLoopNotifier extends Notifier<RsiLoopState> {
         RsiArchiveEntry(
           generation: wasGen > 0 ? wasGen : 1,
           status: 'stopped',
-          summary: 'Stopped by user during ${state.phase.label}.',
+          summary: '用户在 ${state.phase.label} 阶段手动停止。',
           version: state.activeTargetVersion,
           commitSha: state.activeTargetSha,
           ciRunId: state.activeCiRunId,
@@ -276,14 +276,14 @@ class RsiLoopNotifier extends Notifier<RsiLoopState> {
     if (!ref.mounted || _loopEpoch != epoch) return;
     state = state.copyWith(
       phase: RsiPhase.stopped,
-      statusDetail: 'RSI loop stopped.',
+      statusDetail: 'RSI 循环已停止。',
       clearActiveWatchId: true,
       clearLastError: true,
     );
     if (cancelStreamingTurn && sid != null && sid.isNotEmpty) {
       await ref.read(chatProvider.notifier).stopStreaming(sessionId: sid);
     }
-    await _postFeedback('**RSI Loop stopped** (generation $wasGen).', sessionId: sid);
+    await _postFeedback('**RSI 循环已停止**（第 $wasGen 代）。', sessionId: sid);
   }
 
   Future<RsiProjectProfile> _probeProfile(String cwd) async {
@@ -339,7 +339,7 @@ done
     final cleanCwd = cwd.trim();
     if (cleanCwd.isEmpty) {
       await _postFeedback(
-        'Cannot start `/rsi`: no active workspace folder selected.',
+        '无法启动 `/rsi`：还没有选择工作区目录。',
         sessionId: sessionId,
       );
       return false;
@@ -362,11 +362,11 @@ done
         sessionId: sessionId,
         cwd: cleanCwd,
         config: normalizedConfig,
-        lastError: 'Active workspace is not a Git repository.',
-        statusDetail: 'Requires a Git repository.',
+        lastError: '当前工作区不是 Git 仓库。',
+        statusDetail: '需要 Git 仓库。',
       );
       await _postFeedback(
-        'Cannot start `/rsi`: `$cleanCwd` is not a Git repository.',
+        '无法启动 `/rsi`：`$cleanCwd` 不是 Git 仓库。',
         sessionId: sessionId,
       );
       return false;
@@ -418,7 +418,7 @@ done
       clearActiveTargetSha: true,
       clearActiveCiRunId: true,
       clearActiveReleaseRunId: true,
-      statusDetail: 'Gen $gen/$maxGen · Proposing v$nextVersion…',
+      statusDetail: '第 $gen/$maxGen 代 · 正在提议 v$nextVersion…',
     );
 
     final prompt = RsiPromptBuilder.buildProposerPrompt(
@@ -447,7 +447,7 @@ done
     final branch = state.profile.branch;
 
     if (hasError) {
-      final msg = (errorText ?? 'Agent turn failed.').trim();
+      final msg = (errorText ?? '智能体回合失败。').trim();
       await _failLoop(
         epoch: epoch,
         status: 'error',
@@ -493,14 +493,14 @@ done
         RsiArchiveEntry(
           generation: state.currentGeneration,
           status: 'no_changes',
-          summary: _lastProposedSummary ?? 'No code changes committed.',
+          summary: _lastProposedSummary ?? '没有提交任何代码改动。',
           timestamp: DateTime.now().toUtc(),
         ),
       );
       if (!ref.mounted || _loopEpoch != epoch) return;
       state = state.copyWith(
         phase: RsiPhase.completed,
-        statusDetail: 'Stopped: proposer produced no new commits.',
+        statusDetail: '已停止：提案阶段没有产生新的提交。',
       );
       await _postFeedback(
         '**RSI Loop finished** at Gen ${state.currentGeneration}: no new changes were committed.',
@@ -523,8 +523,8 @@ done
         await _failLoop(
           epoch: epoch,
           status: 'error',
-          summary: 'Invalid branch name: $branch',
-          userMessage: '**RSI Loop halted**: invalid branch name `$branch`.',
+          summary: '分支名无效：$branch',
+          userMessage: '**RSI 循环已中止**：分支名 `$branch` 无效。',
         );
         return;
       }
@@ -545,9 +545,9 @@ done
           await _failLoop(
             epoch: epoch,
             status: 'error',
-            summary: 'Failed to push $branch ($headSha): $pushOut',
+            summary: '推送 $branch（$headSha）失败：$pushOut',
             userMessage:
-                '**RSI Loop halted**: failed to push `$branch`:\n```\n$pushOut\n```',
+                '**RSI 循环已中止**：推送 `$branch` 失败：\n```\n$pushOut\n```',
           );
           return;
         }
@@ -617,7 +617,7 @@ done
       if (exitCode != 0) {
         await _handleVerificationFailure(
           epoch: epoch,
-          sourceLabel: 'Local verification (`$verifyCmd`)',
+          sourceLabel: '本地验证（`$verifyCmd`）',
           failedLog: tail,
           runId: null,
         );
@@ -759,7 +759,7 @@ fi
           generation: state.currentGeneration,
           status: status,
           summary: _lastProposedSummary ??
-              (usedRemoteCi ? 'CI passed.' : 'Verified locally.'),
+              (usedRemoteCi ? 'CI 已通过。' : '已在本地验证。'),
           version: state.activeTargetVersion,
           commitSha: state.activeTargetSha,
           ciRunId: ciRunId,
@@ -784,7 +784,7 @@ fi
       await _failLoop(
         epoch: epoch,
         status: 'error',
-        summary: 'Invalid tag or commit SHA for release: $tag ($targetSha)',
+        summary: '发布用的 tag 或 commit SHA 无效：$tag（$targetSha）',
         userMessage:
             '**RSI Loop halted** at Gen ${state.currentGeneration}: invalid release tag/SHA.',
       );
@@ -810,7 +810,7 @@ fi
       await _failLoop(
         epoch: epoch,
         status: 'error',
-        summary: 'Verification passed, but failed pushing tag $tag: $pushTagOut',
+        summary: '验证已通过，但推送 tag $tag 失败：$pushTagOut',
         userMessage:
             '**RSI Loop halted** at Gen ${state.currentGeneration}: pushing tag `$tag` failed:\n```\n$pushTagOut\n```',
       );
@@ -882,7 +882,7 @@ fi
       await _failLoop(
         epoch: epoch,
         status: 'error',
-        summary: 'Release workflow failed ($relRunId) for $tag',
+        summary: '$tag 的发布流程失败（$relRunId）',
         userMessage:
             '**RSI Loop halted** at Gen ${state.currentGeneration}: Release workflow `$relRunId` failed for `$tag`.',
       );
@@ -919,7 +919,7 @@ fi
       RsiArchiveEntry(
         generation: state.currentGeneration,
         status: 'released',
-        summary: _lastProposedSummary ?? 'Released $tag',
+        summary: _lastProposedSummary ?? '已发布 $tag',
         version: version,
         tag: tag,
         commitSha: state.activeTargetSha,

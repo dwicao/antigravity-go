@@ -597,7 +597,7 @@ class SshAgyRunner {
       } else if (exitCode != 0 && !yieldedTurnResult) {
         final detail = errText.isNotEmpty ? ': $errText' : '';
         yield AgyErrorEvent(
-          message: 'Remote agy exited with code $exitCode$detail',
+          message: '远程 agy 退出，代码 $exitCode$detail',
           code: exitCode,
         );
       }

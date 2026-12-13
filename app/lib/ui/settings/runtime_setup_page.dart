@@ -47,7 +47,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
       _diag!.forEach((k, v) => buf.writeln('$k: $v'));
     }
     if (logs.isNotEmpty) {
-      buf.writeln('\n--- Runtime Logs ---');
+      buf.writeln('\n--- 运行时日志 ---');
       for (final l in logs) {
         buf.writeln(l);
       }
@@ -61,7 +61,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Runtime logs copied')));
+      ..showSnackBar(const SnackBar(content: Text('运行时日志已复制')));
   }
 
   Future<void> _saveLogs(RuntimeStatus status, List<String> logs) async {
@@ -76,13 +76,13 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(content: Text('Saved logs to ${out.path}')),
+            SnackBar(content: Text('日志已保存到 ${out.path}')),
           );
         return;
       }
     } catch (_) {}
     await SharePlus.instance.share(
-      ShareParams(text: report, subject: 'Antigravity Go Runtime Logs'),
+      ShareParams(text: report, subject: 'Antigravity Go 运行时日志'),
     );
   }
 
@@ -95,10 +95,10 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('On-Device Antigravity Runtime'),
+        title: const Text('本机 Antigravity 运行时'),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: '刷新',
             onPressed: () => ref.read(runtimeProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh),
           ),
@@ -128,7 +128,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Status: ${status.phase.name.toUpperCase()}',
+                          '状态：${status.phase.name.toUpperCase()}',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -154,13 +154,13 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
                   if (status.binaryPath != null) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Binary: ${status.binaryPath}',
+                      '可执行文件：${status.binaryPath}',
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
                   if (status.workspaceRoot != null) ...[
                     Text(
-                      'Workspace: ${status.workspaceRoot}',
+                      '工作区：${status.workspaceRoot}',
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -177,7 +177,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
                                 .installAndStart(),
                         icon: const Icon(Icons.download),
                         label: Text(
-                          status.isReady ? 'Reinstall / Start' : 'Install & Start',
+                          status.isReady ? '重新安装 / 启动' : '安装并启动',
                         ),
                       ),
                       if (status.phase == RuntimePhase.running)
@@ -186,7 +186,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
                               ? null
                               : () => ref.read(runtimeProvider.notifier).stop(),
                           icon: const Icon(Icons.stop),
-                          label: const Text('Stop Service'),
+                          label: const Text('停止服务'),
                         )
                       else if (status.isReady)
                         OutlinedButton.icon(
@@ -195,23 +195,23 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
                               : () =>
                                   ref.read(runtimeProvider.notifier).start(),
                           icon: const Icon(Icons.play_arrow),
-                          label: const Text('Start Service'),
+                          label: const Text('启动服务'),
                         ),
                       TextButton.icon(
                         onPressed: runtime.busy
                             ? null
                             : () => ref.read(runtimeProvider.notifier).reset(),
                         icon: const Icon(Icons.restart_alt),
-                        label: const Text('Reset Runtime'),
+                        label: const Text('重置运行时'),
                       ),
                     ],
                   ),
                   const Divider(height: 24),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Safe Mode'),
+                    title: const Text('安全模式'),
                     subtitle: const Text(
-                      'Starts agy without plugins, MCP servers, or phone control',
+                      '启动 agy 时不加载插件、MCP 服务器与手机操控',
                     ),
                     value: status.safeMode,
                     onChanged: (v) =>
@@ -223,8 +223,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
                     icon: const Icon(Icons.health_and_safety_outlined, size: 18),
                     label: Text(
                       _probing
-                          ? 'Checking bash, busybox & /sdcard…'
-                          : 'Run Shell & Storage Self-Test',
+                          ? '正在检查 bash、busybox 与 /sdcard…'
+                          : '运行 Shell 与存储自检',
                     ),
                   ),
                   if (_diag != null && _diag!.isNotEmpty) ...[
@@ -238,16 +238,16 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
                         border: Border.all(color: semantic.codeWellBorder),
                       ),
                       child: SelectableText(
-                        'agy ready: ${_diag!['agyExists']}\n'
-                        'bash ready: ${_diag!['bashExecutable']} | healthy: ${_diag!['bashHealthy']} (${_diag!['bashPath']})\n'
-                        'busybox bundled: ${_diag!['busyboxExecutable']} | healthy: ${_diag!['busyboxHealthy']}\n'
-                        'All Files Access: ${_diag!['allFilesAccess']}\n'
-                        'Battery Exempt: ${_diag!['batteryOptimizationExempt']}\n'
-                        'Safe State: ${_diag!['safeState']} | Network Blocked: ${_diag!['networkBlocked']}\n'
-                        'TMPDIR: ${_diag!['tmpDir']}\n'
-                        '${_diag!['lastFailure'] != null ? 'Last Failure: ${_diag!['lastFailure']}\n' : ''}'
-                        'Tools:\n${_diag!['shellProbe']}\n\n'
-                        '/sdcard/Download:\n${_diag!['downloadProbe']}',
+                        'agy 就绪：${_diag!['agyExists']}\n'
+                        'bash 就绪：${_diag!['bashExecutable']} | 健康：${_diag!['bashHealthy']}（${_diag!['bashPath']}）\n'
+                        '内置 busybox：${_diag!['busyboxExecutable']} | 健康：${_diag!['busyboxHealthy']}\n'
+                        '所有文件访问：${_diag!['allFilesAccess']}\n'
+                        '电池豁免：${_diag!['batteryOptimizationExempt']}\n'
+                        '安全状态：${_diag!['safeState']} | 网络已阻断：${_diag!['networkBlocked']}\n'
+                        'TMPDIR：${_diag!['tmpDir']}\n'
+                        '${_diag!['lastFailure'] != null ? '最近失败：${_diag!['lastFailure']}\n' : ''}'
+                        '工具：\n${_diag!['shellProbe']}\n\n'
+                        '/sdcard/Download：\n${_diag!['downloadProbe']}',
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 11.5,
@@ -265,7 +265,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             children: [
               Expanded(
                 child: Text(
-                  'Runtime Logs',
+                  '运行时日志',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -274,12 +274,12 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
               TextButton.icon(
                 onPressed: () => _copyLogs(status, runtime.logs),
                 icon: const Icon(Icons.copy_rounded, size: 16),
-                label: const Text('Copy Logs'),
+                label: const Text('复制日志'),
               ),
               TextButton.icon(
                 onPressed: () => _saveLogs(status, runtime.logs),
                 icon: const Icon(Icons.save_alt_rounded, size: 16),
-                label: const Text('Save Logs'),
+                label: const Text('保存日志'),
               ),
             ],
           ),
@@ -293,7 +293,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             ),
             child: SelectableText(
               runtime.logs.isEmpty
-                  ? 'No runtime logs yet.'
+                  ? '还没有运行时日志。'
                   : runtime.logs.join('\n'),
               style: TextStyle(
                 fontFamily: 'monospace',
@@ -341,28 +341,28 @@ class _MuseRuntimeCard extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Muse Code CLI ${install.museVersion != null ? '(${install.museVersion})' : ''}',
+                    'Muse Code CLI ${install.museVersion != null ? '（${install.museVersion}）' : ''}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 if (install.installed)
-                  Chip(label: Text('muse ${install.museVersion ?? 'ready'}')),
+                  Chip(label: Text('muse ${install.museVersion ?? '就绪'}')),
               ],
             ),
             const SizedBox(height: 8),
             Text(
               install.installed
-                  ? 'Static `muse` binary verified & executable on this phone. Sign in via Settings → Muse Code Subscription.'
-                  : 'Downloads the official static `muse` binary (~400MB, SHA-256 verified) from Meta so subscription turns run fully on-device. No terminal needed.',
+                  ? '本机静态 `muse` 已校验并可执行。到 设置 → Muse Code 订阅 登录即可。'
+                  : '从 Meta 下载官方静态 `muse`（约 400MB，已校验 SHA-256），订阅回合即可完全在本机运行，无需终端。',
             ),
             if (installing) ...[
               const SizedBox(height: 10),
               LinearProgressIndicator(value: install.progress),
               const SizedBox(height: 4),
               Text(
-                '${install.message} (${(install.progress * 100).toInt()}%)',
+                '${install.message}（${(install.progress * 100).toInt()}%）',
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -376,7 +376,7 @@ class _MuseRuntimeCard extends ConsumerWidget {
             if (install.binaryPath != null && install.installed) ...[
               const SizedBox(height: 8),
               Text(
-                'Binary: ${install.binaryPath}',
+                '可执行文件：${install.binaryPath}',
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -392,7 +392,7 @@ class _MuseRuntimeCard extends ConsumerWidget {
                           ref.read(museInstallProvider.notifier).install(),
                   icon: const Icon(Icons.download),
                   label: Text(
-                    install.installed ? 'Reinstall muse' : 'Install muse',
+                    install.installed ? '重新安装 muse' : '安装 muse',
                   ),
                 ),
                 OutlinedButton.icon(
@@ -401,7 +401,7 @@ class _MuseRuntimeCard extends ConsumerWidget {
                       : () =>
                           ref.read(museInstallProvider.notifier).refresh(),
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Check Status'),
+                  label: const Text('检查状态'),
                 ),
               ],
             ),

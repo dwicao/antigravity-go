@@ -55,7 +55,7 @@ class QuickPanel extends ConsumerWidget {
         padding: const EdgeInsets.all(14),
         children: [
           Text(
-            'Agent Controls',
+            '智能体控制',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -81,7 +81,7 @@ class QuickPanel extends ConsumerWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Usage Limits',
+                          '用量限制',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -100,7 +100,7 @@ class QuickPanel extends ConsumerWidget {
                           onPressed: () => pushPage(const StatsPage()),
                           icon: const Icon(Icons.bar_chart_rounded, size: 15),
                           label: Text(
-                            'Stats · ${ModelPricingCatalog.formatUsd(ref.read(usageProvider.notifier).lifetimeStats.estimatedCostUsd)}',
+                            '统计 · ${ModelPricingCatalog.formatUsd(ref.read(usageProvider.notifier).lifetimeStats.estimatedCostUsd)}',
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -120,12 +120,12 @@ class QuickPanel extends ConsumerWidget {
                               if (usage.overallWeeklyRemainingPct != null)
                                 'Weekly: ${formatQuotaPct(usage.overallWeeklyRemainingPct!)} left (${formatQuotaPct(100.0 - usage.overallWeeklyRemainingPct!)} used${usage.overallWeeklyResetAt != null ? ", Reset in ${formatResetCountdown(usage.overallWeeklyResetAt!)}" : (usage.overallWeeklyResetText != null ? ", Reset in ${usage.overallWeeklyResetText}" : "")})',
                             ].join('\n')
-                          : '5h: ${usage.fiveHourLedgerTokens.totalTokens} tok · Weekly: ${usage.weeklyLedgerTokens.totalTokens} tok',
+                          : '5 小时：${usage.fiveHourLedgerTokens.totalTokens} 令牌 · 每周：${usage.weeklyLedgerTokens.totalTokens} 令牌',
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Gemini Argon · Neon/Carbon · Hydrogen · Claude & GPT',
+                      'Gemini Argon · Neon/Carbon · Hydrogen · Claude 与 GPT',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -141,7 +141,7 @@ class QuickPanel extends ConsumerWidget {
                 ? settings.selectedModelId
                 : AgyModelCatalog.builtIn.first.id,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Reasoning Model'),
+            decoration: const InputDecoration(labelText: '推理模型'),
             items: AgyModelCatalog.builtIn
                 .map(
                   (m) => DropdownMenuItem(
@@ -159,7 +159,7 @@ class QuickPanel extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           if (activeModel.supportsEffort) ...[
-            Text('Reasoning Effort', style: theme.textTheme.labelMedium),
+            Text('思考强度', style: theme.textTheme.labelMedium),
             const SizedBox(height: 6),
             SegmentedButton<String>(
               segments: activeModel.availableEfforts
@@ -184,7 +184,7 @@ class QuickPanel extends ConsumerWidget {
           DropdownButtonFormField<String>(
             value: safeExecModeValue,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Execution Mode'),
+            decoration: const InputDecoration(labelText: '执行模式'),
             items: availableExecModes
                 .map(
                   (m) => DropdownMenuItem(
@@ -201,7 +201,7 @@ class QuickPanel extends ConsumerWidget {
             },
           ),
           const SizedBox(height: 10),
-          Text('Speed Tier', style: theme.textTheme.labelMedium),
+          Text('速度档位', style: theme.textTheme.labelMedium),
           const SizedBox(height: 6),
           SegmentedButton<InferenceSpeedTier>(
             segments: InferenceSpeedTier.values
@@ -218,7 +218,7 @@ class QuickPanel extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           Text(
-            'Harness Tools',
+            'Harness 工具',
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -227,51 +227,51 @@ class QuickPanel extends ConsumerWidget {
           ListTile(
             dense: true,
             leading: const Icon(Icons.memory),
-            title: const Text('On-Device Runtime'),
+            title: const Text('本机运行时'),
             subtitle: Text(runtimePhase.name),
             onTap: () => pushPage(const RuntimeSetupPage()),
           ),
           ListTile(
             dense: true,
             leading: const Icon(Icons.public),
-            title: const Text('Remote Control Web'),
+            title: const Text('远程控制网页'),
             subtitle: const Text('antigravity.google.com'),
             onTap: () => pushPage(const RemoteWebPage()),
           ),
           ListTile(
             dense: true,
             leading: const Icon(Icons.dns_outlined),
-            title: const Text('SSH Workstations'),
-            subtitle: const Text('Drive PC / Mac / Linux'),
+            title: const Text('SSH 工作站'),
+            subtitle: const Text('操控 PC / Mac / Linux'),
             onTap: () => pushPage(const SshHostsPage()),
           ),
           ListTile(
             dense: true,
             leading: const Icon(Icons.touch_app_outlined),
-            title: const Text('Phone Control'),
+            title: const Text('手机操控'),
             subtitle: Text(
               phone.status.accessibilityConnected
-                  ? 'Accessibility active'
-                  : 'Accessibility off',
+                  ? '无障碍已开启'
+                  : '无障碍已关闭',
             ),
             onTap: () => pushPage(const PhoneControlPage()),
           ),
           ListTile(
             dense: true,
             leading: const Icon(Icons.folder_outlined),
-            title: const Text('Workspace Files'),
+            title: const Text('工作区文件'),
             onTap: () => pushPage(const WorkspacePage()),
           ),
           ListTile(
             dense: true,
             leading: const Icon(Icons.terminal),
-            title: const Text('Terminal & agy TUI'),
+            title: const Text('终端与 agy TUI'),
             onTap: () => pushPage(const TerminalPage()),
           ),
           ListTile(
             dense: true,
             leading: const Icon(Icons.settings_outlined),
-            title: const Text('Settings & Updates'),
+            title: const Text('设置与更新'),
             onTap: () => pushPage(const SettingsPage()),
           ),
         ],

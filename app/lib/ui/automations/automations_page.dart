@@ -18,11 +18,11 @@ class AutomationsPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Automations'),
+        title: const Text('自动化'),
         actions: [
           if (items.any((a) => a.enabled))
             IconButton(
-              tooltip: 'Check due schedules now',
+              tooltip: '立即检查到期任务',
               onPressed: () async {
                 final ran = await ref
                     .read(automationsProvider.notifier)
@@ -32,8 +32,8 @@ class AutomationsPage extends ConsumerWidget {
                     SnackBar(
                       content: Text(
                         ran > 0
-                            ? 'Triggered $ran scheduled automation(s).'
-                            : 'No automations are currently due.',
+                            ? '已触发 $ran 个定时自动化。'
+                            : '当前没有到期的自动化。',
                       ),
                     ),
                   );
@@ -46,7 +46,7 @@ class AutomationsPage extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openAutomationDialog(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('New Automation'),
+        label: const Text('新建自动化'),
       ),
       body: items.isEmpty
           ? Center(
@@ -62,14 +62,14 @@ class AutomationsPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'No Automations Yet',
+                      '还没有自动化',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Schedule repeatable prompts (e.g. Every 30m, Hourly, Daily · 09:00) or run one-click workflows on your projects.',
+                      '定时重复提示词（如每 30 分钟、每小时、每天 09:00），或对项目运行一键工作流。',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
@@ -85,7 +85,7 @@ class AutomationsPage extends ConsumerWidget {
               itemBuilder: (context, i) {
                 final a = items[i];
                 final lastRunText = a.lastRunAt != null
-                    ? ' · Last: ${a.lastStatus ?? "Ran"} (${a.lastRunAt!.toLocal().hour.toString().padLeft(2, '0')}:${a.lastRunAt!.toLocal().minute.toString().padLeft(2, '0')})'
+                    ? ' · 上次：${a.lastStatus ?? "已运行"}（${a.lastRunAt!.toLocal().hour.toString().padLeft(2, '0')}:${a.lastRunAt!.toLocal().minute.toString().padLeft(2, '0')}）'
                     : '';
                 return Card(
                   child: Padding(
@@ -118,7 +118,7 @@ class AutomationsPage extends ConsumerWidget {
                         Text(
                           a.triggerType == AutomationTriggerType.schedule
                               ? '${a.scheduleLabel}$lastRunText'
-                              : '${a.triggerType.label} (${a.triggerTarget})$lastRunText',
+                              : '${a.triggerType.label}（${a.triggerTarget}）$lastRunText',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.primary,
                           ),
@@ -140,7 +140,7 @@ class AutomationsPage extends ConsumerWidget {
                                     .setModel(a.modelTier.modelId);
                                 await ref
                                     .read(sessionsProvider.notifier)
-                                    .createSession(title: 'Auto: ${a.name}');
+                                    .createSession(title: '自动：${a.name}');
                                 await ref
                                     .read(automationsProvider.notifier)
                                     .markRun(a.id, 'Triggered');
@@ -150,11 +150,11 @@ class AutomationsPage extends ConsumerWidget {
                                     .sendPrompt(a.prompt);
                               },
                               icon: const Icon(Icons.play_arrow, size: 18),
-                              label: const Text('Run Now'),
+                              label: const Text('立即运行'),
                             ),
                             const Spacer(),
                             IconButton(
-                              tooltip: 'Edit',
+                              tooltip: '编辑',
                               onPressed: () => _openAutomationDialog(
                                 context,
                                 ref,
@@ -163,7 +163,7 @@ class AutomationsPage extends ConsumerWidget {
                               icon: const Icon(Icons.edit_outlined),
                             ),
                             IconButton(
-                              tooltip: 'Delete',
+                              tooltip: '删除',
                               onPressed: () => ref
                                   .read(automationsProvider.notifier)
                                   .delete(a.id),
@@ -217,12 +217,12 @@ class AutomationsPage extends ConsumerWidget {
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Name'),
+                  decoration: const InputDecoration(labelText: '名称'),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<AutomationTriggerType>(
                   initialValue: triggerType,
-                  decoration: const InputDecoration(labelText: 'Trigger Type'),
+                  decoration: const InputDecoration(labelText: '触发类型'),
                   items: AutomationTriggerType.values
                       .map(
                         (t) => DropdownMenuItem(
@@ -240,7 +240,7 @@ class AutomationsPage extends ConsumerWidget {
                   TextField(
                     controller: schedCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Schedule or 5-field cron',
+                      labelText: '计划或 5 字段 cron',
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -262,12 +262,12 @@ class AutomationsPage extends ConsumerWidget {
                     controller: targetCtrl,
                     decoration: InputDecoration(
                       labelText: switch (triggerType) {
-                        AutomationTriggerType.fileWatch => 'File or Directory Path',
+                        AutomationTriggerType.fileWatch => '文件或目录路径',
                         AutomationTriggerType.githubPr ||
                         AutomationTriggerType.githubIssue =>
-                          'GitHub Repo (owner/repo)',
+                          'GitHub 仓库（owner/repo）',
                         AutomationTriggerType.batteryBelow =>
-                          'Battery Percentage Threshold (e.g. 20)',
+                          '电量百分比阈值（如 20）',
                         AutomationTriggerType.schedule => 'Target',
                       },
                       hintText: switch (triggerType) {
@@ -283,7 +283,7 @@ class AutomationsPage extends ConsumerWidget {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<AutomationModelTier>(
                   initialValue: tier,
-                  decoration: const InputDecoration(labelText: 'Model Tier'),
+                  decoration: const InputDecoration(labelText: '模型档位'),
                   items: AutomationModelTier.values
                       .map(
                         (t) => DropdownMenuItem(
@@ -301,14 +301,14 @@ class AutomationsPage extends ConsumerWidget {
                   controller: promptCtrl,
                   maxLines: 4,
                   decoration: const InputDecoration(
-                    labelText: 'Agent Prompt',
-                    hintText: 'Summarize recent commits and check failing tests',
+                    labelText: '智能体提示词',
+                    hintText: '总结最近的提交并检查失败的测试',
                   ),
                 ),
                 const SizedBox(height: 4),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Notify when triggered'),
+                  title: const Text('触发时通知'),
                   value: notifyOnComplete,
                   onChanged: (v) => setLocal(() => notifyOnComplete = v),
                 ),
@@ -318,7 +318,7 @@ class AutomationsPage extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: const Text('取消'),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),

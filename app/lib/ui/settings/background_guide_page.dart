@@ -15,29 +15,29 @@ class BackgroundGuidePage extends ConsumerWidget {
 
     final oemGuides = <(String, String)>[
       (
-        'Samsung (One UI / DeX)',
-        'Settings -> Apps -> Antigravity Go -> Battery -> select "Unrestricted". Also disable "Put unused apps to sleep" in Device Care -> Battery -> Background usage limits.',
+        '三星（One UI / DeX）',
+        '设置 -> 应用 -> Antigravity Go -> 电池 -> 选「不受限制」。再到 设备维护 -> 电池 -> 后台使用限制 里关闭「使未使用的应用进入休眠」。',
       ),
       (
-        'Xiaomi / Redmi / POCO (HyperOS / MIUI)',
-        'Long-press app icon -> App info -> Battery saver -> "No restrictions". Enable Autostart in Security -> Permissions -> Background autostart.',
+        '小米 / Redmi / POCO（HyperOS / MIUI）',
+        '长按应用图标 -> 应用信息 -> 省电策略 -> 「无限制」。再到 安全 -> 权限 -> 后台自启动 里开启自启动。',
       ),
       (
-        'OPPO / OnePlus / Realme (ColorOS / OxygenOS)',
-        'App info -> Battery usage -> enable "Allow background activity" and "Allow foreground activity". Lock the app card in Recents.',
+        'OPPO / 一加 / 真我（ColorOS / OxygenOS）',
+        '应用信息 -> 电池用量 -> 打开「允许后台活动」与「允许前台活动」，再在多任务里锁定本应用卡片。',
       ),
       (
-        'Huawei / Honor (EMUI / MagicOS)',
-        'Settings -> Battery -> App launch -> switch Antigravity Go from Automatic to Manual and turn on Auto-launch, Secondary launch, and Run in background.',
+        '华为 / 荣耀（EMUI / MagicOS）',
+        '设置 -> 电池 -> 应用启动管理 -> 把 Antigravity Go 从「自动管理」改为「手动管理」，并打开自启动、关联启动、后台活动。',
       ),
       (
-        'vivo / iQOO (OriginOS / Funtouch)',
-        'Settings -> Battery -> Background power consumption management -> Antigravity Go -> "High background power usage".',
+        'vivo / iQOO（OriginOS / Funtouch）',
+        '设置 -> 电池 -> 后台耗电管理 -> Antigravity Go -> 「允许后台高耗电」。',
       ),
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Background Keep-Alive Guide')),
+      appBar: AppBar(title: const Text('后台保活指南')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -61,8 +61,8 @@ class BackgroundGuidePage extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           snap.ignoringBatteryOptimizations
-                              ? 'Battery optimization is UNRESTRICTED'
-                              : 'Battery optimization may pause background turns',
+                              ? '电池优化：不受限制'
+                              : '电池优化可能暂停后台回合',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -73,7 +73,7 @@ class BackgroundGuidePage extends ConsumerWidget {
                   if (snap.manufacturer.isNotEmpty || snap.model.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(
-                      'Device: ${snap.manufacturer} ${snap.model} · Android SDK ${snap.sdkInt}',
+                      '设备：${snap.manufacturer} ${snap.model} · Android SDK ${snap.sdkInt}',
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -92,14 +92,14 @@ class BackgroundGuidePage extends ConsumerWidget {
                               .refreshSnapshot();
                         },
                         icon: const Icon(Icons.battery_saver_rounded, size: 18),
-                        label: const Text('Allow Unrestricted Battery'),
+                        label: const Text('允许无限制电池'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => ref
                             .read(performanceProvider.notifier)
                             .openBatterySettings(),
                         icon: const Icon(Icons.settings_outlined, size: 18),
-                        label: const Text('All Battery Settings'),
+                        label: const Text('全部电池设置'),
                       ),
                     ],
                   ),
